@@ -10,8 +10,8 @@ static float plume(float2 dir, float phase, float d, float ripple) {
     float core = smoothstep(0.69, 1.0, head);
     float pool = smoothstep(0.18, 1.0, wake);
     float trail = smoothstep(0.4, 1.0, tail);
-    float width = 0.035 + pool * (0.095 + ripple * 0.036) + core * 0.048;
-    return core * 0.72 * exp(-d * 38.0)
+    float width = 0.065 + pool * (0.11 + ripple * 0.03) + core * 0.05;
+    return core * 0.38 * exp(-d * 19.0)
          + (0.58 * pool + 0.23 * trail) * exp(-d / width);
 }
 
@@ -32,7 +32,9 @@ static float plume(float2 dir, float phase, float d, float ripple) {
     float total = weights.x + weights.y + weights.z;
     float3 rgb = (float3(a.rgb) * weights.x + float3(b.rgb) * weights.y
                 + float3(c.rgb) * weights.z) / max(total, 0.001);
-    float alpha = min(total, 1.0) * (1.0 - smoothstep(0.16, 0.30, d));
+    // Soften the lower spill before it reaches the artist and scrubber.
+    float foot = smoothstep(0.50, 0.68, p.y);
+    float alpha = min(total, 1.0) * (1.0 - smoothstep(0.12, 0.30, d)) * (1.0 - 0.86 * foot);
     return half4(half3(rgb) * half(alpha), half(alpha)) * source.a;
 }
 
@@ -44,7 +46,7 @@ static float plume(float2 dir, float phase, float d, float ripple) {
 
 // The isosurface joins the three drops as they draw together.
 [[ stitchable ]] half4 interludeDrops(float2 position, half4 source, float4 bounds, float t,
-                                      float progress, half4 tint) {
+                                      float progress) {
     float2 p = position - bounds.xy - bounds.zw * 0.5;
     float field = 0.0;
     for (int i = 0; i < 3; ++i) {
@@ -54,5 +56,14 @@ static float plume(float2 dir, float phase, float d, float ripple) {
     }
     float lit = smoothstep(-5.0, 5.0, progress * 66.0 - 33.0 - p.x);
     float alpha = smoothstep(0.84, 1.15, field) * (0.55 + 0.45 * lit);
-    return mix(tint, source, half(0.18 + lit * 0.82)) * half(alpha);
+    return source * half(alpha);
+}
+
+// Applied to a mask, never to the AVPlayerLayer. The entire outer edge
+// stays transparent even at the maximum displacement of either wave.
+[[ stitchable ]] half4 sideDissolve(float2 position, half4 source, float4 bounds, float t) {
+    float2 uv = (position - bounds.xy) / bounds.zw;
+    float wave = 0.045 * sin(uv.y * 6.0 + t) + 0.022 * cos(uv.y * 11.0 - t * 0.65);
+    float fade = smoothstep(0.49 + wave, 1.0, uv.x);
+    return source * half(1.0 - fade);
 }

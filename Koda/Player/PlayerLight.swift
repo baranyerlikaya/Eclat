@@ -10,6 +10,10 @@ nonisolated struct LightClock {
         elapsed + (start.map { max(0, date.timeIntervalSince($0)) } ?? 0)
     }
 
+    // Artwork, its reflection and the surrounding haze share one slow phase.
+    // Keep the instrumental progress animation at its original speed.
+    func flow(at date: Date) -> TimeInterval { time(at: date) * 0.30 }
+
     mutating func run(_ active: Bool, at date: Date) {
         elapsed = time(at: date)
         start = active ? date : nil
@@ -18,7 +22,6 @@ nonisolated struct LightClock {
 
 extension EnvironmentValues {
     @Entry var lightClock: LightClock = LightClock()
-    @Entry var lyricLight: Color = Color.white
     @Entry var playerLowPower: Bool = false
 }
 
@@ -34,10 +37,10 @@ struct CoverGlow: View {
             let side = max(1, min(proxy.size.width, proxy.size.height))
             // Render the soft light at a bounded resolution even on a large Mac.
             let canvas = min(side * 1.6, lowPower ? 196.0 : 320.0)
-            TimelineView(.animation(minimumInterval: lowPower ? 1.0 / 24 : nil, paused: clock.paused)) { tick in
+            TimelineView(.animation(minimumInterval: lowPower ? 1.0 / 15 : 1.0 / 30, paused: clock.paused)) { tick in
                 Rectangle().fill(.white)
                     .colorEffect(ShaderLibrary.coverCurrent(
-                        .boundingRect, .float(Float(clock.time(at: tick.date))), .float(Float(radius / side)),
+                        .boundingRect, .float(Float(clock.flow(at: tick.date))), .float(Float(radius / side)),
                         .color(palette.lights[0]), .color(palette.lights[1]), .color(palette.lights[2])))
                     .id(palette.lights)
                     .transition(.opacity)

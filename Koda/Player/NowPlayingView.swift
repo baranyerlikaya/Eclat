@@ -28,7 +28,7 @@ struct NowPlayingView: View {
     @State private var lowPower = ProcessInfo.processInfo.isLowPowerModeEnabled
     private var flowing: Bool {
         phase == .active && !reduceMotion && player.wantsToPlay &&
-        app.settings.animatesPlayerBackground && !showsMotionArt
+        app.settings.animatesPlayerBackground && (!showsMotionArt || (isWide && panel != .artwork))
     }
 
     @State private var paletteModel = PaletteModel()
@@ -45,10 +45,12 @@ struct NowPlayingView: View {
     var body: some View {
         ZStack {
             MeshBackground(palette: paletteModel.palette, subdued: hasSquareArt || showsMotionArt,
-                           reading: panel != .artwork)
+                           reading: panel != .artwork,
+                           sideVideo: showsMotionArt && isWide && panel != .artwork)
                 .task(id: player.current?.artwork) { await paletteModel.load(player.current?.artwork) }
             if !reduceMotion, isWide, player.current != nil {
-                SideMotionArt(song: player.current, isPlaying: player.wantsToPlay, beside: panel != .artwork) { hasTallArt = $0 }
+                SideMotionArt(song: player.current, isPlaying: player.wantsToPlay,
+                              beside: panel != .artwork, visible: showsMotionArt) { hasTallArt = $0 }
                     .opacity(showsMotionArt ? 1 : 0)
                     .animation(.smooth(duration: 0.6), value: showsMotionArt)
                     .animation(.smooth(duration: 0.45), value: panel)
@@ -81,7 +83,6 @@ struct NowPlayingView: View {
         .foregroundStyle(.white)
         .environment(\.colorScheme, .dark)
         .environment(\.lightClock, clock)
-        .environment(\.lyricLight, paletteModel.palette.accent)
         .environment(\.playerLowPower, lowPower)
         .onChange(of: flowing, initial: true) { _, active in clock.run(active, at: .now) }
         .onReceive(NotificationCenter.default.publisher(for: .NSProcessInfoPowerStateDidChange)) { _ in
@@ -333,11 +334,11 @@ struct NowPlayingView: View {
             .background {
                 if big, player.current?.artwork != nil {
                     CoverGlow(palette: paletteModel.palette, radius: radius)
-                        .opacity(hasSquareArt ? 0.38 : (panel == .lyrics ? 0.62 : 0.94))
+                        .opacity(hasSquareArt ? 0.22 : (panel == .lyrics ? 0.35 : 0.54))
                         .opacity(player.wantsToPlay ? 1 : 0.48)
                         .opacity(reduceMotion || lowPower ? 0.68 : 1)
                         .keyframeAnimator(initialValue: Double.zero, trigger: player.current?.id) { light, burst in
-                            light.scaleEffect(1 + burst * 0.12).brightness(burst * 0.22)
+                            light.scaleEffect(1 + burst * 0.065).brightness(burst * 0.08)
                         } keyframes: { _ in
                             CubicKeyframe(reduceMotion || lowPower || !big ? 0.0 : 1.0, duration: 0.23)
                             CubicKeyframe(0.0, duration: 0.82)
@@ -392,7 +393,11 @@ struct NowPlayingView: View {
                                                 removal: .opacity.combined(with: .offset(y: -7))))
                 }
                 .keyframeAnimator(initialValue: Double.zero, trigger: player.current?.id) { text, flash in
-                    text.shadow(color: paletteModel.palette.accent.opacity(flash), radius: 10)
+                    text.overlay {
+                        TitleReflection(color: paletteModel.palette.lights[0], flash: flash)
+                            .blendMode(.sourceAtop)
+                    }
+                    .compositingGroup()
                 } keyframes: { _ in
                     CubicKeyframe(reduceMotion ? 0.0 : 0.85, duration: 0.22)
                     CubicKeyframe(0.0, duration: 0.6)
@@ -464,11 +469,31 @@ struct NowPlayingView: View {
     }
 }
 
+/// Tint only the top of the title glyphs when the first stream passes below the cover.
+private struct TitleReflection: View {
+    let color: Color
+    let flash: Double
+    @Environment(\.lightClock) private var clock
+    @Environment(\.playerLowPower) private var lowPower
+
+    var body: some View {
+        TimelineView(.animation(minimumInterval: 1.0 / 20, paused: clock.paused || lowPower)) { tick in
+            let t = clock.flow(at: tick.date)
+            let proximity = clock.paused || lowPower ? 0 : max(0, sin(t + 0.22 * sin(1.25 * t)))
+            LinearGradient(colors: [color.opacity(min(0.12, 0.11 * proximity + flash * 0.12)), .clear],
+                           startPoint: .top, endPoint: UnitPoint(x: 0.5, y: 0.72))
+        }
+        .allowsHitTesting(false)
+        .accessibilityHidden(true)
+    }
+}
+
 /// The cover supplies all nine colours. Only the sampling positions and shade move.
 private struct MeshBackground: View {
     let palette: Palette
     let subdued: Bool
     let reading: Bool
+    let sideVideo: Bool
     @Environment(\.accessibilityReduceMotion) private var reduceMotion
     @Environment(\.lightClock) private var clock
     @Environment(\.playerLowPower) private var lowPower
@@ -477,16 +502,33 @@ private struct MeshBackground: View {
         let colors = palette.mesh
         ZStack {
             Color.black
-            TimelineView(.animation(minimumInterval: lowPower ? 1.0 / 20 : 1.0 / 60, paused: clock.paused)) { context in
-                let t = clock.time(at: context.date)
-                let orbit = t + 0.22 * sin(1.25 * t) - 0.56
+            TimelineView(.animation(minimumInterval: lowPower ? 1.0 / 15 : 1.0 / 30, paused: clock.paused)) { context in
+                let t = clock.flow(at: context.date)
                 MeshGradient(width: 3, height: 3, points: points(t), colors: colors, smoothsColors: true)
                     .overlay {
+                        // Extend the artwork's regional tones beneath the video fade.
+                        // The right side stays dark enough for the lyric column.
+                        if sideVideo {
+                            LinearGradient(colors: [colors[2], colors[5], colors[8]],
+                                           startPoint: .top, endPoint: .bottom)
+                                .mask {
+                                    LinearGradient(stops: [
+                                        .init(color: .clear, location: 0.22),
+                                        .init(color: .white, location: 0.46 + 0.04 * sin(t)),
+                                        .init(color: .clear, location: 0.81)
+                                    ], startPoint: .leading, endPoint: .trailing)
+                                }
+                                .opacity(0.52)
+                                .transition(.opacity)
+                        }
+                    }
+                    .animation(reduceMotion ? nil : .smooth(duration: 0.6), value: sideVideo)
+                    .overlay {
                         RadialGradient(colors: [palette == .fallback ? Color.white : palette.accent, .clear],
-                                       center: UnitPoint(x: 0.45 + 0.34 * cos(orbit),
-                                                         y: 0.43 + 0.31 * sin(orbit)),
+                                       center: UnitPoint(x: 0.45 + 0.23 * cos(t * 0.82),
+                                                         y: 0.43 + 0.23 * sin(t * 0.57)),
                                        startRadius: 0, endRadius: 460)
-                            .opacity(subdued ? 0.055 : 0.21)
+                            .opacity(subdued ? 0.06 : 0.13)
                             .animation(reduceMotion ? nil : .smooth(duration: 0.6), value: subdued)
                     }
                     .overlay {
@@ -498,7 +540,9 @@ private struct MeshBackground: View {
             }
             LinearGradient(colors: [.black.opacity(0.18), .clear, .black.opacity(0.58)],
                            startPoint: .top, endPoint: .bottom)
-            Color.black.opacity(reading ? 0.5 : 0.22)
+            LinearGradient(colors: [.black.opacity(reading ? 0.28 : 0.22),
+                                    .black.opacity(reading ? 0.56 : 0.22)],
+                           startPoint: .leading, endPoint: .trailing)
         }
         .ignoresSafeArea()
         .allowsHitTesting(false)
@@ -506,9 +550,9 @@ private struct MeshBackground: View {
     }
 
     private func points(_ t: TimeInterval) -> [SIMD2<Float>] {
-        let x = Float(sin(t * 0.29)) * 0.16
-        let y = Float(cos(t * 0.23)) * 0.15
-        let drift = Float(sin(t * 0.17)) * 0.09
+        let x = Float(sin(t * 0.89)) * 0.16
+        let y = Float(cos(t * 0.67)) * 0.15
+        let drift = Float(sin(t * 0.54)) * 0.09
         return [
             [0, 0], [0.5 - drift, 0], [1, 0],
             [0, 0.5 + x * 0.5], [0.5 + x, 0.5 + y], [1, 0.5 + drift],

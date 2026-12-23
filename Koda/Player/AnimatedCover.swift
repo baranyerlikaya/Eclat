@@ -131,6 +131,9 @@ struct SideMotionArt: View {
     let isPlaying: Bool
     /// Lyrics or Up Next are open beside it.
     let beside: Bool
+    let visible: Bool
+    @Environment(\.lightClock) private var clock
+    @Environment(\.playerLowPower) private var lowPower
     let onShow: (Bool) -> Void
 
     /// The art's width in a window `size`: three wide to four tall, leaving room for the panel.
@@ -141,8 +144,10 @@ struct SideMotionArt: View {
     var body: some View {
         GeometryReader { geometry in
             let width = Self.width(in: geometry.size, beside: beside)
+            // Keep the control column fixed while giving the fading edge more room.
+            let canvas = beside ? min(geometry.size.width * 0.66, width * 1.10) : width
             AnimatedCover(song: song, isPlaying: isPlaying, shape: .tall, onShow: onShow)
-                .frame(width: width, height: geometry.size.height)
+                .frame(width: canvas, height: geometry.size.height)
                 .clipped()
                 // Blur gathers towards every edge that fades, so the loop melts rather than stops.
                 .overlay {
@@ -152,7 +157,8 @@ struct SideMotionArt: View {
                             ZStack {
                                 LinearGradient(stops: [.init(color: .clear, location: 0.5), .init(color: .black, location: 0.92)],
                                                startPoint: .top, endPoint: .bottom)
-                                LinearGradient(stops: [.init(color: .clear, location: 0.55), .init(color: .black, location: 0.95)],
+                                LinearGradient(stops: [.init(color: .clear, location: beside ? 0.46 : 0.55),
+                                                       .init(color: .black, location: beside ? 0.86 : 0.95)],
                                                startPoint: .leading, endPoint: .trailing)
                                 if !beside {
                                     LinearGradient(stops: [.init(color: .clear, location: 0.55), .init(color: .black, location: 0.95)],
@@ -161,7 +167,18 @@ struct SideMotionArt: View {
                             }
                         }
                 }
-                .mask(Self.fade(startPoint: .leading, endPoint: .trailing, both: !beside))
+                .mask {
+                    if beside {
+                        TimelineView(.animation(minimumInterval: lowPower ? 1.0 / 12 : 1.0 / 24,
+                                                paused: !visible || clock.paused)) { tick in
+                            Rectangle().fill(.white)
+                                .colorEffect(ShaderLibrary.sideDissolve(
+                                    .boundingRect, .float(Float(clock.flow(at: tick.date)))))
+                        }
+                    } else {
+                        Self.fade(startPoint: .leading, endPoint: .trailing, both: true)
+                    }
+                }
                 .mask(Self.fade(startPoint: .top, endPoint: .bottom, both: false))
                 .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: beside ? .leading : .center)
         }

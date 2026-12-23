@@ -334,7 +334,6 @@ struct Interlude: Equatable {
 private struct InterludeDots: View {
     let interlude: Interlude
     let playing: Bool
-    @Environment(\.lyricLight) private var tint
     @Environment(\.playerLowPower) private var lowPower
     @Environment(\.accessibilityReduceMotion) private var reduceMotion
     @Environment(\.scenePhase) private var phase
@@ -347,8 +346,8 @@ private struct InterludeDots: View {
                 .frame(width: 66, height: 20)
                 .colorEffect(ShaderLibrary.interludeDrops(
                     .boundingRect, .float(Float(clock.time(at: tick.date))),
-                    .float(Float(interlude.progress)), .color(tint)))
-                .shadow(color: tint.opacity(0.48), radius: 6)
+                    .float(Float(interlude.progress))))
+                .shadow(color: Color.primary.opacity(0.22), radius: 2)
                 .scaleEffect(reduceMotion ? 1 : 1 - 0.48 * ending)
                 .opacity(1 - ending)
         }
@@ -376,7 +375,6 @@ struct LyricRow: View {
     /// A translation or pronunciation shown under the line.
     var extra: String? = nil
     var browsing = false
-    @Environment(\.lyricLight) private var tint
     @Environment(\.playerLowPower) private var lowPower
 
     private var focused: Bool {
@@ -384,6 +382,13 @@ struct LyricRow: View {
     }
 
     private var depth: Int { focused ? min(3, distance) : 0 }
+
+    private var inkOpacity: Double {
+        if isCurrent { return 1 }
+        if browsing || contrast == .increased { return 0.84 }
+        if !focused { return distance <= 1 ? 0.66 : 0.46 }
+        return depth <= 1 ? 0.48 : depth == 2 ? 0.28 : 0.22
+    }
 
     private var focusAnimation: Animation? {
         guard focused else { return nil }
@@ -446,7 +451,7 @@ struct LyricRow: View {
                     .font(style.font)
                     .multilineTextAlignment(voice == .duet ? .trailing : voice == .together ? .center : .leading)
                     // Line-timed lyrics light as a whole line; no word fill is invented for them.
-                    .shadow(color: tint.opacity(isCurrent && colorScheme == .dark ? 0.58 : 0), radius: 12)
+                    .shadow(color: Color.white.opacity(isCurrent && colorScheme == .dark ? 0.24 : 0), radius: 2.5)
             }
             if let extra {
                 Text(extra)
@@ -464,8 +469,8 @@ struct LyricRow: View {
         // behind it, and line by line that blend ignored the fade, so the lines either side of the
         // sung one stayed fully lit.
         .compositingGroup()
-        .opacity(isCurrent ? 1 : contrast == .increased || browsing ? 0.84 : distance <= 1 ? 0.66 : 0.46)
-        .blur(radius: depth < 2 ? 0 : depth == 2 ? 0.85 : 1.85)
+        .opacity(inkOpacity)
+        .blur(radius: min(5, CGFloat(depth) * 2))
         .scaleEffect(1 - CGFloat(depth) * 0.018,
                      anchor: UnitPoint(x: voice == .duet ? 1 : voice == .together ? 0.5 : 0, y: 0.5))
         .offset(y: CGFloat(depth) * 2)
@@ -521,7 +526,6 @@ private struct KaraokeWord: View {
     let font: Font
     var lift: CGFloat
     var swells: Bool
-    @Environment(\.lyricLight) private var tint
     @Environment(\.layoutDirection) private var direction
     @Environment(\.colorScheme) private var colorScheme
 
@@ -541,7 +545,6 @@ private struct KaraokeWord: View {
         let enter = min(1, max(0, (time - word.start + 0.09) / 0.15))
         let leave = min(1, max(0, (word.end - time + 0.18) / 0.21))
         let energy = swells && colorScheme == .dark ? enter * leave : 0
-        let x = direction == .rightToLeft ? 1 - fill : fill
 
         Text(word.text)
             .font(font)
@@ -561,20 +564,10 @@ private struct KaraokeWord: View {
                             FillMask(progress: fill)
                         }
                     }
+                    // Only the revealed glyphs cast light. Empty space stays transparent.
+                    .shadow(color: .white.opacity((0.27 + 0.11 * sustain) * energy),
+                            radius: 2.4 + 2.6 * sustain)
             }
-            .background {
-                if energy > 0 {
-                    GeometryReader { proxy in
-                        let height = proxy.size.height
-                        Ellipse().fill(tint.opacity(0.52 * energy))
-                            .frame(width: height * (1.12 + sustain), height: height * 0.62)
-                            .blur(radius: height * 0.32)
-                            .position(x: proxy.size.width * x, y: height * 0.56)
-                    }
-                    .allowsHitTesting(false)
-                }
-            }
-            .shadow(color: tint.opacity(0.64 * energy), radius: 6 + 6 * sustain)
             // Stretch the ink, keeping the measured word width stable during a hold.
             .scaleEffect(x: 1 + 0.037 * sustain, y: 1 + 0.105 * sustain, anchor: .bottom)
             .offset(y: -lift * eased)
