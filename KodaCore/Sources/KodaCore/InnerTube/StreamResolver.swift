@@ -254,8 +254,19 @@ actor StreamResolver {
         let originals = formats.filter { $0["audioTrack"]["audioIsDefault"].bool == true }
         let candidates = originals.isEmpty ? formats.filter { !$0["audioTrack"].exists } : originals
         let pool = candidates.isEmpty ? formats : candidates
-        let byBitrate: (JSON, JSON) -> Bool = { ($0["bitrate"].int ?? 0) < ($1["bitrate"].int ?? 0) }
-        guard let best = quality == .high ? pool.max(by: byBitrate) : pool.min(by: byBitrate),
+        // Preserve stereo when a mono rendition advertises a higher peak rate.
+        // Keep unknown channel layouts eligible and never switch soundtracks.
+        let stereo = pool.filter { $0["audioChannels"].int == 2 }
+        let choices = quality == .high && !stereo.isEmpty
+            ? pool.filter { $0["audioChannels"].int != 1 } : pool
+        func rate(_ format: JSON) -> Int {
+            if let average = format["averageBitrate"].int, average > 0 { return average }
+            return format["bitrate"].int ?? 0
+        }
+        let known = choices.filter { rate($0) > 0 }
+        let ranked = known.isEmpty ? choices : known
+        let byRate: (JSON, JSON) -> Bool = { rate($0) < rate($1) }
+        guard let best = quality == .high ? ranked.max(by: byRate) : ranked.min(by: byRate),
               let url = best["url"].string.flatMap(URL.init(string:)) else { return nil }
         let query = URLComponents(url: url, resolvingAgainstBaseURL: false)?.queryItems ?? []
         let expire = query.first { $0.name == "expire" }?.value.flatMap(Double.init).map(Date.init(timeIntervalSince1970:))
