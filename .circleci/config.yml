@@ -1,0 +1,20 @@
+version: 2.1
+
+jobs:
+  build-ipa:
+    macos:
+      xcode: "27.1.0"
+    resource_class: m4pro.medium
+    steps:
+      - checkout
+      - run:
+          name: Build and verify Eclat IPA
+          command: bash Packaging/build-ipa.sh
+      - store_artifacts:
+          path: build/Eclat.ipa
+          destination: Eclat.ipa
+
+workflows:
+  eclat-ipa:
+    jobs:
+      - build-ipa
