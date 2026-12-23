@@ -40,7 +40,33 @@ struct MusicPress: ButtonStyle {
             .contentShape(.rect)
             .opacity(configuration.isPressed ? 0.72 : 1)
             .scaleEffect(configuration.isPressed && !reduceMotion ? 0.94 : 1)
-            .animation(reduceMotion ? nil : .spring(response: configuration.isPressed ? 0.18 : 0.42,
-                                                     dampingFraction: 0.72), value: configuration.isPressed)
+            .animation(reduceMotion ? nil : (configuration.isPressed ? MusicMotion.press : MusicMotion.settle), value: configuration.isPressed)
+    }
+}
+
+enum MusicMotion {
+    static let settle = Animation.spring(response: 0.48, dampingFraction: 0.81)
+    static let press = Animation.spring(response: 0.2, dampingFraction: 0.78)
+}
+
+private struct MusicArrival: ViewModifier {
+    let axis: Axis
+    @Environment(\.accessibilityReduceMotion) private var still
+
+    func body(content: Content) -> some View {
+        let quiet = still
+        let horizontal = axis == .horizontal
+        content.scrollTransition(.interactive, axis: axis) { view, phase in
+            let amount = quiet ? 0.0 : phase.value
+            view.scaleEffect(1 - 0.055 * abs(amount))
+                .offset(x: horizontal ? -amount * 10 : 0, y: horizontal ? 0 : -amount * 12)
+                .opacity(1 - 0.21 * abs(amount))
+        }
+    }
+}
+
+extension View {
+    func musicArrival(axis: Axis = .vertical) -> some View {
+        modifier(MusicArrival(axis: axis))
     }
 }

@@ -170,7 +170,25 @@ struct RootView: View {
         .tabViewStyle(.sidebarAdaptable)
         .defaultAdaptableTabBarPlacement(.sidebar)
         .tabBarMinimizeBehavior(.onScrollDown)
-        .modifier(MiniPlayerAccessory(isEnabled: hasAccessory) { accessory })
+        .modifier(MiniPlayerAccessory(isEnabled: !model.isSelectingSongs) {
+            HStack(spacing: 6) {
+                ProfileToolbarButton { model.isProfilePresented = true }
+                    .frame(width: 44, height: 44)
+                if hasAccessory {
+                    accessory
+                } else {
+                    Button { model.isProfilePresented = true } label: {
+                        Text(model.roster.active.displayName)
+                            .font(.scaled(.subheadline).weight(.semibold))
+                            .lineLimit(1)
+                            .frame(maxWidth: .infinity, alignment: .leading)
+                            .contentShape(.rect)
+                    }
+                    .buttonStyle(.plain)
+                }
+            }
+            .padding(.leading, 6)
+        })
     }
 
     private func selectTab(_ tab: AppTab) {

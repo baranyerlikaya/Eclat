@@ -47,6 +47,7 @@ struct NewMusicView: View {
             }
             .padding(.vertical, 16)
         }
+        .musicCanvas()
         .navigationTitle("New")
         .task {
             if app.home.needsRefresh { await app.loadHome(app.home) }
@@ -91,8 +92,9 @@ private struct FeaturedReleases: View {
                 LazyHStack(spacing: 14) {
                     ForEach(albums) { album in
                         card(album)
+                            .musicArrival(axis: .horizontal)
                             .containerRelativeFrame(.horizontal) { width, _ in
-                                min(360, width * 0.88)
+                                min(440, max(1, width - 2 * gutter))
                             }
                     }
                 }
@@ -105,11 +107,11 @@ private struct FeaturedReleases: View {
     }
 
     private func card(_ album: AlbumSummary) -> some View {
-        let shape = RoundedRectangle(cornerRadius: 22, style: .continuous)
+        let shape = RoundedRectangle(cornerRadius: 32, style: .continuous)
         return ZStack(alignment: .bottomTrailing) {
             NavigationLink(value: Route.album(album)) {
                 ArtworkView(artwork: album.artwork, size: 360, cornerRadius: 0, fillsFrame: true)
-                    .aspectRatio(1, contentMode: .fit)
+                    .aspectRatio(1.36, contentMode: .fit)
                     // Shade the artwork behind white type without tinting the glass.
                     .overlay {
                         LinearGradient(stops: [
@@ -128,7 +130,7 @@ private struct FeaturedReleases: View {
                         .padding(.trailing, 62)
                         .padding(18)
                         .frame(maxWidth: .infinity, alignment: .leading)
-                        .musicGlass(16)
+                        .musicGlass(24)
                         .padding(8)
                     }
                     .clipShape(shape)

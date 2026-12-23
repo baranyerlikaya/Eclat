@@ -12,6 +12,57 @@ import UIKit
 struct UserPlaylistView: View {
     let id: UUID
 
+    private enum Order: String, CaseIterable {
+        case manual = "Playlist order"
+        case title = "Song title"
+        case artist = "Artist"
+        case album = "Album"
+        case duration = "Duration"
+    }
+
+    @AppStorage private var order: Order
+    @AppStorage private var reversed: Bool
+
+    init(id: UUID) {
+        self.id = id
+        _order = AppStorage(wrappedValue: Order.manual, "eclat.playlist.\(id).order")
+        _reversed = AppStorage(wrappedValue: false, "eclat.playlist.\(id).reversed")
+    }
+
+    private var customOrder: Bool { order != .manual || reversed }
+
+    private func ordered(_ songs: [Song]) -> [Song] {
+        guard customOrder else { return songs }
+        let result = order == .manual ? songs : songs.sorted { a, b in
+            switch order {
+            case .manual: false
+            case .title: a.title.localizedStandardCompare(b.title) == .orderedAscending
+            case .artist: a.artistLine.localizedStandardCompare(b.artistLine) == .orderedAscending
+            case .album: (a.album?.title ?? "").localizedStandardCompare(b.album?.title ?? "") == .orderedAscending
+            case .duration: (a.duration ?? 0) < (b.duration ?? 0)
+            }
+        }
+        return reversed ? Array(result.reversed()) : result
+    }
+
+    @ViewBuilder private func options(_ playlist: UserPlaylist) -> some View {
+        Menu("Sort songs", systemImage: "arrow.up.arrow.down") {
+            Picker("Order", selection: $order) {
+                ForEach(Order.allCases, id: \.self) { Text($0.rawValue).tag($0) }
+            }
+            Toggle("Reverse order", isOn: $reversed)
+            Button("Reset order") { order = .manual; reversed = false }
+                .disabled(!customOrder)
+        }
+        Button("Duplicate Playlist", systemImage: "plus.square.on.square") {
+            let copy = library.createPlaylist(named: playlist.name + " • Copy", songs: ordered(playlist.songs))
+            if let summary = playlist.summary { library.setPlaylistSummary(copy.id, to: summary) }
+            if playlist.hasCover, let file = library.playlistCoverFile(id), let data = try? Data(contentsOf: file) {
+                library.setPlaylistCover(data, for: copy.id)
+            }
+        }
+    }
+
     @Environment(AppModel.self) private var app
     @Environment(Player.self) private var player
     @Environment(Library.self) private var library
@@ -42,9 +93,10 @@ struct UserPlaylistView: View {
 
 #if os(iOS)
     private func content(_ playlist: UserPlaylist) -> some View {
-        List(selection: $selection) {
+        let songs = editMode.isEditing ? playlist.songs : ordered(playlist.songs)
+        return List(selection: $selection) {
             Group {
-                if editMode.isEditing { editableHeader(playlist) } else { header(playlist) }
+                if editMode.isEditing { editableHeader(playlist) } else { header(playlist, songs: songs) }
             }
             .listRowSeparator(.hidden)
             .listRowBackground(Color.clear)
@@ -53,10 +105,10 @@ struct UserPlaylistView: View {
             // While finding, rows are the matches: offsets no longer point into the playlist, so
             // moving and deleting wait until the search is cleared.
             let finding = !query.isEmpty
-            let shown = finding ? LibrarySearch.songs(playlist.songs, matching: query) : playlist.songs
+            let shown = finding ? LibrarySearch.songs(songs, matching: query) : songs
             ForEach(shown) { song in
                 SongRow(song: song) {
-                    player.play(playlist.songs, startAt: playlist.songs.firstIndex { $0.id == song.id } ?? 0)
+                    player.play(songs, startAt: songs.firstIndex { $0.id == song.id } ?? 0)
                 }
                 // While editing, a tap is the list's: it selects the row.
                 .allowsHitTesting(!editMode.isEditing)
@@ -67,8 +119,10 @@ struct UserPlaylistView: View {
                         .tint(.indigo)
                 }
             }
-            .onDelete(perform: finding ? nil : { library.removeSongs(atOffsets: $0, fromPlaylist: id) })
-            .onMove(perform: finding ? nil : { library.moveSongs(fromOffsets: $0, toOffset: $1, inPlaylist: id) })
+            .onDelete(perform: finding ? nil : { offsets in
+                _ = library.remove(offsets.map { shown[$0] }, fromPlaylist: id)
+            })
+            .onMove(perform: finding || (customOrder && !editMode.isEditing) ? nil : { library.moveSongs(fromOffsets: $0, toOffset: $1, inPlaylist: id) })
 
             if finding, shown.isEmpty {
                 ContentUnavailableView.search(text: query)
@@ -128,9 +182,10 @@ struct UserPlaylistView: View {
             }
             ToolbarItem(placement: .topBarTrailing) {
                 Menu("More", systemImage: "ellipsis") {
+                    options(playlist)
                     if !playlist.songs.isEmpty {
-                        Button("Play Next", systemImage: "text.line.first.and.arrowtriangle.forward") { player.playNext(playlist.songs) }
-                        Button("Add to Queue", systemImage: "text.line.last.and.arrowtriangle.forward") { player.addToQueue(playlist.songs) }
+                        Button("Play Next", systemImage: "text.line.first.and.arrowtriangle.forward") { player.playNext(songs) }
+                        Button("Add to Queue", systemImage: "text.line.last.and.arrowtriangle.forward") { player.addToQueue(songs) }
                     }
                     KeepOfflineToggle(key: OfflineKeeper.key(own: playlist.id))
                     PinMenuItem(pin: .userPlaylist(playlist.id))
@@ -159,7 +214,8 @@ struct UserPlaylistView: View {
     /// The Mac's playlist page: the mosaic beside the name, songs in columns, and each song's
     /// menu able to move it or take it out, where the phone drags and swipes.
     private func macContent(_ playlist: UserPlaylist) -> some View {
-        MacPage(spacing: 28) {
+        let songs = ordered(playlist.songs)
+        return MacPage(spacing: 28) {
             MacCollectionHeader(
                 kind: "Your Playlist",
                 title: playlist.name,
@@ -167,8 +223,8 @@ struct UserPlaylistView: View {
                 detail: detail(playlist),
                 description: playlist.summary,
                 canPlay: !playlist.songs.isEmpty,
-                play: { player.play(playlist.songs) },
-                shuffle: { player.play(playlist.songs, startAt: Int.random(in: 0..<max(playlist.songs.count, 1)), shuffled: true) }
+                play: { player.play(songs) },
+                shuffle: { player.play(songs, startAt: Int.random(in: 0..<max(playlist.songs.count, 1)), shuffled: true) }
             ) { side in
                 PlaylistCover(playlist: playlist, size: side, cornerRadius: 12)
             } actions: {
@@ -177,9 +233,10 @@ struct UserPlaylistView: View {
                         .buttonStyle(MacIconButtonStyle())
                 }
                 MacMoreMenu {
+                    options(playlist)
                     if !playlist.songs.isEmpty {
-                        Button("Play Next", systemImage: "text.line.first.and.arrowtriangle.forward") { player.playNext(playlist.songs) }
-                        Button("Add to Queue", systemImage: "text.line.last.and.arrowtriangle.forward") { player.addToQueue(playlist.songs) }
+                        Button("Play Next", systemImage: "text.line.first.and.arrowtriangle.forward") { player.playNext(songs) }
+                        Button("Add to Queue", systemImage: "text.line.last.and.arrowtriangle.forward") { player.addToQueue(songs) }
                         Divider()
                     }
                     KeepOfflineToggle(key: OfflineKeeper.key(own: playlist.id))
@@ -196,18 +253,18 @@ struct UserPlaylistView: View {
                 }
                 .frame(maxWidth: .infinity, minHeight: 280)
             } else {
-                MacTrackList(songs: playlist.songs, play: { player.play(playlist.songs, startAt: $0) }, rowMenu: { index in
+                MacTrackList(songs: songs, play: { player.play(songs, startAt: $0) }, rowMenu: { index in
                     AnyView(Section {
                         Button("Move Up", systemImage: "arrow.up") {
                             library.moveSongs(fromOffsets: IndexSet(integer: index), toOffset: index - 1, inPlaylist: id)
                         }
-                        .disabled(index == 0)
+                        .disabled(customOrder || index == 0)
                         Button("Move Down", systemImage: "arrow.down") {
                             library.moveSongs(fromOffsets: IndexSet(integer: index), toOffset: index + 2, inPlaylist: id)
                         }
-                        .disabled(index >= playlist.songs.count - 1)
+                        .disabled(customOrder || index >= playlist.songs.count - 1)
                         Button("Remove from Playlist", systemImage: "minus.circle", role: .destructive) {
-                            library.removeSongs(atOffsets: IndexSet(integer: index), fromPlaylist: id)
+                            _ = library.remove([songs[index]], fromPlaylist: id)
                         }
                     })
                 })
@@ -224,7 +281,7 @@ struct UserPlaylistView: View {
         }
     }
 
-    private func header(_ playlist: UserPlaylist) -> some View {
+    private func header(_ playlist: UserPlaylist, songs: [Song]) -> some View {
         VStack(spacing: 14) {
             PlaylistCover(playlist: playlist, size: 232, cornerRadius: 16)
                 .shadow(color: .black.opacity(0.25), radius: 24, y: 12)
@@ -245,8 +302,8 @@ struct UserPlaylistView: View {
                 }
             }
             if !playlist.songs.isEmpty {
-                PlayShuffleButtons(play: { player.play(playlist.songs) }, shuffle: {
-                    player.play(playlist.songs, startAt: Int.random(in: 0..<playlist.songs.count), shuffled: true)
+                PlayShuffleButtons(play: { player.play(songs) }, shuffle: {
+                    player.play(songs, startAt: Int.random(in: 0..<playlist.songs.count), shuffled: true)
                 })
                 .padding(.top, 6)
             }
@@ -302,6 +359,7 @@ struct UserPlaylistView: View {
     private func detail(_ playlist: UserPlaylist) -> String {
         var parts = ["Made by \(app.roster.active.displayName)"]
         parts.append(playlist.songs.count == 1 ? "1 song" : "\(playlist.songs.count) songs")
+        if customOrder { parts.append(order.rawValue + (reversed ? " ↓" : " ↑")) }
         let minutes = Int(playlist.duration / 60)
         if minutes > 0 { parts.append(minutes >= 60 ? "\(minutes / 60) hr \(minutes % 60) min" : "\(minutes) min") }
         return parts.joined(separator: " · ")

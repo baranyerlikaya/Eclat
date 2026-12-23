@@ -3,6 +3,14 @@ import Testing
 @testable import KodaCore
 
 @Suite struct LyricsTests {
+    @Test func ovhEncodesPathAndRejectsMissingLyrics() {
+        let query = LyricsClient.Query(title: "A #1?", artist: "AC/DC", album: nil, duration: nil)
+        #expect(LyricsClient.ovhURL(query) == "https://api.lyrics.ovh/v1/AC%2FDC/A%20%231%3F")
+        #expect(LyricsClient.ovhLyrics(Data(#"{"lyrics":" first\r\nsecond "}"#.utf8)) == .plain("first\nsecond"))
+        #expect(LyricsClient.ovhLyrics(Data(#"{"lyrics":"  "}"#.utf8)) == nil)
+        #expect(LyricsClient.ovhLyrics(Data(#"{"error":"missing"}"#.utf8)) == nil)
+    }
+
     @Test func parsesStampsAndRepeatedLines() {
         let lines = Lyrics.parseLRC("""
         [ar:Someone]

@@ -98,6 +98,7 @@ struct MacCoverCard<Cover: View>: View {
         VStack(alignment: circle ? .center : .leading, spacing: 8) {
             cover()
                 .frame(width: width, height: width)
+                .clipShape(.rect(cornerRadius: circle ? width / 2 : 23))
                 .shadow(color: .black.opacity(hovering ? 0.26 : 0.1), radius: hovering ? 14 : 5, y: hovering ? 8 : 2)
                 .overlay(alignment: .bottomTrailing) {
                     if let onPlay, hovering {
@@ -125,6 +126,8 @@ struct MacCoverCard<Cover: View>: View {
                         .font(.scaled(.subheadline))
                         .foregroundStyle(.secondary)
                         .lineLimit(1)
+                } else {
+                    Text(" ").font(.scaled(.subheadline)).accessibilityHidden(true)
                 }
             }
             .frame(maxWidth: .infinity, alignment: circle ? .center : .leading)
@@ -133,7 +136,7 @@ struct MacCoverCard<Cover: View>: View {
         }
         .frame(width: width)
         .background {
-            if !circle { Color.clear.musicGlass(14) }
+            if !circle { Color.clear.musicGlass(24) }
         }
         .contentShape(.rect)
         .onHover { over in

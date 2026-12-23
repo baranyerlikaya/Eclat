@@ -12,7 +12,7 @@ enum MacSettingsPane: String, CaseIterable, Identifiable {
     var title: String {
         switch self {
         case .profile: "Profiles"
-        case .cloud: "Koda Cloud"
+        case .cloud: "Devices"
         case .playback: "Playback"
         case .lyrics: "Lyrics"
         case .appearance: "Appearance"
@@ -63,7 +63,7 @@ struct MacSettingsView: View {
                 Tab(item.title, systemImage: item.systemImage, value: item) {
                     if item == .cloud {
                         // A grouped Form scrolls by itself.
-                        CloudSettingsView()
+                        EclatTransfer().id(app.roster.activeID)
                     } else {
                         ScrollView {
                             VStack(alignment: .leading, spacing: 22) { paneContent(item) }
@@ -130,7 +130,7 @@ struct MacSettingsView: View {
     private func paneContent(_ pane: MacSettingsPane) -> some View {
         switch pane {
         case .profile: MacProfilePane()
-        case .cloud: CloudSettingsView()
+        case .cloud: EclatTransfer().id(app.roster.activeID)
         case .playback: MacPlaybackPane()
         case .lyrics: MacLyricsPane()
         case .appearance: MacAppearancePane()
@@ -657,7 +657,7 @@ private struct MacAppearancePane: View {
             }
             #endif
             MacSettingsToggle(title: "Animate player background",
-                              detail: "The graphite background moves during playback. Reduce Motion keeps it still.",
+                              detail: "Colors from the album cover blend and move during playback. Reduce Motion keeps it still.",
                               isOn: $settings.animatesPlayerBackground)
             MacSettingsRow(title: "Animated art",
                            detail: "Album covers that move in Now Playing, found by looking up the playing song's title and artist in Apple Music's catalogue.") {

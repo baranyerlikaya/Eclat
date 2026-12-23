@@ -43,10 +43,6 @@ struct VideoHomeView: View {
                 ToolbarItem(placement: .topBarLeading) { ModeToggle() }
                 .sharedBackgroundVisibility(.hidden)
             }
-            ToolbarItem(placement: .topBarTrailing) {
-                ProfileToolbarButton { app.isProfilePresented = true }
-            }
-            .sharedBackgroundVisibility(.hidden)
         }
         #endif
     }

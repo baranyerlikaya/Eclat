@@ -43,6 +43,7 @@ struct MacRootView: View {
     /// The namespace the player bar's cover is the zoom source in.
     @Namespace private var playerZoom
     @State private var namingPlaylist = false
+    @State private var listeningProfile = false
     @State private var draftName = ""
     @State private var renaming: UserPlaylist?
     @State private var deleting: UserPlaylist?
@@ -231,6 +232,10 @@ struct MacRootView: View {
         // An account playlist deleted (here or on another device) leaves its row behind.
         .onChange(of: library.playlists.map(\.id)) { _, ids in
             if case .accountPlaylist(let playlist) = section, !ids.contains(playlist.id) { section = .playlists }
+        }
+        .sheet(isPresented: $listeningProfile) {
+            ProfileView().appEnvironment(model)
+                .frame(minWidth: 480, idealWidth: 610, minHeight: 480, idealHeight: 710)
         }
         .sheet(isPresented: Binding(get: { model.isAddingProfile }, set: { model.isAddingProfile = $0 })) {
             AddProfileView().appEnvironment(model)
@@ -598,6 +603,8 @@ struct MacRootView: View {
     private var profileButton: some View {
         let active = model.roster.active
         return Menu {
+            Button("View Profile", systemImage: "person.crop.circle") { listeningProfile = true }
+            Divider()
             if let back = model.quickSwitchTarget {
                 Button("Switch to \(back.displayName)", systemImage: "arrow.left.arrow.right") { model.switchProfile(to: back.id) }
             }

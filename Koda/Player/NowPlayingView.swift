@@ -279,9 +279,16 @@ struct NowPlayingView: View {
             .shadow(color: .black.opacity(big ? (isLoadingSong ? 0.2 : 0.35) : 0.25), radius: big ? 30 : 8, y: big ? 18 : 4)
             // The cover breathes back when paused, like a record lifted off.
             .scaleEffect(big && !reduceMotion ? (player.wantsToPlay ? (isLoadingSong ? 0.93 : 1) : 0.88) : 1)
-            .animation(.spring(response: 0.5, dampingFraction: 0.7), value: player.wantsToPlay)
+            .animation(MusicMotion.settle, value: player.wantsToPlay)
             // No bounce: sound arriving is not a gesture with momentum behind it.
             .animation(.smooth(duration: 0.45), value: isLoadingSong)
+            .keyframeAnimator(initialValue: CGFloat(1), trigger: player.current?.id) { cover, scale in
+                cover.scaleEffect(big && !reduceMotion && player.wantsToPlay ? scale : 1)
+            } keyframes: { _ in
+                CubicKeyframe(0.965, duration: 0.16)
+                CubicKeyframe(1.012, duration: 0.32)
+                CubicKeyframe(1, duration: 0.24)
+            }
             .matchedGeometryEffect(id: "artwork", in: artworkSpace, isSource: false)
             // The full-screen loop takes the square cover's place.
             .opacity(showsMotionArt && (isWide || panel == .artwork) ? 0 : 1)
@@ -371,7 +378,7 @@ struct NowPlayingView: View {
 
     /// With Reduce Motion the panel changes in place, without the cover travelling across the screen.
     private func setPanel(_ next: Panel) {
-        withAnimation(reduceMotion ? nil : .spring(response: 0.52, dampingFraction: 0.79)) { panel = next }
+        withAnimation(reduceMotion ? nil : MusicMotion.settle) { panel = next }
     }
 }
 
@@ -396,6 +403,29 @@ private struct MeshBackground: View {
                 let t = elapsed + (start.map { max(0, context.date.timeIntervalSince($0)) } ?? 0)
                 MeshGradient(width: 3, height: 3, points: points(t), colors: colors, smoothsColors: true)
                     .overlay {
+                        // Counter-rotating pools from the same sleeve, rendered at low
+                        // resolution so the blur never requires a screen-size texture.
+                        GeometryReader { bounds in
+                            Canvas { context, size in
+                                context.addFilter(.blur(radius: 14))
+                                for i in 0..<4 {
+                                    let phase = t * (i.isMultiple(of: 2) ? 0.52 : -0.37) + Double(i) * 1.57
+                                    let x = size.width * (0.5 + 0.42 * cos(phase))
+                                    let y = size.height * (0.43 + 0.38 * sin(phase * 1.31))
+                                    let radius = 52 + 15 * sin(phase * 1.7)
+                                    let rect = CGRect(x: x - radius, y: y - radius,
+                                                      width: 2 * radius, height: 2 * radius)
+                                    context.fill(Path(ellipseIn: rect), with: .color(colors[[1, 6, 5, 2][i]]))
+                                }
+                            }
+                            .frame(width: 160, height: 160)
+                            .scaleEffect(x: bounds.size.width / 160, y: bounds.size.height / 160, anchor: .topLeading)
+                            .blendMode(.screen)
+                            .opacity(reading ? 0.26 : 0.58)
+                        }
+                        .clipped()
+                    }
+                    .overlay {
                         // Even a single-colour sleeve gets a soft, travelling shadow.
                         RadialGradient(colors: [.clear, .black.opacity(0.38)],
                                        center: UnitPoint(x: 0.5 + 0.39 * sin(t * 0.34),
@@ -407,7 +437,7 @@ private struct MeshBackground: View {
             .transition(.opacity)
             LinearGradient(colors: [.black.opacity(0.18), .clear, .black.opacity(0.58)],
                            startPoint: .top, endPoint: .bottom)
-            Color.black.opacity(reading ? 0.23 : 0)
+            Color.black.opacity(reading ? 0.32 : 0.10)
         }
         .ignoresSafeArea()
         .allowsHitTesting(false)

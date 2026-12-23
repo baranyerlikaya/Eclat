@@ -137,6 +137,15 @@ final class CloudService {
     @ObservationIgnored private var scheduled: Task<Void, Never>?
     @ObservationIgnored private var scheduledFor: Date?
     @ObservationIgnored private var again = false
+    @ObservationIgnored private var retriedSession = false
+    @ObservationIgnored private var generation = UUID()
+
+    private func invalidateRequests() {
+        generation = UUID()
+        retriedSession = false
+        again = false
+        pendingCount = 0
+    }
     /// A chain change (removing, renaming, rotating) is being written: syncs wait for it.
     @ObservationIgnored private var isChangingChain = false
     private let log = Logger(subsystem: "Koda", category: "Cloud")
@@ -210,6 +219,7 @@ final class CloudService {
     }
 
     private func close() {
+        invalidateRequests()
         scheduled?.cancel()
         scheduledFor = nil
         if let handle { _ = try? CloudCore.call("account.close", ["account": handle]) }
@@ -234,6 +244,7 @@ final class CloudService {
     /// Adopts an account this device just made or joined, and syncs it. A device that joins
     /// takes the account's profile name (`createAccount` makes the first device its writer).
     func adopt(account: UInt64) {
+        invalidateRequests()
         handle = account
         hasAccount = true
         isRemoved = false
@@ -252,6 +263,7 @@ final class CloudService {
 
     /// Forgets the account on this device. The account and the other devices carry on.
     func leave() {
+        invalidateRequests()
         scheduled?.cancel()
         scheduledFor = nil
         if let handle { _ = try? CloudCore.call("account.close", ["account": handle]) }
@@ -387,18 +399,22 @@ final class CloudService {
 
     /// A session token for this account, signing in again when the last is near its end.
     func session(for account: UInt64? = nil, origin: URL) async throws -> String {
+        let epoch = generation
         let target = account ?? handle
         guard let target else { throw CloudCore.Failure(kind: "malformed", message: "No account") }
         if account == nil, let token, token.expires.timeIntervalSinceNow > 60 { return token.value }
         let http = CloudHTTP(origin: origin)
         let challenge = try await http.send("POST", "/v1/auth/challenge",
                                             body: CloudCore.data(try CloudCore.call("account.challenge", ["account": target]), "body"))
+        guard generation == epoch else { throw CancellationError() }
         let request = try CloudCore.call("account.session", ["account": target, "challenge": challenge.base64EncodedString()])
         let answer: Data
         do {
             answer = try await http.send("POST", "/v1/auth/session", body: CloudCore.data(request, "body"))
+            guard generation == epoch else { throw CancellationError() }
         } catch let failure as CloudHTTP.Failure where account == nil && failure.code == "device_removed" {
             // A valid signature is refused with this only when the device was removed (auth.md).
+            guard generation == epoch else { throw CancellationError() }
             isRemoved = true
             throw failure
         }
@@ -412,11 +428,13 @@ final class CloudService {
     /// Reads the chain links after this device's head into `account`, then the key updates
     /// they bring (keys.md) unless its keys are already the chain's newest.
     func fetchChain(account: UInt64, origin: URL, token: String) async throws {
+        let epoch = generation
         let http = CloudHTTP(origin: origin)
         while true {
             let after = try CloudCore.call("account.chain_after", ["account": account])["after"] as? NSNumber
             let path = after.map { "/v1/chain?after=\($0.uint64Value)" } ?? "/v1/chain"
             let page = try await http.send("GET", path, token: token)
+            guard generation == epoch else { throw CancellationError() }
             let read = try CloudCore.call("account.chain_page", ["account": account, "body": page.base64EncodedString()])
             if read["has_more"] as? Bool != true { break }
         }
@@ -425,6 +443,7 @@ final class CloudService {
         while true {
             let after = (try CloudCore.call("account.key_updates_after", ["account": account])["after"] as? NSNumber)?.uint64Value ?? 0
             let page = try await http.send("GET", "/v1/key-updates?after=\(after)", token: token)
+            guard generation == epoch else { throw CancellationError() }
             let read = try CloudCore.call("account.key_updates_page", ["account": account, "body": page.base64EncodedString()])
             if read["has_more"] as? Bool != true { break }
         }
@@ -450,7 +469,9 @@ final class CloudService {
             Task { @MainActor [weak self] in
                 guard let self else { return }
                 watchLibrary()
-                guard hasAccount, !isSyncing else { return }
+                guard hasAccount else { return }
+                // Recheck the mirror even during network waits. A local edit may
+                // arrive after writeChanges has already captured this batch.
                 if !registerChanges().isEmpty || profileNameChange() != nil || !(ownPlaylists().map(listEdits) ?? []).isEmpty {
                     syncSoon(after: .seconds(3))
                 } else if !history.unsent(in: library, heard: heard).isEmpty {
@@ -494,6 +515,7 @@ final class CloudService {
 
     /// One sync, start to end; a sync asked for while one runs follows it.
     func sync() async {
+        let epoch = generation
         guard let handle, let origin, !isRemoved else { return }
         if isSyncing || isChangingChain { again = true; return }
         isSyncing = true
@@ -503,42 +525,66 @@ final class CloudService {
         }
         do {
             let token = try await session(origin: origin)
+            guard generation == epoch else { return }
             let http = CloudHTTP(origin: origin)
             try await fetchChain(account: handle, origin: origin, token: token)
+            guard generation == epoch else { return }
             await readStatus(origin: origin)
+            guard generation == epoch else { return }
             if let rotationKey, UserDefaults.standard.bool(forKey: rotationKey) {
                 try await rotateEpoch(account: handle, http: http, token: token)
+                guard generation == epoch else { return }
             }
             if try CloudCore.call("account.cursor", ["account": handle])["cursor"] as? String ?? "" == "" {
                 // A device's first sync: restore what snapshots hold before reading ops.
                 await restoreSnapshots(account: handle, http: http, token: token)
+                guard generation == epoch else { return }
             }
             if let lists = ownPlaylists() { await startOwnPlaylists(account: handle, http: http, token: token, lists: lists) }
+            guard generation == epoch else { return }
             writeChanges(account: handle)
             try await push(account: handle, http: http, token: token, origin: origin)
+            guard generation == epoch else { return }
             try await pull(account: handle, http: http, token: token, origin: origin)
+            guard generation == epoch else { return }
             // Both playlist collections pulled to the end: convert, then this device's edits.
             if let lists = ownPlaylists(), afterPull(account: handle, lists: lists) {
                 try await push(account: handle, http: http, token: token, origin: origin)
+                guard generation == epoch else { return }
             }
             if let ack = CloudCore.data(try CloudCore.call("account.ack", ["account": handle]), "body") {
                 _ = try await http.send("POST", "/v1/sync/ack", body: ack, token: token)
+                guard generation == epoch else { return }
                 _ = try CloudCore.call("account.acked", ["account": handle])
             }
             await writeSnapshots(account: handle, http: http, token: token)
+            guard generation == epoch else { return }
+            retriedSession = false
             lastSynced = Date()
             lastError = nil
         } catch let failure as CloudHTTP.Failure where failure.code == "session_expired" {
             // The token outlived its session: the next sync signs in again.
+            guard generation == epoch else { return }
             self.token = nil
+            if retriedSession {
+                retriedSession = false
+                again = false
+                lastError = "Session expired twice. Check the device clock and try Sync Now."
+                return
+            }
+            retriedSession = true
             lastError = nil
             again = true
+            return
         } catch {
+            guard generation == epoch else { return }
+            retriedSession = false
             log.error("Koda Cloud sync failed: \(error.localizedDescription, privacy: .public)")
             lastError = error.localizedDescription
         }
         // Also after a refusal: a limit reached is exactly when the plan is worth seeing.
         await readPlan(origin: origin)
+        guard generation == epoch else { return }
         save()
         refreshInfo()
     }
@@ -546,10 +592,13 @@ final class CloudService {
     /// Asks the server for the account's plan and usage. Quietly keeps the last answer when
     /// it can't: the plan is shown, never needed.
     private func readPlan(origin: URL) async {
+        let epoch = generation
         guard Self.readsPlan, token != nil else { return }
         do {
             let token = try await session(origin: origin)
+            guard generation == epoch else { return }
             let body = try await CloudHTTP(origin: origin).send("GET", "/v1/account", token: token)
+            guard generation == epoch else { return }
             let read = Plan(answer: try CloudCore.call("usage.read", ["body": body.base64EncodedString()]))
             guard read != plan else { return }
             plan = read
@@ -609,15 +658,19 @@ final class CloudService {
     /// while the ops waited: with the new chain and keys fetched, the client writes them again
     /// under it (keys.md), and the push goes again.
     private func push(account: UInt64, http: CloudHTTP, token: String, origin: URL) async throws {
+        let epoch = generation
         var staleTries = 0
         while true {
             let push = try CloudCore.call("account.push", ["account": account])
             guard let body = CloudCore.data(push, "body") else { break }
             do {
                 _ = try await http.send("POST", "/v1/sync/push", body: body, token: token)
+                guard generation == epoch else { throw CancellationError() }
             } catch let failure as CloudHTTP.Failure where failure.code == "stale_epoch" && staleTries < 3 {
+                guard generation == epoch else { throw CancellationError() }
                 staleTries += 1
                 try await fetchChain(account: account, origin: origin, token: token)
+                guard generation == epoch else { throw CancellationError() }
                 _ = try CloudCore.call("account.push_stale", ["account": account])
                 continue
             }
@@ -627,14 +680,17 @@ final class CloudService {
     }
 
     private func pull(account: UInt64, http: CloudHTTP, token: String, origin: URL) async throws {
+        let epoch = generation
         while true {
             let cursor = try CloudCore.call("account.cursor", ["account": account])["cursor"] as? String ?? ""
             let path = cursor.isEmpty ? "/v1/sync/pull" : "/v1/sync/pull?cursor=\(cursor.addingPercentEncoding(withAllowedCharacters: .alphanumerics) ?? cursor)"
             let page = try await http.send("GET", path, token: token)
+            guard generation == epoch else { throw CancellationError() }
             var pulled = try CloudCore.call("account.pull", ["account": account, "body": page.base64EncodedString(), "now_ms": CloudCore.nowMs])
             merge(pulled["changes"] as? [[String: Any]] ?? [])
             if pulled["need_chain"] as? Bool == true {
                 try await fetchChain(account: account, origin: origin, token: token)
+                guard generation == epoch else { throw CancellationError() }
                 pulled["changes"] = try CloudCore.call("account.retry", ["account": account, "now_ms": CloudCore.nowMs])["changes"]
                 merge(pulled["changes"] as? [[String: Any]] ?? [])
             }
@@ -729,8 +785,10 @@ final class CloudService {
     /// that fails its checks is skipped: the ops are read instead, as far as the server still
     /// has them.
     private func restoreSnapshots(account: UInt64, http: CloudHTTP, token: String) async {
+        let epoch = generation
         for collection in snapshotCollections {
             await restoreSnapshot(account: account, http: http, token: token, collection: collection)
+            guard generation == epoch else { return }
         }
     }
 
@@ -742,12 +800,15 @@ final class CloudService {
 
     /// Restores the newest snapshot of `collection`, when the client says one is worth taking.
     private func restoreSnapshot(account: UInt64, http: CloudHTTP, token: String, collection: String) async {
+        let epoch = generation
         do {
             let list = try await http.send("GET", "/v1/sync/snapshots?collection=\(collection)", token: token)
+            guard generation == epoch else { return }
             let pick = try CloudCore.call("account.snapshot_pick", ["account": account, "body": list.base64EncodedString(), "collection": collection])
             guard let id = pick["snapshot_id"] as? String, let parts = (pick["parts"] as? NSNumber)?.intValue, parts > 0 else { return }
             for n in 1...parts {
                 let part = try await http.send("GET", "/v1/sync/snapshots/\(id)/parts/\(n)", token: token)
+                guard generation == epoch else { return }
                 _ = try CloudCore.call("account.snapshot_take_part", ["account": account, "n": n, "body": part.base64EncodedString()])
             }
             let restored = try CloudCore.call("account.snapshot_restore", ["account": account])
@@ -769,6 +830,7 @@ final class CloudService {
     /// A snapshot of each collection the client says is due (about 1,000 ops, or a week),
     /// from everything this device knows of it. A failure waits for the next sync.
     private func writeSnapshots(account: UInt64, http: CloudHTTP, token: String) async {
+        let epoch = generation
         guard let due = try? CloudCore.call("account.snapshot_due", ["account": account, "now_ms": CloudCore.nowMs])["collections"] as? [String] else { return }
         for collection in due {
             let body: Data
@@ -797,11 +859,13 @@ final class CloudService {
                     "body": body.base64EncodedString(), "now_ms": CloudCore.nowMs,
                 ])
                 let created = try await http.send("POST", "/v1/sync/snapshots", body: CloudCore.data(made, "body"), token: token)
+                guard generation == epoch else { return }
                 guard let id = try CloudCore.call("snapshot.created", ["body": created.base64EncodedString()])["snapshot_id"] as? String else { continue }
                 let parts = (made["parts"] as? NSNumber)?.intValue ?? 0
                 for n in 1...max(parts, 1) {
                     let part = try CloudCore.call("account.snapshot_part", ["account": account, "n": n])
                     _ = try await http.send("PUT", "/v1/sync/snapshots/\(id)/parts/\(n)", body: CloudCore.data(part, "body"), token: token)
+                    guard generation == epoch else { return }
                 }
                 _ = try CloudCore.call("account.snapshot_uploaded", ["account": account])
                 save()
@@ -816,9 +880,11 @@ final class CloudService {
     /// Reads which collections the server accepts, at most every 15 minutes; without an
     /// answer the last one this device had from it stands.
     private func readStatus(origin: URL) async {
+        let epoch = generation
         if serverCollections != nil, let statusRead, Date().timeIntervalSince(statusRead) < 15 * 60 { return }
         do {
             let body = try await CloudHTTP(origin: origin).send("GET", "/v1/status")
+            guard generation == epoch else { return }
             guard let object = (try? JSONSerialization.jsonObject(with: body)) as? [String: Any],
                   let listed = object["collections"] as? [String] else { return }
             let kept = Set(listed.filter { !$0.isEmpty })
@@ -987,6 +1053,7 @@ final class CloudService {
     /// The first sync with `own_playlists`: the client gets the `playlists` items this device
     /// has (its mirror) to convert from, and the newest snapshot of `own_playlists`.
     private func startOwnPlaylists(account: UInt64, http: CloudHTTP, token: String, lists: UInt64) async {
+        let epoch = generation
         guard let listsFedKey, !UserDefaults.standard.bool(forKey: listsFedKey) else { return }
         let items = mirror.snapshotItems(of: CloudPlaylists.legacy)
         if !items.isEmpty {
@@ -999,6 +1066,7 @@ final class CloudService {
             }
         }
         await restoreSnapshot(account: account, http: http, token: token, collection: CloudPlaylists.collection)
+        guard generation == epoch else { return }
         UserDefaults.standard.set(true, forKey: listsFedKey)
         save()
     }
@@ -1133,8 +1201,10 @@ final class CloudService {
     /// forgets it. A `chain_conflict` means another device wrote first: the chain is fetched
     /// and the link written again on top, once.
     private func appendLink(_ method: String, _ params: [String: Any], account: UInt64, http: CloudHTTP, token: String) async throws {
+        let epoch = generation
         for attempt in 0..<2 {
             try await fetchChain(account: account, origin: http.origin, token: token)
+            guard generation == epoch else { throw CancellationError() }
             var call = params
             call["account"] = account
             call["now_ms"] = CloudCore.nowMs
@@ -1143,13 +1213,16 @@ final class CloudService {
                 do {
                     _ = try await http.send("POST", "/v1/chain", body: body, token: token)
                 } catch let failure as CloudHTTP.Failure where failure.status == 0 {
+                    guard generation == epoch else { throw CancellationError() }
                     _ = try await http.send("POST", "/v1/chain", body: body, token: token)
                 }
+                guard generation == epoch else { throw CancellationError() }
                 _ = try CloudCore.call("account.chain_written", ["account": account])
                 save()
                 refreshInfo()
                 return
             } catch let failure as CloudHTTP.Failure {
+                guard generation == epoch else { throw CancellationError() }
                 _ = try? CloudCore.call("account.chain_refused", ["account": account])
                 if failure.code == "chain_conflict", attempt == 0 { continue }
                 throw failure

@@ -80,6 +80,7 @@ nonisolated struct PairingQR: Equatable, Sendable {
 /// The camera, looking for a pairing QR code. `found` is called once, with its text and its
 /// four corners in window coordinates, so the viewfinder can close on the code it read.
 struct PairingScanner: UIViewControllerRepresentable {
+    var prefix = "koda-cloud://pair?"
     let found: (String, [CGPoint]) -> Void
 
     static var isAvailable: Bool { DataScannerViewController.isSupported && DataScannerViewController.isAvailable }
@@ -102,18 +103,19 @@ struct PairingScanner: UIViewControllerRepresentable {
         scanner.stopScanning()
     }
 
-    func makeCoordinator() -> Coordinator { Coordinator(found: found) }
+    func makeCoordinator() -> Coordinator { Coordinator(prefix: prefix, found: found) }
 
     final class Coordinator: NSObject, DataScannerViewControllerDelegate {
         let found: (String, [CGPoint]) -> Void
         private(set) var done = false
 
-        init(found: @escaping (String, [CGPoint]) -> Void) { self.found = found }
+        let prefix: String
+        init(prefix: String, found: @escaping (String, [CGPoint]) -> Void) { self.prefix = prefix; self.found = found }
 
         func dataScanner(_ scanner: DataScannerViewController, didAdd items: [RecognizedItem], allItems: [RecognizedItem]) {
             for item in items {
                 guard !done, case .barcode(let code) = item, let text = code.payloadStringValue,
-                      text.hasPrefix("koda-cloud://pair?") else { continue }
+                      text.hasPrefix(prefix) else { continue }
                 done = true
                 scanner.stopScanning()
                 let bounds = code.bounds

@@ -73,21 +73,8 @@ struct MacHomeView: View {
 
     @ViewBuilder
     private func sections(_ content: HomeModel.Content) -> some View {
+        JumpBackIn()
         top(content)
-
-        let jump = JumpBackIn.items(in: library)
-        if jump.count >= 2 {
-            MacShelf(title: "Jump back in") {
-                ForEach(jump) { item in
-                    NavigationLink(value: JumpBackIn.route(item)) {
-                        MacCoverCard(title: JumpBackIn.title(item), subtitle: JumpBackIn.subtitle(item)) {
-                            JumpBackIn.cover(item, size: MacMetrics.card)
-                        }
-                    }
-                    .buttonStyle(.plain)
-                }
-            }
-        }
         if !library.recent.isEmpty {
             MacShelf(title: "Recently played", seeAll: .songs(title: "Recently Played", source: .recent)) {
                 ForEach(Array(library.recent.prefix(16).enumerated()), id: \.element.id) { index, song in

@@ -38,7 +38,7 @@ public struct LyricsClient: Sendable {
     }
 
     /// Lyrics for `song` from the given services, ranked in the order given.
-    public func lyrics(for song: Song, sources: [LyricsSource] = LyricsSource.allCases) async -> Lyrics? {
+    public func lyrics(for song: Song, sources: [LyricsSource] = [.youLyPlus, .betterLyrics, .lrclib]) async -> Lyrics? {
         guard !sources.isEmpty else { return nil }
         let key = song.id + "|" + sources.map(\.rawValue).joined(separator: ",")
         if let cached = await Self.cache[key] { return cached }
@@ -62,6 +62,7 @@ public struct LyricsClient: Sendable {
             case .youLyPlus: { await youLyPlus(query) }
             case .betterLyrics: { await betterLyrics(query) }
             case .lrclib: { await lrclib(query) }
+            case .lyricsOVH: { await lyricsOVH(query) }
             }
         }
         return await withTaskGroup(of: (Int, Lyrics?)?.self) { group in
@@ -183,11 +184,37 @@ public struct LyricsClient: Sendable {
         return nil
     }
 
+    // Opt-in plain text fallback. Encode artist and title as individual path segments.
+    static func ovhURL(_ query: Query) -> String? {
+        let allowed = CharacterSet.alphanumerics.union(CharacterSet(charactersIn: "-._~"))
+        func segment(_ text: String) -> String? {
+            let value = text.trimmingCharacters(in: .whitespacesAndNewlines)
+            guard !value.isEmpty, value != ".", value != ".." else { return nil }
+            return value.addingPercentEncoding(withAllowedCharacters: allowed)
+        }
+        guard let artist = segment(query.artist), let title = segment(query.title) else { return nil }
+        return "https://api.lyrics.ovh/v1/\(artist)/\(title)"
+    }
+
+    static func ovhLyrics(_ data: Data) -> Lyrics? {
+        guard data.count < 512_000, let object = try? JSONSerialization.jsonObject(with: data) as? [String: Any],
+              let raw = object["lyrics"] as? String else { return nil }
+        let text = raw.replacingOccurrences(of: "\r\n", with: "\n").trimmingCharacters(in: .whitespacesAndNewlines)
+        return text.isEmpty ? nil : .plain(text)
+    }
+
+    private func lyricsOVH(_ query: Query) async -> Lyrics? {
+        guard let url = Self.ovhURL(query), let data = await fetch(url, [:]) else { return nil }
+        return Self.ovhLyrics(data)
+    }
+
     // MARK: Network
 
     private func fetch(_ url: String, _ parameters: [String: String]) async -> Data? {
         guard var components = URLComponents(string: url) else { return nil }
-        components.queryItems = parameters.sorted { $0.key < $1.key }.map { URLQueryItem(name: $0.key, value: $0.value) }
+        if !parameters.isEmpty {
+            components.queryItems = parameters.sorted { $0.key < $1.key }.map { URLQueryItem(name: $0.key, value: $0.value) }
+        }
         guard let url = components.url else { return nil }
         var request = URLRequest(url: url)
         request.timeoutInterval = 8
@@ -220,7 +247,7 @@ private actor LyricsCache {
 
 /// A service lyrics can come from.
 public enum LyricsSource: String, CaseIterable, Codable, Sendable, Identifiable {
-    case youLyPlus, betterLyrics, lrclib
+    case youLyPlus, betterLyrics, lrclib, lyricsOVH
 
     public var id: Self { self }
 
@@ -229,6 +256,7 @@ public enum LyricsSource: String, CaseIterable, Codable, Sendable, Identifiable 
         case .youLyPlus: "YouLyPlus"
         case .betterLyrics: "BetterLyrics"
         case .lrclib: "LRCLIB"
+        case .lyricsOVH: "Lyrics.ovh"
         }
     }
 
@@ -238,6 +266,7 @@ public enum LyricsSource: String, CaseIterable, Codable, Sendable, Identifiable 
         case .youLyPlus: "Word-by-word, with duets and backing vocals"
         case .betterLyrics: "Word-by-word, from several catalogues"
         case .lrclib: "Line-by-line and plain lyrics, community-made"
+        case .lyricsOVH: "Plain lyrics. Sends artist and song title to lyrics.ovh."
         }
     }
 }

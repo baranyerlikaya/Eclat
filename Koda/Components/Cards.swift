@@ -22,8 +22,8 @@ struct CoverCard<Cover: View>: View {
     var body: some View {
         VStack(alignment: .leading, spacing: 6) {
             cover
-                .clipShape(.rect(cornerRadius: 14, style: .continuous))
-                .overlay { RoundedRectangle(cornerRadius: 14).strokeBorder(.primary.opacity(0.09), lineWidth: 0.5) }
+                .clipShape(.rect(cornerRadius: 23, style: .continuous))
+                .overlay { RoundedRectangle(cornerRadius: 23).strokeBorder(.primary.opacity(0.09), lineWidth: 0.5) }
                 .zoomSource(zoom)
             VStack(alignment: .leading, spacing: 1) {
                 Text(title)
@@ -35,6 +35,8 @@ struct CoverCard<Cover: View>: View {
                         .font(.scaled(.footnote))
                         .foregroundStyle(.secondary)
                         .lineLimit(1)
+                } else {
+                    Text(" ").font(.scaled(.footnote)).accessibilityHidden(true)
                 }
             }
             .padding(.horizontal, 10)
@@ -42,7 +44,7 @@ struct CoverCard<Cover: View>: View {
             .padding(.bottom, 6)
         }
         .frame(width: width, alignment: .leading)
-        .musicGlass(15)
+        .musicGlass(24)
         .contentShape(.rect)
     }
 }

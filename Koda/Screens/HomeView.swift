@@ -359,6 +359,7 @@ struct HomeView: View {
             }
             .animation(.smooth, value: model.state.value == nil)
         }
+        .musicCanvas()
         .navigationTitle("Home")
         #if os(iOS)
         .toolbar {
@@ -366,10 +367,6 @@ struct HomeView: View {
                 ToolbarItem(placement: .topBarLeading) { ModeToggle() }
                 .sharedBackgroundVisibility(.hidden)
             }
-            ToolbarItem(placement: .topBarTrailing) {
-                ProfileToolbarButton { app.isProfilePresented = true }
-            }
-            .sharedBackgroundVisibility(.hidden)
         }
         #endif
         .refreshable {
@@ -392,9 +389,11 @@ struct HomeView: View {
 
     @ViewBuilder
     private func sections(_ content: HomeModel.Content) -> some View {
+        JumpBackIn()
         if app.settings.showsMixOnHome {
             if let mix = model.mix {
                 MixHero(mix: mix)
+                    .musicArrival()
                     .padding(.horizontal, 20)
                     .contextMenu { HideMixButton() }
                     .transition(.scale(scale: 0.96).combined(with: .opacity))
@@ -411,7 +410,6 @@ struct HomeView: View {
                 .transition(.scale(scale: 0.96).combined(with: .opacity))
         }
 
-        JumpBackIn()
 
         if !content.quickPicks.isEmpty {
             SongColumnsShelf(title: content.quickPicksTitle, strapline: content.quickPicks == content.trending ? "Trending now" : "Start with these", songs: content.quickPicks) { index in
@@ -643,7 +641,7 @@ struct MixHero: View {
         }
         // The card and its play button press down together, as one object.
         .scaleEffect(isPressed && !reduceMotion ? 0.96 : 1)
-        .animation(reduceMotion ? nil : .spring(response: 0.46, dampingFraction: 0.73), value: isPressed)
+        .animation(reduceMotion ? nil : MusicMotion.settle, value: isPressed)
         .accessibilityElement(children: .contain)
     }
 
@@ -700,8 +698,7 @@ private struct PressReporting: ButtonStyle {
 struct JumpBackIn: View {
     @Environment(Library.self) private var library
 
-    private static let limit = 8
-    private static let width: CGFloat = 156
+    private static let limit = 6
 
     enum Item: Identifiable {
         case liked(count: Int, songs: [Song])
@@ -744,13 +741,29 @@ struct JumpBackIn: View {
 
     var body: some View {
         let items = items
-        if items.count >= 2 {
-            ShelfView(title: "Jump back in") {
-                ForEach(items) { item in
-                    NavigationLink(value: Self.route(item)) { card(item) }
+        if !items.isEmpty {
+            VStack(alignment: .leading, spacing: 12) {
+                SectionHeader(title: "Jump back in")
+                LazyVGrid(columns: [GridItem(.adaptive(minimum: 146), spacing: 10)], spacing: 10) {
+                    ForEach(items) { item in
+                        NavigationLink(value: Self.route(item)) {
+                            HStack(spacing: 10) {
+                                Self.cover(item, size: 50)
+                                    .clipShape(.rect(cornerRadius: 16))
+                                Text(Self.title(item)).font(.scaled(.subheadline).weight(.semibold))
+                                    .lineLimit(2).minimumScaleFactor(0.8)
+                                    .multilineTextAlignment(.leading)
+                                    .frame(maxWidth: .infinity, alignment: .leading)
+                            }
+                            .padding(6).padding(.trailing, 4)
+                            .musicGlass(22)
+                        }
                         .buttonStyle(MusicPress())
+                    }
                 }
             }
+            .padding(.horizontal, Platform.isMac ? MacMetrics.gutter : 20)
+            .musicArrival()
         }
     }
 
@@ -801,34 +814,6 @@ struct JumpBackIn: View {
             ArtworkView(artwork: a.artwork, size: size, cornerRadius: 10)
         case .playlist(let p):
             ArtworkView(artwork: p.artwork, size: size, cornerRadius: 10)
-        }
-    }
-
-    @ViewBuilder
-    private func card(_ item: Item) -> some View {
-        let width = Self.width
-        switch item {
-        case .liked(let count, let songs):
-            // The listener's own liked covers, marked with a heart, rather than a stock colour.
-            CoverCard(title: "Liked Songs", subtitle: Self.songCount(count), width: width) {
-                PlaylistMosaic(songs: songs, size: width)
-                    .overlay(alignment: .bottomTrailing) {
-                        Image(systemName: "heart.fill")
-                            .font(.scaledSystem(size: 13, weight: .bold))
-                            .foregroundStyle(.white)
-                            .frame(width: 28, height: 28)
-                            .shadow(color: .black.opacity(0.8), radius: 3, y: 1)
-                            .padding(8)
-                    }
-            }
-        case .userPlaylist(let p):
-            CoverCard(title: p.name, subtitle: Self.songCount(p.songs.count), width: width, zoom: .userPlaylist(p.id)) {
-                PlaylistCover(playlist: p, size: width)
-            }
-        case .album(let a):
-            CoverCard(artwork: a.artwork, title: a.title, subtitle: a.artistLine.isEmpty ? nil : a.artistLine, width: width, zoom: .album(a))
-        case .playlist(let p):
-            CoverCard(artwork: p.artwork, title: p.title, subtitle: p.subtitle, width: width, zoom: .playlist(p))
         }
     }
 

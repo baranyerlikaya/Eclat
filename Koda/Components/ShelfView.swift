@@ -3,24 +3,19 @@ import SwiftUI
 
 /// A titled, horizontally scrolling row of cards.
 struct ShelfView<Content: View>: View {
-    @Environment(\.accessibilityReduceMotion) private var reduceMotion
     let title: String
     var strapline: String?
     var seeAll: Route?
     @ViewBuilder var content: () -> Content
 
     var body: some View {
-        let still = reduceMotion
         VStack(alignment: .leading, spacing: 10) {
             SectionHeader(title: title, strapline: strapline, seeAll: seeAll)
                 .padding(.horizontal, 20)
             ScrollView(.horizontal) {
                 LazyHStack(alignment: .top, spacing: 14) {
                     content()
-                        .scrollTransition(.interactive, axis: .horizontal) { view, phase in
-                            view.scaleEffect(still || phase.isIdentity ? 1 : 0.95)
-                                .opacity(still || phase.isIdentity ? 1 : 0.86)
-                        }
+                        .musicArrival(axis: .horizontal)
                 }
                 .scrollTargetLayout()
             }

@@ -390,6 +390,35 @@ public final class Library {
         save()
     }
 
+    /// Manual device transfer is additive. A replay never undoes a local rename,
+    /// changes a cover, reorders local tracks or duplicates an existing song.
+    public func mergeTransfer(liked: [Song], albums: [AlbumSummary], artists: [ArtistSummary],
+                              playlists: [PlaylistSummary], lists: [UserPlaylist]) {
+        func distinct<T: Identifiable>(_ items: [T]) -> [T] {
+            var seen = Set<T.ID>()
+            return items.filter { seen.insert($0.id).inserted }
+        }
+        var positions = Dictionary(userPlaylists.enumerated().map { ($0.element.id, $0.offset) },
+                                   uniquingKeysWith: { first, _ in first })
+        for var list in distinct(lists) {
+            if let index = positions[list.id] {
+                let songs = Self.unique(userPlaylists[index].songs + list.songs)
+                if songs.count != userPlaylists[index].songs.count {
+                    userPlaylists[index].songs = songs
+                    userPlaylists[index].modified = Date()
+                }
+            } else {
+                list.hasCover = false
+                list.coverVersion = 0
+                list.songs = Self.unique(list.songs)
+                positions[list.id] = userPlaylists.count
+                userPlaylists.append(list)
+            }
+        }
+        mergeAccount(liked: distinct(liked), albums: distinct(albums), playlists: distinct(playlists),
+                     artists: distinct(artists))
+    }
+
     // MARK: Koda Cloud
 
     /// A like or save another of the listener's devices made, through Koda Cloud. Saved, and

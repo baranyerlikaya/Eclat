@@ -30,7 +30,7 @@ struct LibraryView: View {
     @Environment(Library.self) private var library
     @Environment(Downloads.self) private var downloads
     @AppStorage("koda.library.sort") private var sort: LibrarySort = .recent
-    @State private var showsProfile = false
+    @Environment(\.dynamicTypeSize) private var textSize
 
     private var isEmpty: Bool {
         library.liked.isEmpty && library.albums.isEmpty && library.playlists.isEmpty && library.artists.isEmpty
@@ -43,22 +43,17 @@ struct LibraryView: View {
                 if !library.pins.isEmpty {
                     PinnedGrid()
                 }
-                VStack(spacing: 0) {
+                LazyVGrid(columns: [GridItem(.adaptive(minimum: textSize.isAccessibilitySize ? 240 : 136), spacing: 12)], spacing: 12) {
                     LibraryLink(title: "Liked Songs", systemImage: "heart.fill", count: library.liked.count,
                                 route: .songs(title: "Liked Songs", source: .liked))
                         .contextMenu { PinMenuItem(pin: .liked) }
-                    Divider().padding(.leading, 52)
                     LibraryLink(title: "Downloads", systemImage: "arrow.down.circle.fill", count: downloads.songs.count,
                                 route: .songs(title: "Downloads", source: .downloaded))
-                    Divider().padding(.leading, 52)
                     LibraryLink(title: "Ready Offline", systemImage: "airplane", count: 0,
                                 route: .songs(title: "Ready Offline", source: .offline))
-                    Divider().padding(.leading, 52)
                     LibraryLink(title: "Recently Played", systemImage: "clock.fill", count: library.recent.count,
                                 route: .songs(title: "Recently Played", source: .recent))
-                    Divider().padding(.leading, 52)
                     LibraryLink(title: "History", systemImage: "clock.arrow.circlepath", count: 0, route: .history)
-                    Divider().padding(.leading, 52)
                     LibraryLink(title: "Recap", systemImage: "sparkles.rectangle.stack.fill", count: 0, route: .recap(nil))
                 }
                 .padding(.horizontal, 20)
@@ -112,14 +107,9 @@ struct LibraryView: View {
                 }
             }
             .sharedBackgroundVisibility(.hidden)
-            ToolbarSpacer(.fixed, placement: .topBarTrailing)
-            ToolbarItem(placement: .topBarTrailing) {
-                ProfileToolbarButton { showsProfile = true }
-            }
-            .sharedBackgroundVisibility(.hidden)
         }
         #endif
-        .sheet(isPresented: $showsProfile) { ProfileView().appEnvironment(app) }
+        .musicCanvas()
     }
 
     // MARK: Your playlists
@@ -134,7 +124,7 @@ struct LibraryView: View {
                     ForEach(sortedUserPlaylists) { playlist in
                         NavigationLink(value: Route.userPlaylist(playlist.id)) {
                             VStack(alignment: .leading, spacing: 6) {
-                                PlaylistCover(playlist: playlist, size: 140, cornerRadius: 10)
+                                PlaylistCover(playlist: playlist, size: 140, cornerRadius: 23)
                                     .zoomSource(.userPlaylist(playlist.id))
                                 Text(playlist.name).font(.scaled(.subheadline).weight(.medium)).lineLimit(1)
                                 Text(playlist.songs.count == 1 ? "1 song" : "\(playlist.songs.count) songs")
@@ -151,7 +141,7 @@ struct LibraryView: View {
                         let route = Route.playlist(playlist)
                         NavigationLink(value: route) {
                             VStack(alignment: .leading, spacing: 6) {
-                                ArtworkView(artwork: playlist.artwork, size: 140, cornerRadius: 10)
+                                ArtworkView(artwork: playlist.artwork, size: 140, cornerRadius: 23)
                                     .zoomSource(route)
                                 Text(playlist.title).font(.scaled(.subheadline).weight(.medium)).lineLimit(1)
                                 Text("YouTube Music").font(.scaled(.footnote)).foregroundStyle(.secondary).lineLimit(1)
@@ -201,16 +191,26 @@ struct LibraryView: View {
     private func grid(_ title: String, items: [MusicItem]) -> some View {
         VStack(alignment: .leading, spacing: 12) {
             SectionHeader(title: title)
-            LazyVGrid(columns: [GridItem(.flexible(), spacing: 16, alignment: .top), GridItem(.flexible(), spacing: 16, alignment: .top)], spacing: 20) {
+            LazyVGrid(columns: [GridItem(.adaptive(minimum: 270), spacing: 12)], spacing: 12) {
                 ForEach(items) { item in
                     if let route = Route(item) {
                         NavigationLink(value: route) {
-                            GeometryReader { geometry in
-                                CoverCard(artwork: item.artwork, title: item.title, subtitle: subtitle(item), width: geometry.size.width, zoom: route)
+                            HStack(spacing: 14) {
+                                ArtworkView(artwork: item.artwork, size: 70, cornerRadius: 18)
+                                    .zoomSource(route)
+                                VStack(alignment: .leading, spacing: 4) {
+                                    Text(item.title).font(.scaled(.headline)).lineLimit(2)
+                                    if let line = subtitle(item), !line.isEmpty {
+                                        Text(line).font(.scaled(.subheadline)).foregroundStyle(.secondary).lineLimit(1)
+                                    }
+                                }
+                                .multilineTextAlignment(.leading)
+                                Spacer(minLength: 0)
                             }
-                            .aspectRatio(0.78, contentMode: .fit)
+                            .padding(8).padding(.trailing, 8)
+                            .musicGlass(26)
                         }
-                        .buttonStyle(.plain)
+                        .buttonStyle(MusicPress())
                         .contextMenu { CollectionMenuItems(item: item) } preview: { CollectionPreview(item: item) }
                     }
                 }
@@ -364,23 +364,22 @@ private struct LibraryLink: View {
 
     var body: some View {
         NavigationLink(value: route) {
-            HStack(spacing: 16) {
-                Image(systemName: systemImage)
-                    .font(.scaled(.title3).weight(.medium))
-                    .foregroundStyle(.primary)
-                    .frame(width: 36, height: 32)
-                Text(title).font(.scaled(.body))
-                Spacer()
-                if count > 0 {
-                    Text("\(count)").font(.scaled(.subheadline)).foregroundStyle(.secondary)
+            VStack(alignment: .leading, spacing: 12) {
+                HStack {
+                    Image(systemName: systemImage).font(.scaled(.title3))
+                    Spacer()
+                    if count > 0 {
+                        Text(count.formatted()).font(.scaled(.headline).monospacedDigit())
+                            .contentTransition(.numericText())
+                    }
                 }
-                Image(systemName: "chevron.right")
-                    .font(.scaled(.footnote).weight(.semibold))
-                    .foregroundStyle(.tertiary)
+                Text(title).font(.scaled(.subheadline).weight(.medium))
+                    .lineLimit(1).minimumScaleFactor(0.7)
             }
-            .padding(.vertical, 10)
-            .contentShape(.rect)
+            .padding(16)
+            .frame(maxWidth: .infinity, alignment: .leading)
+            .musicGlass(24)
         }
-        .buttonStyle(.plain)
+        .buttonStyle(MusicPress())
     }
 }

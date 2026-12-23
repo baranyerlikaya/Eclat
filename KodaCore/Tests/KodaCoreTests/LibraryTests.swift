@@ -10,6 +10,27 @@ import Testing
         return url
     }
 
+    @Test func deviceTransferPreservesLocalEditsAndIsIdempotent() throws {
+        let dir = try tempDirectory()
+        defer { try? FileManager.default.removeItem(at: dir) }
+        let library = Library(directory: dir)
+        let a = Song(id: "a", title: "A", artistLine: "X")
+        let b = Song(id: "b", title: "B", artistLine: "Y")
+        let local = library.createPlaylist(named: "Local", songs: [a])
+        let remote = UserPlaylist(id: local.id, name: "Remote", songs: [b, a])
+        var fresh = UserPlaylist(name: "New", songs: [b, b])
+        fresh.hasCover = true
+        for _ in 0..<2 {
+            library.mergeTransfer(liked: [b, b], albums: [], artists: [], playlists: [], lists: [remote, fresh])
+        }
+        #expect(library.userPlaylists.count == 2)
+        #expect(library.userPlaylist(local.id)?.name == "Local")
+        #expect(library.userPlaylist(local.id)?.songs == [a, b])
+        #expect(library.userPlaylist(fresh.id)?.hasCover == false)
+        #expect(library.userPlaylist(fresh.id)?.songs == [b])
+        #expect(library.liked == [b])
+    }
+
     @Test func survivesARelaunch() throws {
         let dir = try tempDirectory()
         let library = Library(directory: dir)

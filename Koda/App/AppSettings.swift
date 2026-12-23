@@ -251,7 +251,9 @@ final class AppSettings {
         // Services added in a later version join at the end of a saved order.
         let saved = (d.stringArray(forKey: Keys.lyricsOrder) ?? []).compactMap(LyricsSource.init(rawValue:))
         lyricsSourceOrder = saved + LyricsSource.allCases.filter { !saved.contains($0) }
-        disabledLyricsSources = Set((d.stringArray(forKey: Keys.lyricsDisabled) ?? []).compactMap(LyricsSource.init(rawValue:)))
+        var disabled = Set((d.stringArray(forKey: Keys.lyricsDisabled) ?? []).compactMap(LyricsSource.init(rawValue:)))
+        if !d.bool(forKey: "eclat.lyrics.ovh.enabled") { disabled.insert(.lyricsOVH) }
+        disabledLyricsSources = disabled
         lyricsMotion = d.object(forKey: Keys.lyricsMotion) as? Bool ?? true
         lyricsSize = d.string(forKey: Keys.lyricsSize).flatMap(LyricsSize.init(rawValue:)) ?? .standard
         lyricsExtra = d.string(forKey: Keys.lyricsExtra).flatMap(LyricsExtra.init(rawValue:)) ?? .off
@@ -283,8 +285,10 @@ final class AppSettings {
     /// The last enabled service cannot be turned off; lyrics need somewhere to come from.
     func setEnabled(_ source: LyricsSource, _ on: Bool) {
         if on {
+            if source == .lyricsOVH { defaults.set(true, forKey: "eclat.lyrics.ovh.enabled") }
             disabledLyricsSources.remove(source)
         } else if lyricsSources.count > 1 {
+            if source == .lyricsOVH { defaults.set(false, forKey: "eclat.lyrics.ovh.enabled") }
             disabledLyricsSources.insert(source)
         }
     }

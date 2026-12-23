@@ -10,7 +10,7 @@ struct SettingsView: View {
     @State private var tuningTaste = false
 
     private var lookAndFeelFooter: String {
-        "The graphite background moves during playback. Reduce Motion keeps it still.\n\nAnimated Art plays album covers that move, in Now Playing and on the Lock Screen. Eclat finds them by looking up the playing song's title and artist in Apple Music's catalogue. Covers already downloaded play on any network."
+        "Colors from the album cover blend and move during playback. Reduce Motion keeps it still.\n\nAnimated Art plays album covers that move, in Now Playing and on the Lock Screen. Eclat finds them by looking up the playing song's title and artist in Apple Music's catalogue. Covers already downloaded play on any network."
     }
 
     var body: some View {
@@ -20,16 +20,16 @@ struct SettingsView: View {
             Form {
                 Section {
                     NavigationLink {
-                        CloudSettingsView()
+                        EclatTransfer().id(app.roster.activeID)
                     } label: {
                         LabeledContent {
-                            Text(app.cloud.hasAccount ? "On" : "Off")
+                            Text(app.cloud.hasAccount ? "Cloud + Transfer" : "Transfer")
                         } label: {
-                            SettingLabel("Koda Cloud", systemImage: "cloud.fill")
+                            SettingLabel("Devices", systemImage: "ipad.and.iphone")
                         }
                     }
                 } footer: {
-                    Text("Your library on every device, end-to-end encrypted.")
+                    Text("Transfer your library using an encrypted file and a separate key.")
                 }
 
                 Section {

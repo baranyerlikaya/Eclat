@@ -78,6 +78,8 @@ struct ProfileView: View {
     @State private var editing = false
     @State private var showsSettings = false
 
+    @Environment(Player.self) private var player
+    @State private var managing = false
     @State private var month = false
     @State private var artists = false
     @Environment(\.accessibilityReduceMotion) private var reduceMotion
@@ -89,21 +91,29 @@ struct ProfileView: View {
             ScrollView {
                 VStack(spacing: 22) {
                     header(summary)
-                    if !library.dailyListening.isEmpty || !summary.topSongs.isEmpty {
-                        WeekChart(days: summary.days, period: $month)
-                            .id(app.roster.activeID)
-                    } else {
-                        ContentUnavailableView("Your listening history", systemImage: "waveform",
-                                               description: Text("Play a song to see your daily listening time here."))
-                            .musicGlass(24)
+                    Picker("Profile section", selection: $managing) {
+                        Text("Listening").tag(false)
+                        Text("Profiles").tag(true)
                     }
-                    recap(summary)
-                    favorites(summary)
-                    VStack(alignment: .leading, spacing: 14) {
-                        SectionHeader(title: "Profiles")
+                    .pickerStyle(.segmented)
+                    if managing {
                         ProfilesGrid()
+                            .transition(.opacity)
+                    } else {
+                        if !library.dailyListening.isEmpty || !summary.topSongs.isEmpty {
+                            WeekChart(days: summary.days, period: $month)
+                                .id(app.roster.activeID)
+                                .musicArrival()
+                            recap(summary)
+                            favorites(summary)
+                        } else {
+                            ContentUnavailableView("Your listening history", systemImage: "waveform",
+                                                   description: Text("Play a song to see your daily listening time here."))
+                                .musicGlass(24)
+                        }
                     }
                 }
+                .animation(reduceMotion ? nil : MusicMotion.settle, value: managing)
                 .frame(maxWidth: 720)
                 .padding(.horizontal, 18)
                 .padding(.vertical, 16)
@@ -125,6 +135,10 @@ struct ProfileView: View {
                 }
                 .sharedBackgroundVisibility(.hidden)
             }
+            #else
+            .toolbar {
+                ToolbarItem(placement: .confirmationAction) { Button("Done") { dismiss() } }
+            }
             #endif
             .sheet(isPresented: $showsSettings) { SettingsView().appEnvironment(app) }
             .sheet(isPresented: $editing) { ProfileEditorView(profileID: app.roster.activeID).appEnvironment(app) }
@@ -133,54 +147,66 @@ struct ProfileView: View {
 
     private func header(_ summary: ListeningSummary) -> some View {
         let profile = app.roster.active
-        let layout = textSize.isAccessibilitySize ? AnyLayout(VStackLayout(spacing: 16)) : AnyLayout(HStackLayout(spacing: 4))
-        return VStack(spacing: 20) {
+        let layout = textSize.isAccessibilitySize ? AnyLayout(VStackLayout(spacing: 16)) : AnyLayout(HStackLayout(spacing: 10))
+        let identity = textSize.isAccessibilitySize ? AnyLayout(VStackLayout(alignment: .leading, spacing: 16)) : AnyLayout(HStackLayout(spacing: 16))
+        return VStack(spacing: 18) {
             Button { editing = true } label: {
-                VStack(spacing: 6) {
-                    ProfileAvatar(profile: profile, size: 96)
-                        .overlay { Circle().strokeBorder(.white.opacity(0.38), lineWidth: 1) }
-                        .shadow(color: .black.opacity(0.2), radius: 12, y: 6)
-                        .padding(.bottom, 8)
-                    Text(profile.displayName)
-                        .font(.scaled(.largeTitle).bold())
-                        .minimumScaleFactor(0.75)
-                    Text(profile.subtitle)
-                        .font(.scaled(.subheadline))
-                        .foregroundStyle(profile.isExpired ? .red : .secondary)
-                    if let first = summary.firstPlayed {
-                        Text("Listening since \(first.formatted(.dateTime.month(.wide).year()))")
-                            .font(.scaled(.caption)).foregroundStyle(.secondary)
+                identity {
+                    ProfileAvatar(profile: profile, size: 78)
+                        .shadow(color: .black.opacity(0.24), radius: 10, y: 5)
+                    VStack(alignment: .leading, spacing: 4) {
+                        Text(profile.displayName).font(.scaled(.title).bold()).minimumScaleFactor(0.8)
+                        Text(profile.subtitle).font(.scaled(.subheadline))
+                            .foregroundStyle(profile.isExpired ? .red : .secondary)
+                        if let first = summary.firstPlayed {
+                            Text("Listening since \(first.formatted(.dateTime.month(.wide).year()))")
+                                .font(.scaled(.caption)).foregroundStyle(.secondary)
+                        }
                     }
+                    .frame(maxWidth: .infinity, alignment: .leading)
+                    Image(systemName: "pencil")
                 }
-                .multilineTextAlignment(.center)
-                .frame(maxWidth: .infinity)
-                .overlay(alignment: .topTrailing) {
-                    Image(systemName: "pencil").font(.body.weight(.medium))
-                }
+                .multilineTextAlignment(.leading)
+                .padding(.horizontal, 4)
             }
             .buttonStyle(MusicPress())
             .accessibilityHint("Edit Profile")
-            Divider()
-            layout {
-                metric(summary.streak, "Day streak")
-                NavigationLink(value: Route.history) { metric(summary.totalPlays, "Plays") }
-                    .accessibilityHint("Listening history")
-                NavigationLink(value: Route.songs(title: "Liked Songs", source: .liked)) {
-                    metric(library.liked.count, "Liked songs")
+            if !managing {
+                if let favorite = summary.topSongs.first {
+                    Button { player.play(summary.topSongs.prefix(25).map(\.song)) } label: {
+                        HStack(spacing: 14) {
+                            ArtworkView(artwork: favorite.song.artwork, size: 82, cornerRadius: 21)
+                            VStack(alignment: .leading, spacing: 4) {
+                                Text("On repeat").font(.scaled(.caption).bold()).textCase(.uppercase)
+                                Text(favorite.song.title).font(.scaled(.headline)).lineLimit(2)
+                                Text(favorite.song.artistLine).font(.scaled(.caption)).foregroundStyle(.secondary).lineLimit(1)
+                            }
+                            .multilineTextAlignment(.leading)
+                            Spacer(minLength: 0)
+                            Image(systemName: "play.fill").padding(.trailing, 8)
+                        }
+                        .padding(10)
+                        .musicGlass(30)
+                        .background {
+                            if !opaque {
+                                Color.clear.overlay {
+                                    ArtworkView(artwork: favorite.song.artwork, size: 120, fillsFrame: true)
+                                        .blur(radius: 26).opacity(0.24)
+                                }.clipShape(.rect(cornerRadius: 30))
+                            }
+                        }
+                    }
+                    .buttonStyle(MusicPress())
+                    .accessibilityHint("Play your top songs")
                 }
-            }
-            .buttonStyle(MusicPress())
-        }
-        .padding(22)
-        .musicGlass(32)
-        .background {
-            if !opaque, let cover = summary.topSongs.first?.song.artwork {
-                Color.clear.overlay {
-                    ArtworkView(artwork: cover, size: 120, fillsFrame: true)
-                        .saturation(0.45).blur(radius: 34).opacity(0.28)
+                layout {
+                    metric(summary.streak, "Day streak")
+                    NavigationLink(value: Route.history) { metric(summary.totalPlays, "Plays") }
+                    NavigationLink(value: Route.songs(title: "Liked Songs", source: .liked)) {
+                        metric(library.liked.count, "Liked songs")
+                    }
                 }
-                .mask(LinearGradient(colors: [.white, .clear], startPoint: .top, endPoint: .bottom))
-                .clipShape(.rect(cornerRadius: 32))
+                .buttonStyle(MusicPress())
             }
         }
     }
@@ -192,6 +218,8 @@ struct ProfileView: View {
             Text(title).font(.scaled(.caption)).foregroundStyle(.secondary)
         }
         .frame(maxWidth: .infinity)
+        .padding(.vertical, 12)
+        .musicGlass(20)
         .accessibilityElement(children: .combine)
     }
 
