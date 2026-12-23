@@ -25,13 +25,25 @@ workflows:
                 fi
               done
             }
-            trap collect_logs EXIT
+            trap 'if [[ $? -ne 0 ]]; then collect_logs; fi' EXIT
             bash Packaging/build-ipa.sh
             test -s build/Eclat.ipa
+            unzip -Z1 build/Eclat.ipa | grep -Fx 'Payload/Koda.app/Koda'
             cp build/Eclat.ipa "$BITRISE_DEPLOY_DIR/"
     - deploy-to-bitrise-io@3:
+        title: Publish Eclat.ipa
+        is_always_run: false
+        inputs:
+        - deploy_path: "$BITRISE_DEPLOY_DIR/Eclat.ipa"
+        - is_compress: "false"
+        - is_enable_public_page: "false"
+        - notify_user_groups: ""
+    - deploy-to-bitrise-io@3:
+        title: Publish build diagnostics on failure
         is_always_run: true
+        run_if: '{{.IsBuildFailed}}'
         inputs:
         - deploy_path: "$BITRISE_DEPLOY_DIR"
+        - is_compress: "false"
         - is_enable_public_page: "false"
         - notify_user_groups: ""
