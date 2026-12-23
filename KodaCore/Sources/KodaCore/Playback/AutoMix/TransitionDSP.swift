@@ -44,6 +44,38 @@ final class TransitionDSP: @unchecked Sendable {
     private var lastHighPass: Float = 0
     private var lastLowPass: Float = 0
     private var formatNoted = false
+    private static let stageEnabled = OSAllocatedUnfairLock(initialState: false)
+    private var stage = Soundstage(rate: 44_100)
+    private var widening = false
+
+    static func setSoundstage(_ enabled: Bool) {
+        stageEnabled.withLock { $0 = enabled }
+    }
+
+    private func applyStage(_ buffers: UnsafeMutableBufferPointer<AudioBuffer>, frames: Int) {
+        if let enabled = Self.stageEnabled.withLockIfAvailable({ $0 }) { widening = enabled }
+        guard widening || stage.active, highPassStages.count == 2 else { return }
+        let bytes = frames * MemoryLayout<Float>.stride
+        guard let first = buffers.first, let left = first.mData?.assumingMemoryBound(to: Float.self) else { return }
+        let right: UnsafeMutablePointer<Float>
+        let stride: Int
+        if buffers.count == 1, first.mNumberChannels == 2, Int(first.mDataByteSize) >= bytes * 2 {
+            right = left.advanced(by: 1)
+            stride = 2
+        } else if buffers.count == 2, first.mNumberChannels == 1, buffers[1].mNumberChannels == 1,
+                  Int(first.mDataByteSize) >= bytes, Int(buffers[1].mDataByteSize) >= bytes,
+                  let other = buffers[1].mData?.assumingMemoryBound(to: Float.self) {
+            right = other
+            stride = 1
+        } else { return }
+        for frame in 0..<frames {
+            let i = frame * stride
+            let output = stage.frame(left[i], right[i], enabled: widening)
+            left[i] = output.0
+            right[i] = output.1
+        }
+    }
+
     private var equalizerVersion = -1
     private var equalizer: Equalizer.Design?
     private var equalizerStages: [[Biquad]] = []
@@ -107,6 +139,7 @@ final class TransitionDSP: @unchecked Sendable {
             AutoMixLog.note("tap for \(label): no audio track")
             return nil
         }
+        if let existing = of(item) { return existing }
         let dsp = TransitionDSP(label: label)
         guard let tap = makeTap(dsp) else {
             AutoMixLog.note("tap for \(label): MTAudioProcessingTapCreate failed")
@@ -156,6 +189,7 @@ final class TransitionDSP: @unchecked Sendable {
 
     private func prepare(_ format: AudioStreamBasicDescription) {
         sampleRate = format.mSampleRate > 0 ? format.mSampleRate : 44_100
+        stage = Soundstage(rate: sampleRate)
         isFloat = format.mFormatID == kAudioFormatLinearPCM && format.mFormatFlags & kAudioFormatFlagIsFloat != 0
             && format.mBitsPerChannel == 32
         let channels = Int(format.mChannelsPerFrame)
@@ -188,6 +222,7 @@ final class TransitionDSP: @unchecked Sendable {
         let first = UnsafeMutableRawPointer(list).advanced(by: offset).assumingMemoryBound(to: AudioBuffer.self)
         let buffers = UnsafeMutableBufferPointer(start: first, count: Int(list.pointee.mNumberBuffers))
         applyEqualizer(buffers, frames: frames)
+        applyStage(buffers, frames: frames)
         let start = range.start.seconds
         // Item seconds per frame: faster than 1 / sampleRate while the song plays sped up.
         let step = range.duration.isValid && range.duration.seconds > 0 ? range.duration.seconds / Double(frames) : 1 / sampleRate
