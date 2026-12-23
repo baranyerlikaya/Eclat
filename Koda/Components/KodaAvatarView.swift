@@ -34,7 +34,7 @@ struct KodaAvatarView: View {
 
     private var face: some View {
         let colors = avatar.colorway
-        Canvas { context, canvas in
+        return Canvas { context, canvas in
             let face = AvatarFace(size: canvas, ink: Color(colors.ink), fill: Color(colors.fill), blush: Color(colors.blush))
             context.fill(AvatarOutline(shape: avatar.shapeIndex).path(in: CGRect(origin: .zero, size: canvas)), with: .color(face.fill))
             if avatar.blush { face.drawBlush(in: &context) }
