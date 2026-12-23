@@ -546,7 +546,7 @@ private struct FailureBanner: View {
             Button("Retry", action: retry).font(.scaled(.footnote).weight(.semibold)).buttonStyle(.glass)
         }
         .padding(12)
-        .glassEffect(.regular, in: .rect(cornerRadius: 16))
+        .musicGlass(16)
     }
 }
 

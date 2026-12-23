@@ -95,7 +95,7 @@ struct ProfileView: View {
                     } else {
                         ContentUnavailableView("Your listening history", systemImage: "waveform",
                                                description: Text("Play a song to see your daily listening time here."))
-                            .profileGlass(24)
+                            .musicGlass(24)
                     }
                     recap(summary)
                     favorites(summary)
@@ -172,7 +172,7 @@ struct ProfileView: View {
             .buttonStyle(MusicPress())
         }
         .padding(22)
-        .profileGlass(32)
+        .musicGlass(32)
         .background {
             if !opaque, let cover = summary.topSongs.first?.song.artwork {
                 Color.clear.overlay {
@@ -216,7 +216,7 @@ struct ProfileView: View {
                 Image(systemName: "chevron.right").font(.footnote.bold()).foregroundStyle(.secondary)
             }
             .padding(18)
-            .profileGlass(22)
+            .musicGlass(22)
         }
         .buttonStyle(MusicPress())
     }
@@ -242,7 +242,7 @@ struct ProfileView: View {
                 } else {
                     TopSongsList(stats: Array(summary.topSongs.prefix(5)))
                         .padding(12)
-                        .profileGlass(24)
+                        .musicGlass(24)
                 }
             }
             .animation(reduceMotion ? nil : .smooth(duration: 0.32), value: artists)
@@ -271,7 +271,7 @@ struct StatTile: View {
         }
         .frame(maxWidth: .infinity, alignment: .leading)
         .padding(16)
-        .profileGlass(20)
+        .musicGlass(20)
         .accessibilityElement(children: .combine)
     }
 }
@@ -349,7 +349,7 @@ struct WeekChart: View {
             .onChange(of: days.count) { _, _ in selected = nil }
         }
         .padding(16)
-        .profileGlass(24)
+        .musicGlass(24)
     }
 }
 
@@ -395,7 +395,7 @@ private struct TopArtistCard: View {
             }
             .frame(width: 110)
             .padding(12)
-            .profileGlass()
+            .musicGlass(22)
             .contentShape(.rect)
         }
         .buttonStyle(MusicPress())
@@ -476,7 +476,7 @@ struct StatsView: View {
                     }
                     .frame(maxWidth: .infinity, alignment: .topLeading)
                     .padding(16)
-                    .profileGlass()
+                    .musicGlass(22)
                     if !summary.topArtists.isEmpty {
                         VStack(alignment: .leading, spacing: 8) {
                             MacSectionTitle(title: "Top artists", subtitle: "All time")
@@ -498,7 +498,7 @@ struct StatsView: View {
                             }
                         }
                         .padding(16)
-                        .profileGlass()
+                        .musicGlass(22)
                         .frame(width: stacked ? nil : 340, alignment: .topLeading)
                         .frame(maxWidth: stacked ? .infinity : nil, alignment: .topLeading)
                     }
@@ -543,7 +543,7 @@ struct StatsView: View {
                         TopSongsList(stats: Array(summary.topSongs.prefix(25)))
                     }
                     .padding(16)
-                    .profileGlass()
+                    .musicGlass(22)
                     .padding(.horizontal, 20)
                 }
                 if !summary.topArtists.isEmpty {
@@ -567,7 +567,7 @@ struct StatsView: View {
                         }
                     }
                     .padding(16)
-                    .profileGlass()
+                    .musicGlass(22)
                     .padding(.horizontal, 20)
                 }
                 if summary.topSongs.isEmpty {

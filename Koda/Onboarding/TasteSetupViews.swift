@@ -455,7 +455,7 @@ private struct DeckCardView: View {
             .frame(maxWidth: .infinity, alignment: .leading)
         }
         .padding(14)
-        .glassEffect(.regular, in: .rect(cornerRadius: 34, style: .continuous))
+        .musicGlass(34)
     }
 }
 

@@ -114,7 +114,7 @@ struct ProfileEditorView: View {
                 }
                 .frame(maxWidth: .infinity)
                 .padding(.vertical, 18)
-                .profileGlass(26)
+                .musicGlass(26)
                 .listRowInsets(EdgeInsets())
                 .listRowBackground(Color.clear)
             }
@@ -132,7 +132,7 @@ struct ProfileEditorView: View {
                 case .drawn:
                     AvatarEditor(avatar: $avatar)
                         .padding(.vertical, 6)
-                        .listRowBackground(Color.clear.profileGlass(18))
+                        .listRowBackground(Color.clear.musicGlass(18))
                 case .photo:
                     PhotosPicker(app.profilePhotos.photo(for: profile) == nil ? "Choose Photo…" : "Choose Another Photo…",
                                  selection: $photo, matching: .images)
@@ -144,12 +144,12 @@ struct ProfileEditorView: View {
             }
 
             AccountSection(profile: profile, confirmSignOut: $confirmSignOut)
-                .listRowBackground(Color.clear.profileGlass(14))
+                .listRowBackground(Color.clear.musicGlass(14))
 
             if app.roster.profiles.count > 1 {
                 Section {
                     Button("Delete Profile…", role: .destructive) { confirmDelete = true }
-                        .listRowBackground(Color.clear.profileGlass(16))
+                        .listRowBackground(Color.clear.musicGlass(16))
                 } footer: {
                     Text("Deletes this profile's liked songs, playlists, history and stats from this \(Platform.isMac ? "Mac" : "iPhone").")
                 }
@@ -293,7 +293,7 @@ struct AddProfileView: View {
                            systemImage: "person.crop.circle.badge.checkmark")
                 }
                 .buttonStyle(.plain)
-                .profileGlass()
+                .musicGlass(22)
                 Button {
                     withAnimation(.smooth) { makesLocal = true }
                 } label: {
@@ -301,7 +301,7 @@ struct AddProfileView: View {
                            systemImage: "person.crop.circle.badge.plus")
                 }
                 .buttonStyle(.plain)
-                .profileGlass()
+                .musicGlass(22)
             }
             .padding(20)
         }
@@ -406,7 +406,7 @@ struct ProfilesGrid: View {
                     }
                     .frame(maxWidth: .infinity)
                     .padding(.vertical, 16)
-                    .profileGlass()
+                    .musicGlass(22)
                     .contentShape(.rect)
                 }
                 .buttonStyle(MusicPress())
@@ -434,7 +434,7 @@ struct ProfilesGrid: View {
                 }
                 .frame(maxWidth: .infinity)
                 .padding(.vertical, 16)
-                .profileGlass()
+                .musicGlass(22)
                 .contentShape(.rect)
             }
             .buttonStyle(MusicPress())

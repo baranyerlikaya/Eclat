@@ -41,7 +41,7 @@ struct YouTubeSignInView: View {
                     Text("Bringing in your YouTube Music…").font(.scaled(.headline))
                 }
                 .padding(24)
-                .glassEffect(.regular, in: .rect(cornerRadius: 24, style: .continuous))
+                .musicGlass(24)
                 .transition(.scale(scale: 0.9).combined(with: .opacity))
             case .failed(let message):
                 ContentUnavailableView {

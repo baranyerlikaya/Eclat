@@ -64,7 +64,7 @@ struct MacMiniPlayerView: View {
         }
         .padding(.horizontal, 14)
         .padding(.vertical, 12)
-        .glassEffect(.regular, in: .rect(cornerRadius: 22, style: .continuous))
+        .musicGlass(22)
         .padding(10)
     }
 }

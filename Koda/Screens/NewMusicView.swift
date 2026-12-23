@@ -110,7 +110,14 @@ private struct FeaturedReleases: View {
             NavigationLink(value: Route.album(album)) {
                 ArtworkView(artwork: album.artwork, size: 360, cornerRadius: 0, fillsFrame: true)
                     .aspectRatio(1, contentMode: .fit)
-                    .background { MusicSurface() }
+                    // Shade the artwork behind white type without tinting the glass.
+                    .overlay {
+                        LinearGradient(stops: [
+                            .init(color: .clear, location: 0.45),
+                            .init(color: .black.opacity(0.58), location: 1)
+                        ], startPoint: .top, endPoint: .bottom)
+                        .allowsHitTesting(false)
+                    }
                     .overlay(alignment: .bottomLeading) {
                         VStack(alignment: .leading, spacing: 3) {
                             Text(album.title).font(.scaled(.title3).bold()).lineLimit(2)
@@ -121,12 +128,10 @@ private struct FeaturedReleases: View {
                         .padding(.trailing, 62)
                         .padding(18)
                         .frame(maxWidth: .infinity, alignment: .leading)
-                        .background(.black.opacity(0.32))
                         .musicGlass(16)
                         .padding(8)
                     }
                     .clipShape(shape)
-                    .overlay { shape.strokeBorder(MusicSurface.edge, lineWidth: 0.75) }
                     .contentShape(shape)
             }
             .buttonStyle(MusicPress())
