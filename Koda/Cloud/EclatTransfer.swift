@@ -72,7 +72,6 @@ struct EclatTransfer: View {
     @State private var incoming: Data?
     @State private var preview: TransferLibrary?
     @State private var message = ""
-    @State private var legacy = false
     @State private var reveal = false
     private let prefix = "eclat-transfer-v1:"
 
@@ -113,7 +112,6 @@ struct EclatTransfer: View {
                 Section("Import into \(app.roster.active.displayName)") {
                     Text("\(preview.liked.count) likes · \(preview.albums.count) albums · \(preview.artists.count) artists · \(preview.saved.count + preview.lists.count) playlists")
                     Text("Only missing items are added. Matching personal playlists keep their name, order and songs. Missing tracks are appended.")
-                    if app.cloud.hasAccount { Text("This profile also syncs with Koda Cloud. Imported items may sync there.") }
                     Button("Merge into library") {
                         app.library.mergeTransfer(liked: preview.liked, albums: preview.albums, artists: preview.artists,
                                                   playlists: preview.saved, lists: preview.lists)
@@ -123,33 +121,12 @@ struct EclatTransfer: View {
                     Button("Cancel", role: .cancel) { self.preview = nil }
                 }
             }
-            Section("Existing service") {
-                Button("Koda Cloud settings") { legacy = true }
-                if app.cloud.hasAccount {
-                    if let error = app.cloud.lastError { Text(error).foregroundStyle(.red) }
-                    if let date = app.cloud.lastSynced { LabeledContent("Last sync") { Text(date, style: .relative) } }
-                    Text("Pending changes: \(app.cloud.pendingCount)")
-                    Button(app.cloud.isSyncing ? "Syncing…" : "Sync now") { Task { await app.cloud.sync() } }
-                        .disabled(app.cloud.isSyncing || app.cloud.isRemoved)
-                }
-            }
         }
         .formStyle(.grouped)
         .onChange(of: phase) { _, state in
             if state != .active { reveal = false }
         }
         .navigationTitle("Devices")
-        .sheet(isPresented: $legacy) {
-            NavigationStack {
-                CloudSettingsView().toolbar {
-                    ToolbarItem(placement: .confirmationAction) { Button("Done") { legacy = false } }
-                }
-            }
-            .appEnvironment(app)
-            #if os(macOS)
-            .frame(minWidth: 540, minHeight: 550)
-            #endif
-        }
         #if os(iOS)
         .sheet(isPresented: $scanning) {
             NavigationStack {

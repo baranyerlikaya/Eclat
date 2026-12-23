@@ -1,11 +1,7 @@
 import Foundation
 import Observation
 
-/// Keep offline (everywhere): saved albums and YouTube playlists, and the listener's own
-/// playlists, whose songs stay downloaded on this device, new songs too. With Koda Cloud the
-/// mark syncs, saved albums and playlists through `keep_offline` and own playlists through
-/// `offline` in `own_playlists`, and every device downloads them for itself.
-///
+/// Keep selected collections and liked songs on this device.
 /// Marks are keys: `album:<id>`, `playlist:<id>` (as `keep_offline` keys them) and
 /// `own:<UUID>`. A kept album or playlist's songs are read again at launch and daily, so songs
 /// added later come too. What this device marks downloads at once, on any network; a mark from
@@ -26,6 +22,7 @@ public final class OfflineKeeper {
     public static let readEvery: TimeInterval = 24 * 60 * 60
 
     /// Items kept offline.
+    public private(set) var autoLikes = false
     public private(set) var marks: Set<String> = []
     /// Kept items with songs waiting for a network that isn't metered, and how many.
     public private(set) var waiting: [String: Int] = [:]
@@ -48,6 +45,7 @@ public final class OfflineKeeper {
         var lists: [String: [Song]] = [:]
         var read: [String: Date] = [:]
         var mine: [String] = []
+        var autoLikes: Bool?
     }
 
     public init(downloads: Downloads, music: YouTubeMusic, library: Library) {
@@ -60,6 +58,8 @@ public final class OfflineKeeper {
     /// An own playlist's new songs download too, and a kept item unsaved stops being kept.
     private func watchLibrary() {
         withObservationTracking {
+            _ = library.liked
+            _ = downloads.allowsCellular
             _ = library.userPlaylists
             _ = library.albums
             _ = library.playlists
@@ -77,6 +77,7 @@ public final class OfflineKeeper {
     public func open(folder: URL?) {
         file = folder?.appending(path: "offline-kept.json")
         let saved = file.flatMap { try? Data(contentsOf: $0) }.flatMap { try? JSONDecoder().decode(Saved.self, from: $0) } ?? Saved()
+        autoLikes = saved.autoLikes ?? false
         marks = Set(saved.marks)
         lists = saved.lists
         read = saved.read
@@ -91,7 +92,7 @@ public final class OfflineKeeper {
 
     private func save() {
         guard let file else { return }
-        let saved = Saved(marks: marks.sorted(), lists: lists, read: read, mine: mine.sorted())
+        let saved = Saved(marks: marks.sorted(), lists: lists, read: read, mine: mine.sorted(), autoLikes: autoLikes)
         guard let data = try? JSONEncoder().encode(saved) else { return }
         try? FileManager.default.createDirectory(at: file.deletingLastPathComponent(), withIntermediateDirectories: true)
         try? data.write(to: file, options: .atomic)
@@ -167,8 +168,30 @@ public final class OfflineKeeper {
         return lists[key] ?? []
     }
 
-    /// Reads again the songs of every kept album and playlist not read for a day.
+    /// Keep likes without deleting local audio when the toggle is switched off.
+    public func setAutoLikes(_ enabled: Bool) {
+        autoLikes = enabled
+        save()
+        downloadLikes()
+    }
+
+    nonisolated static func allowsAutomaticDownload(online: Bool?, metered: Bool, constrained: Bool, cellular: Bool) -> Bool {
+        online == true && !constrained && (!metered || cellular)
+    }
+
+    public func downloadLikes() {
+        let path = NetworkPath.shared
+        guard autoLikes, Self.allowsAutomaticDownload(online: path.online, metered: path.isExpensive,
+                                                      constrained: path.isConstrained, cellular: downloads.allowsCellular) else { return }
+        // An auto-downloaded like is kept as a regular download, even after an unlike.
+        let previous = mine.count
+        mine.subtract(library.liked.map(\.id))
+        if mine.count != previous { save() }
+        downloads.download(library.liked)
+    }
+
     public func refresh() {
+        downloadLikes()
         let now = Date()
         for key in marks where !key.hasPrefix("own:") && (read[key].map { now.timeIntervalSince($0) >= Self.readEvery } ?? true) {
             refresh(key, now: false)
@@ -297,6 +320,7 @@ public final class OfflineKeeper {
 
     /// An own playlist's songs changed, or the library did: anything new downloads.
     public func libraryChanged() {
+        downloadLikes()
         guard !marks.isEmpty else { return }
         prune()
         reconcile()

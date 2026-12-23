@@ -101,7 +101,6 @@ struct AlbumView: View {
                 ShareLink(item: URL(string: "https://music.youtube.com/browse/\(summary.id)")!) {
                     Label("Share", systemImage: "square.and.arrow.up")
                 }
-                SendToDeviceMenu(item: CloudSendItem(album: album))
             }
         }
     }
@@ -196,7 +195,6 @@ struct AlbumView: View {
                     ShareLink(item: URL(string: "https://music.youtube.com/browse/\(summary.id)")!) {
                         Label("Share", systemImage: "square.and.arrow.up")
                     }
-                    SendToDeviceMenu(item: CloudSendItem(album: album))
                 }
             }
             .sharedBackgroundVisibility(.hidden)

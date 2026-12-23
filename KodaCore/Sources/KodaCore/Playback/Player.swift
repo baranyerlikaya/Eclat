@@ -407,6 +407,13 @@ public final class Player {
 
     /// Play `song` and follow it with its radio.
     public func startRadio(from song: Song) {
+        if NetworkPath.shared.online == false {
+            let pool = (audioStore?.completeSongs ?? []).filter { isUnwanted?($0) != true }
+            let first = pool.filter { $0.id == song.id }
+            let rest = pool.filter { $0.id != song.id }.shuffled()
+            play(first + rest.filter { $0.artistLine == song.artistLine } + rest.filter { $0.artistLine != song.artistLine })
+            return
+        }
         play([song])
         let seed = queue.current?.id
         Task {
@@ -1213,6 +1220,18 @@ public final class Player {
     private func extendWithRadio(thenAdvance: Bool) {
         guard autoplay, !extendingWithRadio, let last = queue.items.last else {
             if thenAdvance, queue.repeatMode == .off { seek(to: 0); pause(from: "the queue ending") }
+            return
+        }
+        if NetworkPath.shared.online == false {
+            let known = Set(queue.items.map(\.song.id))
+            let fresh = (audioStore?.completeSongs ?? []).filter { !known.contains($0.id) && isUnwanted?($0) != true }
+            guard !fresh.isEmpty else {
+                if thenAdvance { seek(to: 0); pause(from: "end of offline radio") }
+                return
+            }
+            queue.append(Array(fresh.shuffled().prefix(30)))
+            persistQueue()
+            if thenAdvance { move(to: queue.advance(automatic: false)) } else { prepareNext() }
             return
         }
         extendingWithRadio = true

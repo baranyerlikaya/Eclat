@@ -77,10 +77,6 @@ final class SpaceBarPlayback {
     /// What the menu's Play/Pause does, except that a video playing away from its page (the
     /// player bar showing it) is the one paused, as the bar's own button would.
     private func playOrPause(_ model: AppModel) -> Bool {
-        if let remote = model.live.remote {
-            model.live.command(remote.isPlaying ? "pause" : "play", to: remote)
-            return true
-        }
         let videos = model.videos
         if videos.current != nil, videos.isPlaying || model.player.current == nil {
             videos.togglePlay()

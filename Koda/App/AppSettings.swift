@@ -233,7 +233,7 @@ final class AppSettings {
 
     init() {
         let d = UserDefaults.standard
-        theme = d.string(forKey: Keys.theme).flatMap(Theme.init(rawValue:)) ?? .system
+        theme = d.string(forKey: Keys.theme).flatMap(Theme.init(rawValue:)) ?? .dark
         animatesPlayerBackground = d.object(forKey: Keys.animatedBackground) as? Bool ?? true
         // Wi-Fi only to begin with: a new album's loop is a few megabytes, about a song's worth.
         animatedArt = d.string(forKey: Keys.animatedArt).flatMap(AnimatedArt.init(rawValue:)) ?? .wifiOnly

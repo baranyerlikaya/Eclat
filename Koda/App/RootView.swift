@@ -19,8 +19,6 @@ struct RootView: View {
     /// source view and falls back to a plain slide up (FB20772137, iOS 26.1 on). The model's
     /// `isNowPlayingPresented` mirrors it, for opening and closing from elsewhere.
     @State private var showsNowPlaying = false
-    /// Another device's controls (Koda Cloud), opened from the mini player while it plays there.
-    @State private var remoteSheet: RemoteSheetID?
     /// A recap's story asked for from outside a page (its notification, Siri); owned here for the
     /// same reason as Now Playing's, and mirrored from `AppModel.recapStory`.
     @State private var recapStory: RecapPeriod?
@@ -36,14 +34,14 @@ struct RootView: View {
     }
 
     /// The splash due now, if nothing else is in front: in music mode (Recap is the music's),
-    /// never over the welcome, a profile, an update notice, Now Playing, a story, another
-    /// device's controls, or any sheet or alert the root shows. A second sheet asked for while one
+    /// never over the welcome, a profile, an update notice, Now Playing, a story,
+    /// or any sheet or alert the root shows. A second sheet asked for while one
     /// is up is never shown, so it would wait unanswered and hold the update notice back.
     private var dueRecapSplash: RecapPreview? {
         guard !Platform.isMac, model.settings.mode == .music, model.onboarding == nil, !model.isProfilePresented,
-              model.updates.offered == nil, !showsNowPlaying, recapStory == nil, model.recapStory == nil, remoteSheet == nil,
+              model.updates.offered == nil, !showsNowPlaying, recapStory == nil, model.recapStory == nil,
               model.playlistTarget == nil, model.shareTarget == nil, model.videoDownloadTarget == nil,
-              model.spotifyTarget == nil, !model.isAddingProfile, model.linkError == nil, model.sentOffer == nil
+              model.spotifyTarget == nil, !model.isAddingProfile, model.linkError == nil
         else { return nil }
         return RecapSplash.due(on: .now, shownYear: model.settings.recapSplashYear(for: model.roster.activeID),
                                years: model.recap.previews[.year] ?? [])
@@ -74,7 +72,7 @@ struct RootView: View {
     @Environment(\.horizontalSizeClass) private var widthClass
 
     private var hasAccessory: Bool {
-        !model.isSelectingSongs && (showsVideoBar || ((player.current != nil || model.live.remote != nil) && model.settings.mode == .music))
+        !model.isSelectingSongs && (showsVideoBar || (player.current != nil && model.settings.mode == .music))
     }
 
     @ViewBuilder private var accessory: some View {
@@ -82,9 +80,6 @@ struct RootView: View {
             VideoMiniPlayer(playback: model.videos) {
                 if let video = model.videos.current { model.open(.video(video)) }
             }
-        } else if let remote = model.live.remote {
-            // Another of the profile's devices plays and this one doesn't: show and control it there.
-            RemoteMiniPlayer(peer: remote) { remoteSheet = RemoteSheetID(id: remote.id) }
         } else {
             MiniPlayer { showsNowPlaying = true }
                 .matchedTransitionSource(id: "player", in: playerTransition)
@@ -94,43 +89,57 @@ struct RootView: View {
     private var homePage: some View {
         NavigationStack(path: $homePath) {
             // A fresh Home for each profile: its own mix, picks and snapshot.
-            HomeView().id(model.roster.activeID).routeDestinations()
+            HomeView().id(model.roster.activeID).routeDestinations().compactProfile()
         }
     }
 
     private var newMusicPage: some View {
         NavigationStack(path: $newPath) {
-            NewMusicView().id(model.roster.activeID).routeDestinations()
+            NewMusicView().id(model.roster.activeID).routeDestinations().compactProfile()
         }
     }
 
     private var radioPage: some View {
         NavigationStack(path: $radioPath) {
-            RadioView().routeDestinations()
+            RadioView().routeDestinations().compactProfile()
         }
     }
 
     private var libraryPage: some View {
         NavigationStack(path: $libraryPath) {
-            LibraryView().routeDestinations()
+            LibraryView().routeDestinations().compactProfile()
         }
     }
 
     private var searchPage: some View {
         NavigationStack(path: $searchPath) {
-            SearchView().routeDestinations()
+            SearchView().routeDestinations().compactProfile()
+        }
+    }
+
+    private var safeTab: Binding<AppTab> {
+        Binding(get: { available(model.selectedTab) }, set: { model.selectedTab = available($0) })
+    }
+
+    private func available(_ tab: AppTab) -> AppTab {
+        guard !model.online else { return tab }
+        switch tab {
+        case .home, .newMusic: return .library
+        case .videos: return .watched
+        default: return tab
         }
     }
 
     private var tabs: some View {
-        @Bindable var model = model
-        return TabView(selection: $model.selectedTab) {
+        return TabView(selection: safeTab) {
             if model.settings.mode == .music {
-                Tab("Home", systemImage: "house.fill", value: AppTab.home) {
-                    homePage
-                }
-                Tab("New", systemImage: "square.grid.2x2.fill", value: AppTab.newMusic) {
-                    newMusicPage
+                if model.online {
+                    Tab("Home", systemImage: "house.fill", value: AppTab.home) {
+                        homePage
+                    }
+                    Tab("New", systemImage: "square.grid.2x2.fill", value: AppTab.newMusic) {
+                        newMusicPage
+                    }
                 }
                 Tab("Radio", systemImage: "dot.radiowaves.left.and.right", value: AppTab.radio) {
                     radioPage
@@ -142,27 +151,29 @@ struct RootView: View {
                     searchPage
                 }
             } else {
-                Tab("Home", systemImage: "play.rectangle.fill", value: AppTab.videos) {
-                    NavigationStack(path: $videosPath) {
-                        // Each profile's own feed and watched list.
-                        VideoHomeView(feed: model.videoFeed(.home)).id(model.roster.activeID).routeDestinations()
+                if model.online {
+                    Tab("Home", systemImage: "play.rectangle.fill", value: AppTab.videos) {
+                        NavigationStack(path: $videosPath) {
+                            // Each profile's own feed and watched list.
+                            VideoHomeView(feed: model.videoFeed(.home)).id(model.roster.activeID).routeDestinations().compactProfile()
+                        }
                     }
                 }
                 if model.roster.active.isSignedIn {
                     Tab("Subscriptions", systemImage: "person.2.crop.square.stack.fill", value: AppTab.subscriptions) {
                         NavigationStack(path: $subscriptionsPath) {
-                            VideoHomeView(feed: model.videoFeed(.subscriptions)).id(model.roster.activeID).routeDestinations()
+                            VideoHomeView(feed: model.videoFeed(.subscriptions)).id(model.roster.activeID).routeDestinations().compactProfile()
                         }
                     }
                 }
                 Tab("Library", systemImage: "rectangle.stack.fill", value: AppTab.watched) {
                     NavigationStack(path: $watchedPath) {
-                        VideoLibraryView().routeDestinations()
+                        VideoLibraryView().routeDestinations().compactProfile()
                     }
                 }
                 Tab(value: AppTab.videoSearch, role: .search) {
                     NavigationStack(path: $videoSearchPath) {
-                        VideoSearchView().routeDestinations()
+                        VideoSearchView().routeDestinations().compactProfile()
                     }
                 }
             }
@@ -170,25 +181,7 @@ struct RootView: View {
         .tabViewStyle(.sidebarAdaptable)
         .defaultAdaptableTabBarPlacement(.sidebar)
         .tabBarMinimizeBehavior(.onScrollDown)
-        .modifier(MiniPlayerAccessory(isEnabled: !model.isSelectingSongs) {
-            HStack(spacing: 6) {
-                ProfileToolbarButton { model.isProfilePresented = true }
-                    .frame(width: 44, height: 44)
-                if hasAccessory {
-                    accessory
-                } else {
-                    Button { model.isProfilePresented = true } label: {
-                        Text(model.roster.active.displayName)
-                            .font(.scaled(.subheadline).weight(.semibold))
-                            .lineLimit(1)
-                            .frame(maxWidth: .infinity, alignment: .leading)
-                            .contentShape(.rect)
-                    }
-                    .buttonStyle(.plain)
-                }
-            }
-            .padding(.leading, 6)
-        })
+        .modifier(MiniPlayerAccessory(isEnabled: hasAccessory) { accessory })
     }
 
     private func selectTab(_ tab: AppTab) {
@@ -212,7 +205,7 @@ struct RootView: View {
                 .navigationSplitViewColumnWidth(min: 230, ideal: 270, max: 340)
         } detail: {
             Group {
-                switch model.selectedTab {
+                switch available(model.selectedTab) {
                 case .newMusic: newMusicPage
                 case .radio: radioPage
                 case .library: libraryPage
@@ -244,12 +237,15 @@ struct RootView: View {
             }
         }
         .scrollEdgeEffectStyle(.soft, for: .all)
+        .onChange(of: model.online, initial: true) { _, _ in
+            model.selectedTab = available(model.selectedTab)
+        }
+        .onChange(of: model.selectedTab) { _, tab in
+            if tab != available(tab) { model.selectedTab = available(tab) }
+        }
         // Each mode opens on its own Home.
         .onChange(of: model.settings.mode) { _, mode in
-            if model.selectedTab.mode != mode { model.selectedTab = mode == .music ? .home : .videos }
-        }
-        .sheet(item: $remoteSheet) { sheet in
-            RemotePlayerSheet(peerID: sheet.id).appEnvironment(model)
+            if model.selectedTab.mode != mode { model.selectedTab = available(mode == .music ? .home : .videos) }
         }
         .fullScreenCover(isPresented: $showsNowPlaying) {
             NowPlayingView()
@@ -311,11 +307,6 @@ struct RootView: View {
         .onOpenURL { url in
             if !model.open(url) { model.linkError = "Eclat can open links to YouTube and YouTube Music (songs, videos, albums, playlists, artists and channels) and Spotify (songs, albums and playlists)." }
         }
-        // A command to another device (or something sent to one) that didn't get there; the
-        // remote player's sheet shows it itself while it is up.
-        .modifier(CommandFailureAlert(isEnabled: remoteSheet == nil && !showsNowPlaying && !model.isProfilePresented))
-        // Something another device sent here to open; waits for the sheets to go.
-        .modifier(SentOfferAlert(isEnabled: remoteSheet == nil && !showsNowPlaying && !model.isProfilePresented))
         .alert("Couldn't Open Link", isPresented: Binding(get: { model.linkError != nil }, set: { if !$0 { model.linkError = nil } })) {
             Button("OK", role: .cancel) {}
         } message: {
@@ -340,10 +331,6 @@ struct RootView: View {
 #endif
 }
 
-/// Which device's controls are open.
-struct RemoteSheetID: Identifiable, Hashable {
-    let id: String
-}
 
 #if os(iOS)
 /// The mini player as the tab bar's accessory; hidden while nothing is queued where the system allows it.
@@ -367,3 +354,29 @@ private struct RecapSplashCheck: Equatable {
     var profile: UUID
 }
 
+
+#if os(iOS)
+private struct CompactProfile: ViewModifier {
+    @Environment(AppModel.self) private var model
+    @Environment(\.horizontalSizeClass) private var width
+
+    func body(content: Content) -> some View {
+        content.toolbar {
+            if !model.online && model.settings.videoModeEnabled {
+                ToolbarItem(placement: .topBarLeading) { ModeToggle() }
+                    .sharedBackgroundVisibility(.hidden)
+            }
+            if width != .regular || model.settings.mode == .video {
+                ToolbarItem(placement: .topBarTrailing) {
+                    ProfileToolbarButton { model.isProfilePresented = true }
+                }
+                .sharedBackgroundVisibility(.hidden)
+            }
+        }
+    }
+}
+
+private extension View {
+    func compactProfile() -> some View { modifier(CompactProfile()) }
+}
+#endif

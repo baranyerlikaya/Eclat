@@ -123,6 +123,7 @@ struct SearchView: View {
                 landing
             }
         }
+        .musicCanvas()
         .navigationTitle("Search")
         .searchable(text: $model.query, prompt: model.scope == .library ? "Your Library" : "Songs, artists, albums or a link")
         .searchScopes($model.scope, activation: .onSearchPresentation) {

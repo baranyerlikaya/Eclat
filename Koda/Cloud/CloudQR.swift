@@ -6,8 +6,7 @@ import Vision
 import VisionKit
 #endif
 
-/// The pairing link (koda-cloud pairing.md, "Starting") as a QR code's grid of modules rather
-/// than a picture, so pairing can draw, and move, every square of it on its own.
+/// A transfer key rendered as a grid of QR modules.
 nonisolated struct PairingQR: Equatable, Sendable {
     let side: Int
     /// Row by row from the top left; true is a dark module.
@@ -80,7 +79,7 @@ nonisolated struct PairingQR: Equatable, Sendable {
 /// The camera, looking for a pairing QR code. `found` is called once, with its text and its
 /// four corners in window coordinates, so the viewfinder can close on the code it read.
 struct PairingScanner: UIViewControllerRepresentable {
-    var prefix = "koda-cloud://pair?"
+    let prefix: String
     let found: (String, [CGPoint]) -> Void
 
     static var isAvailable: Bool { DataScannerViewController.isSupported && DataScannerViewController.isAvailable }

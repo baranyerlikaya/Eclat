@@ -12,6 +12,7 @@ struct NowPlayingView: View {
     @Environment(Library.self) private var library
     @Environment(\.dismiss) private var dismiss
     @Environment(\.closeNowPlaying) private var closeNowPlaying
+    @GestureState(resetTransaction: Transaction(animation: .smooth(duration: 0.24))) private var pull: CGFloat = 0
     @State private var panel: Panel = .artwork
     @Namespace private var artworkSpace
     @Environment(\.accessibilityReduceMotion) private var reduceMotion
@@ -56,6 +57,10 @@ struct NowPlayingView: View {
                 tallLayout
             }
         }
+        #if os(iOS)
+        .offset(y: reduceMotion ? 0 : pull)
+        .simultaneousGesture(dismissDrag)
+        #endif
         // Escape closes the player, in either layout, as it closes a full view anywhere on the Mac.
         .background {
             Button("Close") { close() }
@@ -197,6 +202,37 @@ struct NowPlayingView: View {
         }
     }
 
+    #if os(iOS)
+    // The header can always be dragged. The lyrics, queue and sliders keep their own gestures.
+    private var dismissDrag: some Gesture {
+        DragGesture(minimumDistance: 14, coordinateSpace: .global)
+            .updating($pull) { value, distance, _ in
+                guard canPull(value) else { return }
+                distance = value.translation.height * 0.78
+            }
+            .onEnded { value in
+                guard canPull(value) else { return }
+                let travel = value.translation.height
+                if travel > min(size.height * 0.17, 128) ||
+                    (travel > 44 && value.predictedEndTranslation.height > 245) { close() }
+            }
+    }
+
+    private func canPull(_ value: DragGesture.Value) -> Bool {
+        let area = panel == .artwork && !landscape ? size.height * 0.60 : 108
+        return value.startLocation.y < area && value.translation.height > abs(value.translation.width) * 1.35
+    }
+
+    private var skipDrag: some Gesture {
+        DragGesture(minimumDistance: 24).onEnded { value in
+            let delta = value.translation
+            guard panel == .artwork, abs(delta.width) > 68,
+                  abs(delta.width) > abs(delta.height) * 1.5 else { return }
+            if delta.width < 0 { player.next() } else { player.previous() }
+        }
+    }
+    #endif
+
     /// Presented, it dismisses; on the Mac, where it is a layer of the window, the window closes it.
     private func close() {
         if let closeNowPlaying { closeNowPlaying() } else { dismiss() }
@@ -293,6 +329,9 @@ struct NowPlayingView: View {
             // The full-screen loop takes the square cover's place.
             .opacity(showsMotionArt && (isWide || panel == .artwork) ? 0 : 1)
             .animation(.smooth(duration: 0.6), value: showsMotionArt)
+            #if os(iOS)
+            .simultaneousGesture(skipDrag)
+            #endif
             .onTapGesture { if !big { setPanel(.artwork) } }
             .accessibilityHidden(true)
     }

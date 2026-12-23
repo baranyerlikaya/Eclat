@@ -38,6 +38,7 @@ struct RadioView: View {
                 MacPageTitle(title: "Radio", subtitle: "Stations made from what you play")
                 content.padding(.horizontal, MacMetrics.gutter)
             }
+            .musicCanvas()
             .navigationTitle("Radio")
         } else {
             ScrollView {
@@ -46,17 +47,22 @@ struct RadioView: View {
                     .padding(.top, 8)
                     .padding(.bottom, 28)
             }
+            .musicCanvas()
             .navigationTitle("Radio")
         }
     }
 
     @ViewBuilder
     private var content: some View {
-        Group { sections }
-            .task(id: library.recent.first?.id) {
-                let seeds = Taste(library: library, maxSeeds: 8).seeds
-                yourSeeds = seeds.isEmpty ? Array((library.liked + library.taste.songs).prefix(8)) : seeds
-            }
+        if app.online {
+            Group { sections }
+                .task(id: library.recent.first?.id) {
+                    let seeds = Taste(library: library, maxSeeds: 8).seeds
+                    yourSeeds = seeds.isEmpty ? Array((library.liked + library.taste.songs).prefix(8)) : seeds
+                }
+        } else {
+            OfflineRadio()
+        }
     }
 
     @ViewBuilder
@@ -164,6 +170,64 @@ struct RadioView: View {
     }
 }
 
+private struct OfflineRadio: View {
+    @Environment(AppModel.self) private var app
+    @Environment(Library.self) private var library
+    @Environment(Downloads.self) private var downloads
+    @State private var pool = OfflineStations(complete: [], liked: [])
+
+    var body: some View {
+        LazyVStack(alignment: .leading, spacing: 14) {
+            SectionHeader(title: "Offline Radio", strapline: "On this device")
+            if pool.all.isEmpty {
+                ContentUnavailableView("No offline music", systemImage: "arrow.down.circle",
+                    description: Text("Download songs or turn on Auto-download liked songs in Settings → Storage when you’re connected."))
+            } else {
+                station("Your station", songs: pool.all)
+                if !pool.favorites.isEmpty {
+                    station("Liked songs", songs: pool.favorites)
+                }
+                ForEach(pool.artists) { artist in
+                    station(artist.name, songs: artist.songs)
+                }
+            }
+        }
+        .onAppear { reload() }
+        .onChange(of: downloads.songs) { _, _ in reload() }
+        .onChange(of: downloads.progress?.finished) { _, _ in reload() }
+        .onChange(of: library.liked) { _, _ in reload() }
+        .onChange(of: library.notInterested) { _, _ in reload() }
+    }
+
+    private func reload() {
+        let songs = downloads.store.completeSongs.filter { !library.notInterested.hides($0) }
+        pool = OfflineStations(complete: songs, liked: library.liked)
+    }
+
+    private func station(_ title: String, songs: [Song]) -> some View {
+        Button {
+            // A cache eviction between opening the page and pressing play can remove a song.
+            let playable = songs.filter { downloads.store.entry($0.id)?.isComplete == true }
+            if playable.count != songs.count { reload() }
+            app.player.play(playable.shuffled())
+        } label: {
+            HStack(spacing: 14) {
+                PlaylistMosaic(songs: songs, size: 68, cornerRadius: 18)
+                VStack(alignment: .leading, spacing: 5) {
+                    Text(title).font(.scaled(.headline)).lineLimit(2)
+                    Text(songs.count == 1 ? "1 song" : "\(songs.count) songs")
+                        .font(.scaled(.subheadline)).foregroundStyle(.secondary)
+                }
+                Spacer()
+                Image(systemName: "shuffle").padding(.trailing, 12)
+            }
+            .padding(10)
+            .musicGlass(26)
+        }
+        .buttonStyle(MusicPress())
+    }
+}
+
 /// Starts stations, one at a time, showing which is starting.
 @MainActor
 @Observable
@@ -190,6 +254,7 @@ final class Stations {
                 return seedSongs.indices.map { byIndex[$0] ?? [] }
             }
             let woven = Taste.weave(radios.map { $0.filter { !hidden.hides($0) } })
+            guard app.online else { return }
             app.player.play(woven.isEmpty ? seedSongs : woven)
         }
     }
@@ -236,7 +301,7 @@ private struct StationCard<Cover: View>: View {
                     .padding(.horizontal, 10)
                     .padding(.bottom, 12)
             }
-            .musicGlass(16)
+            .musicGlass(22, glow: true)
             .contentShape(.rect)
         }
         .buttonStyle(MusicPress())

@@ -378,7 +378,7 @@ private struct LibraryLink: View {
             }
             .padding(16)
             .frame(maxWidth: .infinity, alignment: .leading)
-            .musicGlass(24)
+            .musicGlass(24, glow: route == .history || route == .recap(nil))
         }
         .buttonStyle(MusicPress())
     }

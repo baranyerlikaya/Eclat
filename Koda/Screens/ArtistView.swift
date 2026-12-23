@@ -86,7 +86,6 @@ struct ArtistView: View {
                             ShareLink(item: URL(string: "https://music.youtube.com/channel/\(summary.id)")!) {
                                 Label("Share", systemImage: "square.and.arrow.up")
                             }
-                            SendToDeviceMenu(item: CloudSendItem(artist: state.value?.artist ?? summary))
                         }
                     }
                     .padding(.top, 16)
@@ -210,7 +209,6 @@ struct ArtistView: View {
                     ShareLink(item: URL(string: "https://music.youtube.com/channel/\(summary.id)")!) {
                         Label("Share", systemImage: "square.and.arrow.up")
                     }
-                    SendToDeviceMenu(item: CloudSendItem(artist: state.value?.artist ?? summary))
                 }
             }
             .sharedBackgroundVisibility(.hidden)

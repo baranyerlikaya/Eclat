@@ -1,6 +1,0 @@
-module KodaCloudFFI {
-    header "koda_client.h"
-    link "koda_client"
-    link "iconv"
-    export *
-}

@@ -9,11 +9,44 @@ import SwiftUI
 struct AvatarEditor: View {
     @Binding var avatar: KodaAvatar
     var swatch: CGFloat = 52
+    private static let symbols = ["waveform", "headphones", "music.note", "record.circle", "moon.fill",
+                                  "sparkle", "bolt.fill", "circle.hexagongrid", "mountain.2.fill", "water.waves",
+                                  "leaf.fill", "sun.max", "hurricane", "cloud.fill", "star.fill", "person.fill"]
     @State private var rolls = 0
     @Environment(\.accessibilityReduceMotion) private var reduceMotion
 
     var body: some View {
         VStack(alignment: .leading, spacing: 18) {
+            Picker("Style", selection: Binding(get: { avatar.symbol != nil }, set: { simple in
+                avatar.symbol = simple ? Self.symbols.first : nil
+            })) {
+                Text("Minimal").tag(true)
+                Text("Face").tag(false)
+            }
+            .pickerStyle(.segmented)
+            if let symbol = avatar.symbol {
+                LazyVGrid(columns: [GridItem(.adaptive(minimum: swatch + 8), spacing: 10)], spacing: 10) {
+                    ForEach(Self.symbols, id: \.self) { name in
+                        let option = { var copy = avatar; copy.symbol = name; return copy }()
+                        Button {
+                            withAnimation(reduceMotion ? nil : MusicMotion.settle) { avatar.symbol = name }
+                        } label: {
+                            KodaAvatarView(avatar: option, size: swatch)
+                                .padding(4)
+                                .overlay { Circle().strokeBorder(.primary.opacity(name == symbol ? 1 : 0), lineWidth: 2) }
+                        }
+                        .buttonStyle(MusicPress())
+                        .accessibilityLabel(name.replacingOccurrences(of: ".fill", with: "").replacingOccurrences(of: ".", with: " "))
+                        .accessibilityAddTraits(name == symbol ? .isSelected : [])
+                    }
+                }
+            } else {
+                faceOptions
+            }
+        }
+    }
+
+    @ViewBuilder private var faceOptions: some View {
             row("Shape", count: KodaAvatar.shapes, selected: avatar.shapeIndex) { $0.shape = $1 }
             row("Colour", count: KodaAvatar.colors, selected: avatar.colorIndex, name: { KodaAvatar.colorways[$0].name }) { $0.color = $1 }
             row("Eyes", count: KodaAvatar.eyeStyles, selected: avatar.eyesIndex) { $0.eyes = $1 }
@@ -30,7 +63,6 @@ struct AvatarEditor: View {
                 .buttonStyle(.glass)
                 .sensoryFeedback(.impact(weight: .light), trigger: rolls)
             }
-        }
     }
 
     private func row(_ title: String, count: Int, selected: Int, name: ((Int) -> String)? = nil,
@@ -121,7 +153,7 @@ struct ProfileEditorView: View {
 
             Section("Picture") {
                 Picker("Picture", selection: Binding(get: { profile.picture }, set: { choose($0, for: profile) })) {
-                    Text("Eclat Face").tag(KodaProfile.Picture.drawn)
+                    Text("Avatar").tag(KodaProfile.Picture.drawn)
                     Text("Photo").tag(KodaProfile.Picture.photo)
                     if profile.accountPhoto != nil { Text("Google").tag(KodaProfile.Picture.account) }
                 }
@@ -248,7 +280,11 @@ struct AddProfileView: View {
     @Environment(AppModel.self) private var app
     @Environment(\.dismiss) private var dismiss
     @State private var name = ""
-    @State private var avatar = KodaAvatar.random()
+    @State private var avatar: KodaAvatar = {
+        var avatar = KodaAvatar.random()
+        avatar.symbol = "waveform"
+        return avatar
+    }()
     @State private var makesLocal = false
     @FocusState private var nameFocused: Bool
 
@@ -342,7 +378,7 @@ struct AddProfileView: View {
                 .frame(maxWidth: .infinity)
                 .listRowBackground(Color.clear)
             }
-            Section("Face") {
+            Section("Avatar") {
                 AvatarEditor(avatar: $avatar)
                     .padding(.vertical, 6)
             }

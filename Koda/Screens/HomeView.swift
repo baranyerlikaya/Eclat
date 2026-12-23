@@ -621,7 +621,7 @@ struct MixHero: View {
             }
             .padding(Self.padding)
             .frame(maxWidth: .infinity, alignment: .leading)
-            .musicGlass(Self.cornerRadius)
+            .musicGlass(Self.cornerRadius, glow: true)
             .contentShape(shape)
         }
         .buttonStyle(PressReporting(isPressed: $isPressed))

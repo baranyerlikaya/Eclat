@@ -333,7 +333,7 @@ private struct MacProfilePane: View {
             .padding(12)
             MacSettingsRow(title: "Picture") {
                 Picker("Picture", selection: Binding(get: { profile.picture }, set: { picture in app.roster.update(id) { $0.picture = picture } })) {
-                    Text("Eclat Face").tag(KodaProfile.Picture.drawn)
+                    Text("Avatar").tag(KodaProfile.Picture.drawn)
                     Text("Photo").tag(KodaProfile.Picture.photo)
                     if profile.accountPhoto != nil { Text("Google").tag(KodaProfile.Picture.account) }
                 }
@@ -815,6 +815,8 @@ private struct MacStoragePane: View {
         @Bindable var player = player
         @Bindable var settings = app.settings
         MacSettingsGroup(title: "Downloads", footer: "Downloaded songs play without a connection and stay until you remove them.") {
+            MacSettingsToggle(title: "Auto-download liked songs", isOn: Binding(
+                get: { app.keeper.autoLikes }, set: { app.keeper.setAutoLikes($0) }))
             MacSettingsRow(title: "Downloaded songs", detail: "\(downloads.songs.count) songs · \(downloads.bytes.formatted(.byteCount(style: .file)))") {
                 Button("Remove All…") { confirmsRemoveAll = true }.disabled(downloads.songs.isEmpty)
             }
@@ -853,7 +855,10 @@ private struct MacStoragePane: View {
             }
         }
         .confirmationDialog("Remove all downloads?", isPresented: $confirmsRemoveAll, titleVisibility: .visible) {
-            Button("Remove All Downloads", role: .destructive) { downloads.removeAll() }
+            Button("Remove All Downloads", role: .destructive) {
+                app.keeper.setAutoLikes(false)
+                downloads.removeAll()
+            }
         } message: {
             Text("They'll play from YouTube again, which needs a connection.")
         }

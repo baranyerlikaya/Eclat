@@ -11,6 +11,8 @@ import Foundation
 /// the end of its set wraps when drawn, so an avatar made by a newer build
 /// still draws.
 public struct KodaAvatar: Codable, Hashable, Sendable {
+    /// Missing on older profiles, which continue to draw their original face.
+    public var symbol: String? = nil
     public var shape: Int
     public var color: Int
     public var eyes: Int
@@ -83,11 +85,12 @@ public struct KodaAvatar: Codable, Hashable, Sendable {
     // An avatar saved by an older build, or by a newer one with fewer keys,
     // still loads: anything missing takes its default.
     private enum CodingKeys: String, CodingKey {
-        case shape, color, eyes, mouth, extra, blush
+        case shape, color, eyes, mouth, extra, blush, symbol
     }
 
     public init(from decoder: any Decoder) throws {
         let container = try decoder.container(keyedBy: CodingKeys.self)
+        symbol = try container.decodeIfPresent(String.self, forKey: .symbol)
         shape = try container.decodeIfPresent(Int.self, forKey: .shape) ?? 0
         color = try container.decodeIfPresent(Int.self, forKey: .color) ?? 0
         eyes = try container.decodeIfPresent(Int.self, forKey: .eyes) ?? 0

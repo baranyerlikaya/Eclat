@@ -3,11 +3,11 @@ import SwiftUI
 
 enum SidebarColors {
     static func canvas(_ scheme: ColorScheme) -> Color {
-        Color(white: scheme == .dark ? 0.055 : 0.965)
+        Color(white: scheme == .dark ? 0.022 : 0.965)
     }
 
     static func selection(_ scheme: ColorScheme) -> Color {
-        Color(white: scheme == .dark ? 0.17 : 0.87)
+        Color(white: scheme == .dark ? 0.11 : 0.87)
     }
 }
 
@@ -27,8 +27,10 @@ struct MusicSidebar: View {
     var body: some View {
         ScrollView {
             LazyVStack(alignment: .leading, spacing: 3) {
-                tab("Home", "house", .home)
-                tab("New", "square.grid.2x2", .newMusic)
+                if app.online {
+                    tab("Home", "house", .home)
+                    tab("New", "square.grid.2x2", .newMusic)
+                }
                 tab("Radio", "dot.radiowaves.left.and.right", .radio)
                 tab("Search", "magnifyingglass", .search)
 

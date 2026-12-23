@@ -140,9 +140,6 @@ struct NowPlayingWidgetView: View {
             WidgetCover(name: snapshot.song.cover, radius: 16)
                 .shadow(color: .black.opacity(0.3), radius: 10, y: 5)
             VStack(alignment: .leading, spacing: 0) {
-                WidgetEyebrow(title: snapshot.isPlaying ? "Now Playing" : "Paused",
-                              systemImage: snapshot.isPlaying ? "waveform" : "pause.fill")
-                Spacer(minLength: 4)
                 titles(snapshot.song, title: .headline.weight(.bold), artist: .subheadline)
                 Spacer(minLength: 8)
                 progress(snapshot)
@@ -160,9 +157,6 @@ struct NowPlayingWidgetView: View {
                     .frame(width: 116, height: 116)
                     .shadow(color: .black.opacity(0.3), radius: 10, y: 5)
                 VStack(alignment: .leading, spacing: 0) {
-                    WidgetEyebrow(title: snapshot.isPlaying ? "Now Playing" : "Paused",
-                                  systemImage: snapshot.isPlaying ? "waveform" : "pause.fill")
-                    Spacer(minLength: 4)
                     titles(snapshot.song, title: .title3.weight(.bold), artist: .subheadline)
                     Spacer(minLength: 0)
                     transport(snapshot)

@@ -186,7 +186,7 @@ struct ProfileView: View {
                             Image(systemName: "play.fill").padding(.trailing, 8)
                         }
                         .padding(10)
-                        .musicGlass(30)
+                        .musicGlass(30, glow: true)
                         .background {
                             if !opaque {
                                 Color.clear.overlay {

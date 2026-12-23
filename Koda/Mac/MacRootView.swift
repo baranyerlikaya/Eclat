@@ -283,7 +283,6 @@ struct MacRootView: View {
 
     private func dialogs<V: View>(_ content: V) -> some View {
         content
-        .modifier(SentOfferAlert())
         .alert("Couldn't Open Link", isPresented: Binding(get: { model.linkError != nil }, set: { if !$0 { model.linkError = nil } })) {
             Button("OK", role: .cancel) {}
         } message: {
@@ -334,14 +333,26 @@ struct MacRootView: View {
         .onAppear {
             if model.settings.mode == .video, model.settings.videoModeEnabled, !(section ?? .home).isVideo { section = .videos }
         }
+        .onChange(of: model.online, initial: true) { _, online in
+            if !online { redirectOffline(section) }
+        }
         // Remembered for the next launch (and the iPhone's tabs follow the same setting there).
         .onChange(of: section) { _, section in
+            if !model.online { redirectOffline(section) }
             model.settings.mode = (section ?? .home).isVideo ? .video : .music
             // Search in the sidebar puts the cursor in the field, ready to type.
             if section == .search { searchFocused = true }
         }
         .onChange(of: model.settings.videoModeEnabled) { _, enabled in
             if !enabled, (section ?? .home).isVideo { section = .home }
+        }
+    }
+
+    private func redirectOffline(_ selected: MacSection?) {
+        switch selected ?? .home {
+        case .home, .newMusic: section = .offline
+        case .videos: section = .videoDownloads
+        default: break
         }
     }
 
@@ -390,7 +401,7 @@ struct MacRootView: View {
     private var videoSidebar: some View {
         let signedIn = model.roster.active.isSignedIn && !model.roster.active.isExpired
         Section("Videos", isExpanded: $videosExpanded) {
-            sidebarRow("Home", "play.rectangle", .videos)
+            if model.online { sidebarRow("Home", "play.rectangle", .videos) }
             if signedIn {
                 sidebarRow("Subscriptions", "person.2.crop.square.stack", .subscriptions)
             }
@@ -465,8 +476,8 @@ struct MacRootView: View {
         // browse until something is searched, then the results.
         Section("Music", isExpanded: $musicExpanded) {
             sidebarRow("Search", "magnifyingglass", .search)
-            sidebarRow("Home", "house", .home)
-            sidebarRow("New", "square.grid.2x2", .newMusic)
+            if model.online { sidebarRow("Home", "house", .home) }
+            if model.online { sidebarRow("New", "square.grid.2x2", .newMusic) }
             sidebarRow("Radio", "dot.radiowaves.left.and.right", .radio)
         }
         Section("Library", isExpanded: $libraryExpanded) {

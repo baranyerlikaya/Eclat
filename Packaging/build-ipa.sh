@@ -14,7 +14,6 @@ rm -f "$summary"
 echo "Eclat revision: $(git rev-parse --short HEAD 2>/dev/null || echo 'source archive')"
 work="$(mktemp -d "$PWD/build/ipa.XXXXXXXX")"
 trap 'rm -rf "$work"' EXIT
-# Cloud sync is optional. This build uses the app's native Swift targets only.
 if xcodebuild -project Koda.xcodeproj -scheme Koda -configuration Release \
     -destination 'generic/platform=iOS' -derivedDataPath "$work/DerivedData" \
     CODE_SIGNING_ALLOWED=NO CODE_SIGNING_REQUIRED=NO CODE_SIGN_IDENTITY="" build 2>&1 | tee "$log"; then

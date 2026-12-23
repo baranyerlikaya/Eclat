@@ -201,6 +201,7 @@ extension AppModel {
     /// for as the right account (or as none), not the one being left.
     func loadHome(_ model: HomeModel) async {
         await accountWork?.value
+        guard online else { return }
         await model.load(music: music, library: library, signedIn: roster.profile(model.profile)?.isSignedIn == true,
                          includesMix: settings.showsMixOnHome,
                          // The Spotlight card is the iPhone's; the Mac's Home has none to fill.

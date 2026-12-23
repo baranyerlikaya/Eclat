@@ -17,6 +17,22 @@ struct KodaAvatarView: View {
     let size: CGFloat
 
     var body: some View {
+        if let symbol = avatar.symbol {
+            Image(systemName: symbol)
+                .font(.system(size: size * 0.47, weight: .medium, design: .rounded))
+                .symbolRenderingMode(.monochrome)
+                .foregroundStyle(.white)
+                .frame(width: size, height: size)
+                .background(LinearGradient(colors: [Color(white: 0.22), .black],
+                                           startPoint: .topLeading, endPoint: .bottomTrailing), in: Circle())
+                .overlay { Circle().strokeBorder(.white.opacity(0.20), lineWidth: 0.8) }
+                .accessibilityHidden(true)
+        } else {
+            face
+        }
+    }
+
+    private var face: some View {
         let colors = avatar.colorway
         Canvas { context, canvas in
             let face = AvatarFace(size: canvas, ink: Color(colors.ink), fill: Color(colors.fill), blush: Color(colors.blush))

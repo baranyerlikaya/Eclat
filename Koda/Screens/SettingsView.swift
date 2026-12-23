@@ -23,7 +23,7 @@ struct SettingsView: View {
                         EclatTransfer().id(app.roster.activeID)
                     } label: {
                         LabeledContent {
-                            Text(app.cloud.hasAccount ? "Cloud + Transfer" : "Transfer")
+                            Text("Transfer")
                         } label: {
                             SettingLabel("Devices", systemImage: "ipad.and.iphone")
                         }
@@ -477,13 +477,15 @@ struct StorageSettingsView: View {
         Form {
             Section {
                 LabeledContent("Downloads", value: downloads.bytes.formatted(.byteCount(style: .file)))
+                Toggle("Auto-download liked songs", isOn: Binding(
+                    get: { app.keeper.autoLikes }, set: { app.keeper.setAutoLikes($0) }))
                 Toggle("Download over Mobile Data", isOn: $downloads.allowsCellular)
                 Button("Remove All Downloads", role: .destructive) { confirmsRemoveAll = true }
                     .disabled(downloads.songs.isEmpty)
             } header: {
                 Text("Downloads")
             } footer: {
-                Text("Downloaded songs play without a connection and stay until you remove them.")
+                Text("Auto-download includes existing and new likes, follows your mobile data setting and waits during Low Data Mode. Turning it off keeps downloaded files.")
             }
             Section {
                 Toggle("Keep Songs You Play", isOn: $player.cachesWhileStreaming)
@@ -536,7 +538,10 @@ struct StorageSettingsView: View {
         .navigationTitle("Storage")
         .sensoryFeedback(.success, trigger: cleared)
         .confirmationDialog("Remove all downloads?", isPresented: $confirmsRemoveAll, titleVisibility: .visible) {
-            Button("Remove All Downloads", role: .destructive) { downloads.removeAll() }
+            Button("Remove All Downloads", role: .destructive) {
+                app.keeper.setAutoLikes(false)
+                downloads.removeAll()
+            }
         } message: {
             Text("They'll play from YouTube again, which needs a connection.")
         }

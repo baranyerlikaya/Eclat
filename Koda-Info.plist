@@ -16,7 +16,7 @@
 	<key>NSPhotoLibraryAddUsageDescription</key>
 	<string>Eclat adds the videos you download to Photos when Save Downloads to Photos is on.</string>
 	<key>NSCameraUsageDescription</key>
-	<string>Eclat uses the camera to scan the code another of your devices shows when you add this one to Koda Cloud.</string>
+	<string>Scan the transfer key shown on your other device to open an encrypted Eclat library.</string>
 	<key>NSMicrophoneUsageDescription</key>
 	<string>Eclat listens only while you search by voice.</string>
 	<key>NSSpeechRecognitionUsageDescription</key>
