@@ -16,6 +16,23 @@ struct SoundstageTests {
         #expect(dry.0 == -0.7 && dry.1 == 0.3)
     }
 
+    @Test func wideIncreasesSeparation() {
+        var natural = Soundstage(rate: 48000)
+        var wide = Soundstage(rate: 48000)
+        var a: Float = 0, b: Float = 0
+        for i in 0..<48000 {
+            let m = Float(sin(Double(i) * 0.04)) * 0.3
+            let s = Float(sin(Double(i) * 0.30)) * 0.1
+            let x = natural.frame(m + s, m - s, enabled: true)
+            let y = wide.frame(m + s, m - s, enabled: true, wide: true)
+            if i >= 24000 {
+                a += abs(x.0 - x.1)
+                b += abs(y.0 - y.1)
+            }
+        }
+        #expect(b > a * 1.15)
+    }
+
     @Test func stereoEnergyAndPeak() {
         var stage = Soundstage(rate: 44100)
         var before = 0.0, after = 0.0, difference = 0.0
