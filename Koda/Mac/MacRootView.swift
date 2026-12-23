@@ -3,7 +3,7 @@ import SwiftUI
 
 /// A place in the Mac's sidebar.
 enum MacSection: Hashable {
-    case home, radio, browse, search
+    case home, newMusic, radio, browse, search
     case recent, history, liked, albums, playlists, artists, downloads, offline, stats
     case lastFM
     case userPlaylist(UUID)
@@ -196,6 +196,9 @@ struct MacRootView: View {
             case .home:
                 musicExpanded = true
                 section = .home
+            case .newMusic:
+                musicExpanded = true
+                section = .newMusic
             case .radio:
                 musicExpanded = true
                 section = .radio
@@ -261,7 +264,6 @@ struct MacRootView: View {
         .onChange(of: showsNowPlaying) { _, shown in
             if model.isNowPlayingPresented != shown { model.isNowPlayingPresented = shown }
         }
-        .task(id: player.current?.artwork) { await model.nowPlayingPalette.load(player.current?.artwork) }
         .playlistPicker(whenOnTop: !showsNowPlaying)
         .songSharer(whenOnTop: !showsNowPlaying)
         .videoDownloader(whenOnTop: !showsNowPlaying)
@@ -467,6 +469,7 @@ struct MacRootView: View {
         Section("Music", isExpanded: $musicExpanded) {
             sidebarRow("Search", "magnifyingglass", .search)
             sidebarRow("Home", "house", .home)
+            sidebarRow("New", "square.grid.2x2", .newMusic)
             sidebarRow("Radio", "dot.radiowaves.left.and.right", .radio)
         }
         Section("Library", isExpanded: $libraryExpanded) {
@@ -633,6 +636,7 @@ struct MacRootView: View {
     private var detail: some View {
         switch section ?? .home {
         case .home: MacHomeView(model: model.home).id(model.roster.activeID)
+        case .newMusic: NewMusicView().id(model.roster.activeID)
         case .radio: RadioView()
         case .search, .browse:
             if search.submitted == nil {

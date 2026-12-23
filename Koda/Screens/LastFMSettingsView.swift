@@ -86,7 +86,7 @@ struct LastFMSettingsView: View {
 
         Section {
             Toggle(isOn: Binding(get: { lastFM.isEnabled }, set: { lastFM.setEnabled($0) })) {
-                SettingLabel("Scrobble", systemImage: "dot.radiowaves.left.and.right", tint: .red)
+                SettingLabel("Scrobble", systemImage: "dot.radiowaves.left.and.right")
             }
             HStack {
                 Text(LastFMUI.status(lastFM))

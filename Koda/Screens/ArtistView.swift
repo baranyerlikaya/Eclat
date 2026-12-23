@@ -8,7 +8,7 @@ struct ArtistView: View {
     @Environment(Player.self) private var player
     @Environment(Library.self) private var library
     @State private var state: LoadState<ArtistPage> = .loading
-    @State private var palette = PaletteModel()
+    @State private var palette = PaletteModel(monochrome: true)
     @State private var pull: CGFloat = 0
     @State private var aboutExpanded = false
     /// Apple Music's artist, once matched: moving portrait, biography, colours, newest release.

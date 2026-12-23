@@ -23,6 +23,7 @@ struct CoverCard<Cover: View>: View {
     var body: some View {
         VStack(alignment: .leading, spacing: 6) {
             cover
+                .overlay { RoundedRectangle(cornerRadius: 10).strokeBorder(.primary.opacity(0.09), lineWidth: 0.5) }
                 .snowLedge(cornerRadius: 10, when: snowSettles)
                 .zoomSource(zoom)
             VStack(alignment: .leading, spacing: 1) {

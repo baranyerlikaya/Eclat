@@ -8,7 +8,7 @@ struct AlbumView: View {
     @Environment(Player.self) private var player
     @Environment(Library.self) private var library
     @State private var state: LoadState<AlbumPage> = .loading
-    @State private var palette = PaletteModel()
+    @State private var palette = PaletteModel(monochrome: true)
     @State private var opening = Opening()
     /// The animated covers found on this visit, playing in the square cover.
     @State private var squareCovers: MotionArtwork.Covers?

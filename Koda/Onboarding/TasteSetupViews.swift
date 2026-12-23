@@ -107,7 +107,7 @@ private struct TasteArtistCell: View {
                             Image(systemName: "checkmark.circle.fill")
                                 .font(.scaled(.title2))
                                 .symbolRenderingMode(.palette)
-                                .foregroundStyle(.white, Color.accentColor)
+                                .foregroundStyle(.white, Color.black)
                                 .background(Circle().fill(.background).padding(2))
                                 .offset(x: 4, y: 4)
                                 .transition(.scale.combined(with: .opacity))
@@ -194,7 +194,7 @@ private struct GenreChip: View {
             .padding(.horizontal, 16)
             .padding(.vertical, 10)
             .foregroundStyle(isOn ? AnyShapeStyle(.white) : AnyShapeStyle(.primary))
-            .background(isOn ? AnyShapeStyle(Color.accentColor) : AnyShapeStyle(.fill.tertiary), in: .capsule)
+            .background(isOn ? AnyShapeStyle(Color(white: 0.26)) : AnyShapeStyle(.fill.tertiary), in: .capsule)
             .contentShape(.capsule)
         }
         .buttonStyle(.plain)

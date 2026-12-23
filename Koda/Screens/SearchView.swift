@@ -242,9 +242,6 @@ struct SearchView: View {
     }
 }
 
-/// A colour tile for a mood, as Music's category tiles: its name at the top, two covers from
-/// its playlists tucked into the corner. The colour comes from its name, so it is the same every
-/// time; the covers arrive over it without moving anything.
 struct MoodTile: View {
     let title: String
     var covers: [Artwork] = []
@@ -259,11 +256,6 @@ struct MoodTile: View {
 
     init(title: String) { self.title = title }
 
-    private var hue: Double {
-        let hash = title.unicodeScalars.reduce(UInt32(5381)) { ($0 &<< 5) &+ $0 &+ $1.value }
-        return Double(hash % 360) / 360
-    }
-
     var body: some View {
         Text(title)
             .font(.scaled(.headline))
@@ -274,9 +266,7 @@ struct MoodTile: View {
             .padding(.trailing, holdsCovers ? 40 : 0)
             .frame(maxWidth: .infinity, minHeight: 96, alignment: .topLeading)
             .background {
-                LinearGradient(colors: [Color(hue: hue, saturation: 0.6, brightness: 0.75),
-                                        Color(hue: hue + 0.06, saturation: 0.75, brightness: 0.5)],
-                               startPoint: .topLeading, endPoint: .bottomTrailing)
+                MusicSurface()
             }
             .overlay(alignment: .bottomTrailing) {
                 if !covers.isEmpty {

@@ -178,12 +178,12 @@ struct RecapView: View {
                     .foregroundStyle(.secondary)
             }
             LazyVGrid(columns: [GridItem(.flexible(), spacing: 12), GridItem(.flexible(), spacing: 12)], spacing: 12) {
-                StatTile(title: "Minutes", value: recap.heard.recapMinutes.formatted(), systemImage: "headphones", tint: .accentColor)
-                StatTile(title: "Plays", value: recap.plays.formatted(), systemImage: "play.fill", tint: .pink)
-                StatTile(title: "Songs", value: recap.songCount.formatted(), systemImage: "music.note", tint: .orange)
-                StatTile(title: "Artists", value: recap.artistCount.formatted(), systemImage: "music.microphone", tint: .purple)
-                StatTile(title: "Days with music", value: "\(recap.activeDays) of \(recap.elapsedDays)", systemImage: "calendar", tint: .green)
-                StatTile(title: "Longest run", value: recap.longestStreak.counted("day", "days"), systemImage: "flame.fill", tint: .red)
+                StatTile(title: "Minutes", value: recap.heard.recapMinutes.formatted(), systemImage: "headphones")
+                StatTile(title: "Plays", value: recap.plays.formatted(), systemImage: "play.fill")
+                StatTile(title: "Songs", value: recap.songCount.formatted(), systemImage: "music.note")
+                StatTile(title: "Artists", value: recap.artistCount.formatted(), systemImage: "music.microphone")
+                StatTile(title: "Days with music", value: "\(recap.activeDays) of \(recap.elapsedDays)", systemImage: "calendar")
+                StatTile(title: "Longest run", value: recap.longestStreak.counted("day", "days"), systemImage: "flame.fill")
             }
         }
         .padding(.horizontal, 20)
@@ -230,7 +230,7 @@ struct RecapView: View {
                             .font(.scaled(.subheadline).weight(.semibold))
                             .foregroundStyle(.white)
                             .frame(width: 34, height: 34)
-                            .background(Color.accentColor.gradient, in: .circle)
+                            .background { MusicSurface().clipShape(.circle) }
                         VStack(alignment: .leading, spacing: 2) {
                             Text(milestone.text).font(.scaled(.body))
                             Text(milestone.reached.formatted(.dateTime.day().month(.wide).year()))

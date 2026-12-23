@@ -288,7 +288,7 @@ private struct MacLastFMConnect: View {
                 .font(.scaled(.callout).weight(.bold).monospacedDigit())
                 .foregroundStyle(.white)
                 .frame(width: 26, height: 26)
-                .background(Color.accentColor, in: .circle)
+                .background { MusicSurface().clipShape(.circle) }
             VStack(alignment: .leading, spacing: 8) {
                 VStack(alignment: .leading, spacing: 2) {
                     Text(title).font(.scaled(.headline))

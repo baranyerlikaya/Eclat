@@ -149,6 +149,14 @@ final class HomeModel {
         do {
             var content = Content()
             let explorePage = try await explore
+            content.shelves = explorePage.shelves.compactMap { row in
+                var shelf = row
+                shelf.items.removeAll { item in
+                    if case .song(let song) = item { return hidden.hides(song) }
+                    return false
+                }
+                return shelf.items.isEmpty ? nil : shelf
+            }
             content.trending = trending(explorePage).filter { !hidden.hides($0) }
             content.charts = await charts ?? []
             let (title, songs, accountShelves) = await picks
@@ -389,7 +397,7 @@ struct HomeView: View {
             // Home's covers hold the season's snow.
             .environment(\.snowSettles, true)
         }
-        .navigationTitle(greeting)
+        .navigationTitle("Home")
         #if os(iOS)
         .toolbar {
             if app.settings.videoModeEnabled {
@@ -524,10 +532,6 @@ struct HomeView: View {
         }
     }
 
-    private func play(_ song: Song) {
-        player.startRadio(from: song)
-    }
-
     /// Christmas on Home: in season, on the music side, unless turned off in Settings.
     private var showsHoliday: Bool {
         app.settings.festiveMusic && FestiveSeason.isSnowing(on: .now)
@@ -568,14 +572,6 @@ struct HomeView: View {
         await app.loadHome(model)
     }
 
-    private var greeting: String {
-        switch Calendar.current.component(.hour, from: Date()) {
-        case 5..<12: "Good morning"
-        case 12..<17: "Good afternoon"
-        case 17..<22: "Good evening"
-        default: "Up late"
-        }
-    }
 }
 
 // MARK: - Spotlight
@@ -652,13 +648,9 @@ struct HideMixButton: View {
     }
 }
 
-/// The first thing on Home: the listener's mix as a card in its covers' colours, three
-/// of its covers along the top and a button that plays it.
 struct MixHero: View {
     let mix: HomeModel.Mix
     @Environment(Player.self) private var player
-    /// One palette per cover; the background weaves all three together.
-    @State private var palettes = [PaletteModel(), PaletteModel(), PaletteModel()]
     @State private var taps = 0
     @State private var isPressed = false
     @Environment(\.accessibilityReduceMotion) private var reduceMotion
@@ -670,25 +662,19 @@ struct MixHero: View {
 
     private var covers: [Artwork] {
         var seen = Set<URL>()
-        return mix.songs.compactMap(\.artwork).filter { seen.insert($0.url(pixels: 120)).inserted }.prefix(3).map { $0 }
+        var result: [Artwork] = []
+        for song in mix.songs {
+            guard let art = song.artwork, seen.insert(art.url(pixels: 120)).inserted else { continue }
+            result.append(art)
+            if result.count == 3 { break }
+        }
+        return result
     }
 
     private var title: String { mix.isPersonal ? "Your Mix" : "Start Here" }
 
-    /// A 3×3 mesh from the three covers: the first cover's colours to the top left, the
-    /// second's along the top right and right edge, the third's along the bottom and in
-    /// the middle, so the card reads as all of them rather than one. Fewer covers repeat.
-    private var meshColors: [Color] {
-        let count = max(min(covers.count, 3), 1)
-        let a = palettes[0].palette.mesh, b = palettes[1 % count].palette.mesh, c = palettes[2 % count].palette.mesh
-        return [
-            a[0], a[1], b[2],
-            a[3], c[4], b[5],
-            c[6], c[7], b[8],
-        ]
-    }
     private var caption: String {
-        guard mix.isPersonal else { return "Trending songs to get Koda to know you" }
+        guard mix.isPersonal else { return "Trending now" }
         switch mix.artists.count {
         case 0: return "Made from what you play"
         case 1: return "\(mix.artists[0]) and more"
@@ -702,7 +688,7 @@ struct MixHero: View {
             VStack(alignment: .leading, spacing: 0) {
                 coverRow
                     .padding(.bottom, 24)
-                Text(mix.isPersonal ? "Made for you" : "New here")
+                Text(mix.isPersonal ? "Made for You" : "New Music")
                     .font(.scaled(.caption).weight(.semibold))
                     .textCase(.uppercase)
                     .foregroundStyle(.white.opacity(0.7))
@@ -723,9 +709,9 @@ struct MixHero: View {
             }
             .padding(Self.padding)
             .frame(maxWidth: .infinity, alignment: .leading)
-            .background { MixBackground(colors: meshColors, isAnimating: !reduceMotion) }
+            .background { MusicSurface() }
             .clipShape(shape)
-            .overlay(shape.strokeBorder(.white.opacity(0.08), lineWidth: 0.5))
+            .overlay(shape.strokeBorder(MusicSurface.edge, lineWidth: 0.5))
             .contentShape(shape)
         }
         .buttonStyle(PressReporting(isPressed: $isPressed))
@@ -748,12 +734,6 @@ struct MixHero: View {
         .scaleEffect(isPressed ? 0.97 : 1)
         .animation(reduceMotion ? nil : .spring(response: 0.3, dampingFraction: 0.7), value: isPressed)
         .environment(\.colorScheme, .dark)
-        .task(id: covers) {
-            // The covers are already loaded for the row, so these come from the cache.
-            for (index, cover) in covers.enumerated() where index < palettes.count {
-                await palettes[index].load(cover)
-            }
-        }
         .accessibilityElement(children: .contain)
     }
 
@@ -786,25 +766,6 @@ struct MixHero: View {
         .compositingGroup()
         .opacity(covers.isEmpty ? 0.16 : 1)
         .accessibilityHidden(true)
-    }
-}
-
-/// The mix card's colours, their inner points drifting slowly so the colours move.
-private struct MixBackground: View {
-    let colors: [Color]
-    let isAnimating: Bool
-
-    var body: some View {
-        TimelineView(.animation(minimumInterval: 1.0 / 20, paused: !isAnimating)) { context in
-            let t = context.date.timeIntervalSinceReferenceDate
-            let a = Float(sin(t * 0.3)) * 0.1, b = Float(cos(t * 0.23)) * 0.1
-            MeshGradient(width: 3, height: 3, points: [
-                [0, 0], [0.5 + a * 0.6, 0], [1, 0],
-                [0, 0.5 + b * 0.6], [0.55 + a, 0.45 + b], [1, 0.5 - a * 0.6],
-                [0, 1], [0.5 - b * 0.6, 1], [1, 1],
-            ], colors: colors)
-        }
-        .animation(.easeInOut(duration: 0.8), value: colors)
     }
 }
 

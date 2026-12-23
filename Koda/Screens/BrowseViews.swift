@@ -115,12 +115,12 @@ struct SavedSongsView: View {
         if Platform.isMac { macBody } else { phoneBody }
     }
 
-    private var symbol: (String, Color) {
+    private var symbol: String {
         switch source {
-        case .liked: ("heart.fill", .pink)
-        case .recent: ("clock.fill", .orange)
-        case .downloaded: ("arrow.down.to.line", .blue)
-        case .offline: ("airplane", .green)
+        case .liked: "heart.fill"
+        case .recent: "clock.fill"
+        case .downloaded: "arrow.down.to.line"
+        case .offline: "airplane"
         }
     }
 
@@ -136,7 +136,7 @@ struct SavedSongsView: View {
                 play: { player.play(songs) },
                 shuffle: { player.play(songs, startAt: Int.random(in: 0..<max(songs.count, 1)), shuffled: true) }
             ) { side in
-                MacSymbolCover(systemImage: symbol.0, tint: symbol.1, size: side)
+                MacSymbolCover(systemImage: symbol, size: side)
             } actions: {
                 if source == .liked, !songs.isEmpty {
                     DownloadButton(songs: songs).buttonStyle(MacIconButtonStyle())

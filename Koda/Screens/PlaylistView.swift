@@ -13,7 +13,7 @@ struct PlaylistView: View {
     @State private var setVideoIds: [String?] = []
     @State private var continuation: String?
     @State private var loadingMore = false
-    @State private var palette = PaletteModel()
+    @State private var palette = PaletteModel(monochrome: true)
     @State private var editing = false
     @State private var confirmsDelete = false
     @Environment(\.dismiss) private var dismiss

@@ -63,8 +63,6 @@ final class AppModel {
     var isNamingPlaylist = false
     /// A sidebar place for the Mac's window to go to, asked for from elsewhere, e.g. Settings.
     var requestedMacSection: MacSection?
-    /// The playing song's colours, kept ready for Now Playing while it is closed.
-    let nowPlayingPalette = PaletteModel()
     /// New releases of Koda: installed on the Mac, announced on the iPhone.
     let updates = UpdateCenter()
     /// Set to switch tabs from anywhere, e.g. "Go to artist" inside Now Playing.
@@ -606,12 +604,12 @@ final class AppModel {
 /// The iPhone's tabs: Home, Library and Search in music mode; Videos, Subscriptions, the
 /// watched list and Search in video mode.
 enum AppTab: Hashable {
-    case home, radio, library, search
+    case home, newMusic, radio, library, search
     case videos, subscriptions, watched, videoSearch
 
     var mode: AppSettings.Mode {
         switch self {
-        case .home, .radio, .library, .search: .music
+        case .home, .newMusic, .radio, .library, .search: .music
         case .videos, .subscriptions, .watched, .videoSearch: .video
         }
     }

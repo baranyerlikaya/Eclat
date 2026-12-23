@@ -16,7 +16,7 @@ struct MacHomeView: View {
     var body: some View {
         MacPage {
             header
-            // In season, a garland of lights across the page under the greeting.
+            // In season, a garland of lights across the page under the title.
             FairyLightString()
                 .padding(.horizontal, MacMetrics.gutter)
             switch model.state {
@@ -58,10 +58,10 @@ struct MacHomeView: View {
         .animation(.smooth, value: app.settings.showsMixOnHome)
     }
 
-    /// The greeting, with Refresh beside it as Last.fm's page has Sync Now: the window's
+    /// The title, with Refresh beside it as Last.fm's page has Sync Now: the window's
     /// toolbar keeps search.
     private var header: some View {
-        MacPageTitle(title: greeting, subtitle: Date.now.formatted(.dateTime.weekday(.wide).month(.wide).day())) {
+        MacPageTitle(title: "Home", subtitle: Date.now.formatted(.dateTime.weekday(.wide).month(.wide).day())) {
             if refreshing { ProgressView().controlSize(.small) }
             Button("Refresh", systemImage: "arrow.clockwise") {
                 Task {
@@ -232,12 +232,4 @@ struct MacHomeView: View {
         return model.christmasMix.isEmpty ? library.playsVersion : -1
     }
 
-    private var greeting: String {
-        switch Calendar.current.component(.hour, from: Date()) {
-        case 5..<12: "Good morning"
-        case 12..<17: "Good afternoon"
-        case 17..<22: "Good evening"
-        default: "Up late"
-        }
-    }
 }

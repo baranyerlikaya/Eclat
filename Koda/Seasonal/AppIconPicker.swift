@@ -21,7 +21,7 @@ struct AppIconPicker: View {
             Text("Koda").tag("")
             Text("Christmas").tag(Self.christmas)
         } label: {
-            SettingLabel("App Icon", systemImage: "app.gift.fill", tint: .red)
+            SettingLabel("App Icon", systemImage: "app.gift.fill")
         }
         .disabled(!UIApplication.shared.supportsAlternateIcons)
         // Koda may have changed the icon itself (`FestiveIconAuto`) while this was on screen.

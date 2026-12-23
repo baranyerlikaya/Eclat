@@ -5,6 +5,7 @@ struct RootView: View {
     @Environment(AppModel.self) private var model
     @Environment(Player.self) private var player
     @State private var homePath: [Route] = []
+    @State private var newPath: [Route] = []
     @State private var radioPath: [Route] = []
     @State private var libraryPath: [Route] = []
     @State private var searchPath: [Route] = []
@@ -88,6 +89,11 @@ struct RootView: View {
                         HomeView().id(model.roster.activeID).routeDestinations()
                     }
                 }
+                Tab("New", systemImage: "square.grid.2x2.fill", value: AppTab.newMusic) {
+                    NavigationStack(path: $newPath) {
+                        NewMusicView().id(model.roster.activeID).routeDestinations()
+                    }
+                }
                 Tab("Radio", systemImage: "dot.radiowaves.left.and.right", value: AppTab.radio) {
                     NavigationStack(path: $radioPath) {
                         RadioView().routeDestinations()
@@ -167,8 +173,6 @@ struct RootView: View {
         }
         .onChange(of: model.isNowPlayingPresented) { _, shown in showsNowPlaying = shown }
         .onChange(of: showsNowPlaying) { _, shown in model.isNowPlayingPresented = shown }
-        // Now Playing opens already in the song's colours, rather than fading into them mid-zoom.
-        .task(id: player.current?.artwork) { await model.nowPlayingPalette.load(player.current?.artwork) }
         .playlistPicker(whenOnTop: !showsNowPlaying)
         .songSharer(whenOnTop: !showsNowPlaying)
         .videoDownloader(whenOnTop: !showsNowPlaying)
@@ -220,6 +224,7 @@ struct RootView: View {
         // Pages opened in another profile (its playlists, its liked songs) aren't this one's.
         .onChange(of: model.roster.activeID) {
             homePath = []
+            newPath = []
             radioPath = []
             libraryPath = []
             searchPath = []
@@ -246,6 +251,7 @@ struct RootView: View {
             model.pendingRoute = nil
             switch model.selectedTab {
             case .home: homePath.append(route)
+            case .newMusic: newPath.append(route)
             case .radio: radioPath.append(route)
             case .library: libraryPath.append(route)
             case .videos: videosPath.append(route)

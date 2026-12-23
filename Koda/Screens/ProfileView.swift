@@ -167,10 +167,10 @@ struct ProfileView: View {
 
     private func tiles(_ summary: ListeningSummary) -> some View {
         LazyVGrid(columns: [GridItem(.flexible(), spacing: 12), GridItem(.flexible(), spacing: 12)], spacing: 12) {
-            StatTile(title: "This week", value: summary.totalSeconds.listeningText, systemImage: "headphones", tint: .accentColor)
-            StatTile(title: "Day streak", value: summary.streak == 1 ? "1 day" : "\(summary.streak) days", systemImage: "flame.fill", tint: .orange)
-            StatTile(title: "Songs played", value: summary.totalPlays.formatted(), systemImage: "music.note", tint: .pink)
-            StatTile(title: "Liked songs", value: library.liked.count.formatted(), systemImage: "heart.fill", tint: .red)
+            StatTile(title: "This week", value: summary.totalSeconds.listeningText, systemImage: "headphones")
+            StatTile(title: "Day streak", value: summary.streak == 1 ? "1 day" : "\(summary.streak) days", systemImage: "flame.fill")
+            StatTile(title: "Songs played", value: summary.totalPlays.formatted(), systemImage: "music.note")
+            StatTile(title: "Liked songs", value: library.liked.count.formatted(), systemImage: "heart.fill")
         }
         .padding(.horizontal, 20)
     }
@@ -213,7 +213,6 @@ struct StatTile: View {
     let title: String
     let value: String
     let systemImage: String
-    let tint: Color
 
     var body: some View {
         VStack(alignment: .leading, spacing: 10) {
@@ -221,7 +220,7 @@ struct StatTile: View {
                 .font(.scaled(.subheadline).weight(.semibold))
                 .foregroundStyle(.white)
                 .frame(width: 30, height: 30)
-                .background(tint.gradient, in: .rect(cornerRadius: 8, style: .continuous))
+                .background { MusicSurface().clipShape(.rect(cornerRadius: 8)) }
             VStack(alignment: .leading, spacing: 2) {
                 Text(value)
                     .font(.scaled(.title3).weight(.bold))
@@ -414,8 +413,8 @@ struct StatsView: View {
                     : AnyLayout(HStackLayout(alignment: .top, spacing: 40))
                 top {
                     tiles {
-                        StatTile(title: "Listened", value: summary.totalSeconds.listeningText, systemImage: "headphones", tint: .accentColor)
-                        StatTile(title: "Day streak", value: summary.streak == 1 ? "1 day" : "\(summary.streak) days", systemImage: "flame.fill", tint: .orange)
+                        StatTile(title: "Listened", value: summary.totalSeconds.listeningText, systemImage: "headphones")
+                        StatTile(title: "Day streak", value: summary.streak == 1 ? "1 day" : "\(summary.streak) days", systemImage: "flame.fill")
                     }
                     .frame(width: narrow ? nil : 240)
                     if range != .year {
@@ -478,8 +477,8 @@ struct StatsView: View {
                 .padding(.horizontal, 20)
 
                 LazyVGrid(columns: [GridItem(.flexible(), spacing: 12), GridItem(.flexible(), spacing: 12)], spacing: 12) {
-                    StatTile(title: "Listened", value: summary.totalSeconds.listeningText, systemImage: "headphones", tint: .accentColor)
-                    StatTile(title: "Day streak", value: summary.streak == 1 ? "1 day" : "\(summary.streak) days", systemImage: "flame.fill", tint: .orange)
+                    StatTile(title: "Listened", value: summary.totalSeconds.listeningText, systemImage: "headphones")
+                    StatTile(title: "Day streak", value: summary.streak == 1 ? "1 day" : "\(summary.streak) days", systemImage: "flame.fill")
                 }
                 .padding(.horizontal, 20)
 

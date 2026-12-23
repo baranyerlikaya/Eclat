@@ -393,7 +393,7 @@ enum PlaylistCoverImages {
 /// The colour of the playlist's first cover behind its header, as album pages have.
 private struct PlaylistGlow: View {
     let songs: [Song]
-    @State private var palette = PaletteModel()
+    @State private var palette = PaletteModel(monochrome: true)
 
     var body: some View {
         ArtworkGlow(palette: palette.palette)

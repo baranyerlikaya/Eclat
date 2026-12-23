@@ -12,7 +12,7 @@ struct SettingsView: View {
     private let isFestive = FestiveSeason.isSnowing(on: .now)
 
     private var lookAndFeelFooter: String {
-        "The colours of the playing song's cover drift behind Now Playing. Turned off, they hold still. They always hold still with Reduce Motion on.\n\nAnimated Art plays album covers that move, in Now Playing and on the Lock Screen. Koda finds them by looking up the playing song's title and artist in Apple Music's catalogue. Covers already downloaded play on any network."
+        "The graphite background moves during playback. Reduce Motion keeps it still.\n\nAnimated Art plays album covers that move, in Now Playing and on the Lock Screen. Koda finds them by looking up the playing song's title and artist in Apple Music's catalogue. Covers already downloaded play on any network."
     }
 
     var body: some View {
@@ -27,7 +27,7 @@ struct SettingsView: View {
                         LabeledContent {
                             Text(app.cloud.hasAccount ? "On" : "Off")
                         } label: {
-                            SettingLabel("Koda Cloud", systemImage: "cloud.fill", tint: .cyan)
+                            SettingLabel("Koda Cloud", systemImage: "cloud.fill")
                         }
                     }
                 } footer: {
@@ -36,17 +36,17 @@ struct SettingsView: View {
 
                 Section {
                     Toggle(isOn: $player.autoplay) {
-                        SettingLabel("Autoplay", systemImage: "infinity", tint: .indigo)
+                        SettingLabel("Autoplay", systemImage: "infinity")
                     }
                     Toggle(isOn: $player.normalizesVolume) {
-                        SettingLabel("Normalize Volume", systemImage: "speaker.wave.2.fill", tint: .pink)
+                        SettingLabel("Normalize Volume", systemImage: "speaker.wave.2.fill")
                     }
                     Picker(selection: $player.transitions) {
                         Text("AutoMix").tag(Player.Transitions.autoMix)
                         Text("Crossfade").tag(Player.Transitions.crossfade)
                         Text("Off").tag(Player.Transitions.off)
                     } label: {
-                        SettingLabel("Song Transitions", systemImage: "wave.3.right", tint: .teal)
+                        SettingLabel("Song Transitions", systemImage: "wave.3.right")
                     }
                     if player.transitions == .crossfade {
                         VStack(alignment: .leading, spacing: 4) {
@@ -68,22 +68,22 @@ struct SettingsView: View {
                         LabeledContent {
                             Text(player.equalizer.title)
                         } label: {
-                            SettingLabel("Equalizer", systemImage: "slider.vertical.3", tint: .blue)
+                            SettingLabel("Equalizer", systemImage: "slider.vertical.3")
                         }
                     }
                     NavigationLink {
                         AudioQualitySettingsView()
                     } label: {
-                        SettingLabel("Audio Quality", systemImage: "waveform", tint: .green)
+                        SettingLabel("Audio Quality", systemImage: "waveform")
                     }
                     Toggle(isOn: $settings.showsSkipButtons) {
-                        SettingLabel("Skip Buttons", systemImage: settings.skipInterval.forwardSymbol, tint: .orange)
+                        SettingLabel("Skip Buttons", systemImage: settings.skipInterval.forwardSymbol)
                     }
                     if settings.showsSkipButtons {
                         Picker(selection: $settings.skipInterval) {
                             ForEach(AppSettings.SkipInterval.allCases) { Text($0.title).tag($0) }
                         } label: {
-                            SettingLabel("Skip By", systemImage: "timer", tint: .gray)
+                            SettingLabel("Skip By", systemImage: "timer")
                         }
                     }
                 } header: {
@@ -94,18 +94,18 @@ struct SettingsView: View {
 
                 Section {
                     Toggle(isOn: $settings.videoModeEnabled) {
-                        SettingLabel("Video Mode", systemImage: "play.rectangle.fill", tint: .red)
+                        SettingLabel("Video Mode", systemImage: "play.rectangle.fill")
                     }
                     if settings.videoModeEnabled {
                         Picker(selection: $settings.videoQuality) {
                             ForEach(AppSettings.videoQualities, id: \.self) { Text(VideoQualityName.long($0)).tag($0) }
                         } label: {
-                            SettingLabel("Default Quality", systemImage: "sparkles.tv.fill", tint: .purple)
+                            SettingLabel("Default Quality", systemImage: "sparkles.tv.fill")
                         }
                         Picker(selection: Binding(get: { app.videoDownloads.defaultLines }, set: { app.videoDownloads.defaultLines = $0 })) {
                             ForEach(VideoDownloads.qualityChoices, id: \.self) { Text(VideoQualityName.download($0)).tag($0) }
                         } label: {
-                            SettingLabel("Download Quality", systemImage: "arrow.down.circle.fill", tint: .blue)
+                            SettingLabel("Download Quality", systemImage: "arrow.down.circle.fill")
                         }
                         // On only once Koda may add to Photos; asked as it is turned on.
                         Toggle(isOn: Binding(get: { app.settings.savesVideosToPhotos }, set: { on in
@@ -116,22 +116,22 @@ struct SettingsView: View {
                                 settings.savesVideosToPhotos = false
                             }
                         })) {
-                            SettingLabel("Save Downloads to Photos", systemImage: "photo.on.rectangle.angled", tint: .orange)
+                            SettingLabel("Save Downloads to Photos", systemImage: "photo.on.rectangle.angled")
                         }
                         Toggle(isOn: $settings.autoplaysVideos) {
-                            SettingLabel("Autoplay Next Video", systemImage: "play.square.stack.fill", tint: .red)
+                            SettingLabel("Autoplay Next Video", systemImage: "play.square.stack.fill")
                         }
                         Toggle(isOn: $settings.holdsToSpeedUp) {
-                            SettingLabel("Hold to Speed Up", systemImage: "forward.fill", tint: .blue)
+                            SettingLabel("Hold to Speed Up", systemImage: "forward.fill")
                         }
                         Toggle(isOn: $settings.swipesForBrightness) {
-                            SettingLabel("Swipe for Brightness", systemImage: "sun.max.fill", tint: .yellow)
+                            SettingLabel("Swipe for Brightness", systemImage: "sun.max.fill")
                         }
                         Toggle(isOn: $settings.skipsSponsors) {
-                            SettingLabel("Skip Sponsors", systemImage: "forward.end.fill", tint: .green)
+                            SettingLabel("Skip Sponsors", systemImage: "forward.end.fill")
                         }
                         Toggle(isOn: $settings.showsDislikes) {
-                            SettingLabel("Show Dislikes", systemImage: "hand.thumbsdown.fill", tint: .gray)
+                            SettingLabel("Show Dislikes", systemImage: "hand.thumbsdown.fill")
                         }
                     }
                 } header: {
@@ -148,20 +148,20 @@ struct SettingsView: View {
                     NavigationLink {
                         LyricsSettingsView()
                     } label: {
-                        SettingLabel("Lyrics", systemImage: "quote.bubble.fill", tint: .purple)
+                        SettingLabel("Lyrics", systemImage: "quote.bubble.fill")
                     }
                     Picker(selection: $settings.theme) {
                         ForEach(AppSettings.Theme.allCases) { Text($0.title).tag($0) }
                     } label: {
-                        SettingLabel("Appearance", systemImage: "circle.lefthalf.filled", tint: .blue)
+                        SettingLabel("Appearance", systemImage: "circle.lefthalf.filled")
                     }
                     Toggle(isOn: $settings.animatesPlayerBackground) {
-                        SettingLabel("Moving Player Colours", systemImage: "wand.and.stars", tint: .orange)
+                        SettingLabel("Animate Player Background", systemImage: "wand.and.stars")
                     }
                     Picker(selection: $settings.animatedArt) {
                         ForEach(AppSettings.AnimatedArt.allCases) { Text($0.title).tag($0) }
                     } label: {
-                        SettingLabel("Animated Art", systemImage: "sparkles.rectangle.stack.fill", tint: .pink)
+                        SettingLabel("Animated Art", systemImage: "sparkles.rectangle.stack.fill")
                     }
                     #if os(iOS)
                     // Out of season only while the Christmas icon is still on, to take it off.
@@ -178,13 +178,13 @@ struct SettingsView: View {
                 if isFestive {
                     Section {
                         Toggle(isOn: $settings.festiveSnow) {
-                            SettingLabel("Snow", systemImage: "snowflake", tint: .cyan)
+                            SettingLabel("Snow", systemImage: "snowflake")
                         }
                         Toggle(isOn: $settings.festiveLights) {
-                            SettingLabel("Fairy Lights", systemImage: "light.max", tint: .orange)
+                            SettingLabel("Fairy Lights", systemImage: "light.max")
                         }
                         Toggle(isOn: $settings.festiveMusic) {
-                            SettingLabel("Christmas on Home", systemImage: "gift.fill", tint: .red)
+                            SettingLabel("Christmas on Home", systemImage: "gift.fill")
                         }
                         #if os(iOS)
                         AppIconPicker()
@@ -203,7 +203,7 @@ struct SettingsView: View {
                             app.requestedMacSection = .lastFM
                         } label: {
                             HStack {
-                                SettingLabel("Last.fm", systemImage: "dot.radiowaves.left.and.right", tint: .red)
+                                SettingLabel("Last.fm", systemImage: "dot.radiowaves.left.and.right")
                                 Spacer()
                                 Text(app.lastFM.isConnected ? (app.lastFM.isEnabled ? "On" : "Off") : "Not Connected")
                                     .foregroundStyle(.secondary)
@@ -217,7 +217,7 @@ struct SettingsView: View {
                             LabeledContent {
                                 Text(app.lastFM.isConnected ? (app.lastFM.isEnabled ? "On" : "Off") : "Not Connected")
                             } label: {
-                                SettingLabel("Last.fm", systemImage: "dot.radiowaves.left.and.right", tint: .red)
+                                SettingLabel("Last.fm", systemImage: "dot.radiowaves.left.and.right")
                             }
                         }
                     }
@@ -231,14 +231,14 @@ struct SettingsView: View {
                     Button {
                         tuningTaste = true
                     } label: {
-                        SettingLabel("Your Taste", systemImage: "sparkles", tint: .pink)
+                        SettingLabel("Your Taste", systemImage: "sparkles")
                     }
                     .foregroundStyle(.primary)
                     Toggle(isOn: $settings.showsMixOnHome) {
-                        SettingLabel("Your Mix", systemImage: "square.stack.3d.up.fill", tint: .purple)
+                        SettingLabel("Your Mix", systemImage: "square.stack.3d.up.fill")
                     }
                     Toggle(isOn: $settings.showsChartsOnHome) {
-                        SettingLabel("Charts on Home", systemImage: "chart.line.uptrend.xyaxis", tint: .red)
+                        SettingLabel("Charts on Home", systemImage: "chart.line.uptrend.xyaxis")
                     }
                 } header: {
                     Text("Home")
@@ -248,10 +248,10 @@ struct SettingsView: View {
 
                 Section {
                     Toggle(isOn: $settings.showsRecapOnHome) {
-                        SettingLabel("Recap on Home", systemImage: "sparkles.rectangle.stack.fill", tint: .teal)
+                        SettingLabel("Recap on Home", systemImage: "sparkles.rectangle.stack.fill")
                     }
                     Toggle(isOn: $settings.recapSound) {
-                        SettingLabel("Music in Stories", systemImage: "speaker.wave.2.fill", tint: .pink)
+                        SettingLabel("Music in Stories", systemImage: "speaker.wave.2.fill")
                     }
                     // On only once notifications are allowed; asked as it is turned on.
                     Toggle(isOn: Binding(get: { app.settings.notifiesRecap }, set: { on in
@@ -266,7 +266,7 @@ struct SettingsView: View {
                             RecapNotifications.update(app: app)
                         }
                     })) {
-                        SettingLabel("Monthly Recap", systemImage: "bell.badge.fill", tint: .red)
+                        SettingLabel("Monthly Recap", systemImage: "bell.badge.fill")
                     }
                 } header: {
                     Text("Recap")
@@ -278,17 +278,17 @@ struct SettingsView: View {
                     NavigationLink {
                         PrivacySettingsView()
                     } label: {
-                        SettingLabel("History and Privacy", systemImage: "hand.raised.fill", tint: .teal)
+                        SettingLabel("History and Privacy", systemImage: "hand.raised.fill")
                     }
                     NavigationLink {
                         StorageSettingsView()
                     } label: {
-                        SettingLabel("Storage", systemImage: "internaldrive.fill", tint: .gray)
+                        SettingLabel("Storage", systemImage: "internaldrive.fill")
                     }
                     NavigationLink {
                         BackupSettingsView()
                     } label: {
-                        SettingLabel("Back Up and Restore", systemImage: "arrow.up.doc.fill", tint: .green)
+                        SettingLabel("Back Up and Restore", systemImage: "arrow.up.doc.fill")
                     }
                 } header: {
                     Text("Your Data")
@@ -339,12 +339,10 @@ struct SettingsView: View {
 struct SettingLabel: View {
     let title: String
     let systemImage: String
-    let tint: Color
 
-    init(_ title: String, systemImage: String, tint: Color) {
+    init(_ title: String, systemImage: String) {
         self.title = title
         self.systemImage = systemImage
-        self.tint = tint
     }
 
     var body: some View {
@@ -355,7 +353,7 @@ struct SettingLabel: View {
                 .font(.scaled(.footnote).weight(.semibold))
                 .foregroundStyle(.white)
                 .frame(width: 29, height: 29)
-                .background(tint.gradient, in: .rect(cornerRadius: 7, style: .continuous))
+                .background { MusicSurface().clipShape(.rect(cornerRadius: 7)) }
         }
     }
 }

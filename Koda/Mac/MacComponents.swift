@@ -702,7 +702,7 @@ private struct MacTrackRow: View {
             Button { library.toggleLike(song) } label: {
                 Image(systemName: liked ? "heart.fill" : "heart")
                     .font(.scaledSystem(size: 12, weight: .semibold))
-                    .foregroundStyle(liked ? Color.pink : .secondary)
+                    .foregroundStyle(liked ? Color.primary : .secondary)
                     .contentTransition(.symbolEffect(.replace))
                     .symbolEffect(.bounce, value: liked)
             }
@@ -773,31 +773,19 @@ struct MacSongTile: View {
 /// casts a faint glow of its own colour; a hairline of light catches the top edge, as glass does.
 struct MacSymbolCover: View {
     let systemImage: String
-    let tint: Color
     var size: CGFloat = 232
-    @Environment(\.colorScheme) private var colorScheme
 
     var body: some View {
         let shape = RoundedRectangle(cornerRadius: size * 0.08, style: .continuous)
-        let dark = colorScheme == .dark
-        shape
-            .fill(LinearGradient(colors: dark
-                                    ? [tint.mix(with: .black, by: 0.7), tint.mix(with: .black, by: 0.82)]
-                                    : [tint.mix(with: .white, by: 0.9), tint.mix(with: .white, by: 0.78)],
-                                 startPoint: .top, endPoint: .bottom))
+        MusicSurface()
+            .clipShape(shape)
             .overlay {
-                // Drawn at the cover's own size, which already follows Interface Size.
                 Image(systemName: systemImage)
                     .font(.system(size: size * 0.4, weight: .semibold))
-                    .symbolRenderingMode(.hierarchical)
-                    .foregroundStyle(LinearGradient(colors: [tint.mix(with: .white, by: dark ? 0.25 : 0.12), tint],
-                                                    startPoint: .top, endPoint: .bottom))
-                    .shadow(color: tint.opacity(dark ? 0.45 : 0.3), radius: size * 0.05, y: size * 0.025)
+                    .foregroundStyle(.white)
+                    .shadow(color: .black.opacity(0.35), radius: size * 0.05, y: size * 0.025)
             }
-            .overlay {
-                shape.strokeBorder(LinearGradient(colors: [.white.opacity(dark ? 0.16 : 0.75), .white.opacity(0)],
-                                                  startPoint: .top, endPoint: .center), lineWidth: 1)
-            }
+            .overlay { shape.strokeBorder(MusicSurface.edge, lineWidth: 1) }
             .frame(width: size, height: size)
             .accessibilityHidden(true)
     }

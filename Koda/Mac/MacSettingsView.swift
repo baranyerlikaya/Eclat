@@ -674,8 +674,8 @@ private struct MacAppearancePane: View {
                 InterfaceSizeSlider()
             }
             #endif
-            MacSettingsToggle(title: "Moving player colours",
-                              detail: "The playing song's colours drift behind Now Playing. They always hold still with Reduce Motion on.",
+            MacSettingsToggle(title: "Animate player background",
+                              detail: "The graphite background moves during playback. Reduce Motion keeps it still.",
                               isOn: $settings.animatesPlayerBackground)
             MacSettingsRow(title: "Animated art",
                            detail: "Album covers that move in Now Playing, found by looking up the playing song's title and artist in Apple Music's catalogue.") {

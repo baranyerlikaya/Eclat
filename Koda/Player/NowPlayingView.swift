@@ -31,7 +31,7 @@ struct NowPlayingView: View {
 
     var body: some View {
         ZStack {
-            MeshBackground(palette: app.nowPlayingPalette.palette, isAnimating: player.wantsToPlay && app.settings.animatesPlayerBackground)
+            MeshBackground(isAnimating: player.wantsToPlay && app.settings.animatesPlayerBackground)
             if isWide, player.current != nil {
                 SideMotionArt(song: player.current, isPlaying: player.wantsToPlay, beside: panel != .artwork) { hasTallArt = $0 }
                     .opacity(showsMotionArt ? 1 : 0)
@@ -333,20 +333,18 @@ struct NowPlayingView: View {
     }
 }
 
-/// The cover's colours as a slowly moving mesh. It holds still while paused so it costs nothing then.
+/// A slowly moving graphite mesh. It holds still while paused so it costs nothing then.
 struct MeshBackground: View {
-    let palette: Palette
     let isAnimating: Bool
     @Environment(\.accessibilityReduceMotion) private var reduceMotion
 
     var body: some View {
         TimelineView(.animation(minimumInterval: 1.0 / 15, paused: !isAnimating || reduceMotion)) { context in
             let t = context.date.timeIntervalSinceReferenceDate
-            MeshGradient(width: 3, height: 3, points: points(t), colors: palette.mesh)
+            MeshGradient(width: 3, height: 3, points: points(t), colors: MusicSurface.mesh)
         }
         .overlay(Color.black.opacity(0.18))
         .ignoresSafeArea()
-        .animation(.easeInOut(duration: 0.8), value: palette)
     }
 
     private func points(_ t: TimeInterval) -> [SIMD2<Float>] {
@@ -371,7 +369,7 @@ struct LikeButton: View {
         } label: {
             Image(systemName: liked ? "heart.fill" : "heart")
                 .font(.scaled(.title3).weight(.semibold))
-                .foregroundStyle(liked ? Color.pink : .white)
+                .foregroundStyle(.white)
                 .contentTransition(.symbolEffect(.replace))
                 .symbolEffect(.bounce, value: liked)
                 // Drawn at the trailing edge of its tap area, so the heart lines up with the

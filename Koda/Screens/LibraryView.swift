@@ -44,22 +44,22 @@ struct LibraryView: View {
                     PinnedGrid()
                 }
                 VStack(spacing: 0) {
-                    LibraryLink(title: "Liked Songs", systemImage: "heart.fill", tint: .pink, count: library.liked.count,
+                    LibraryLink(title: "Liked Songs", systemImage: "heart.fill", count: library.liked.count,
                                 route: .songs(title: "Liked Songs", source: .liked))
                         .contextMenu { PinMenuItem(pin: .liked) }
-                    Divider().padding(.leading, 56)
-                    LibraryLink(title: "Downloads", systemImage: "arrow.down.circle.fill", tint: .blue, count: downloads.songs.count,
+                    Divider().padding(.leading, 52)
+                    LibraryLink(title: "Downloads", systemImage: "arrow.down.circle.fill", count: downloads.songs.count,
                                 route: .songs(title: "Downloads", source: .downloaded))
-                    Divider().padding(.leading, 56)
-                    LibraryLink(title: "Ready Offline", systemImage: "airplane", tint: .green, count: 0,
+                    Divider().padding(.leading, 52)
+                    LibraryLink(title: "Ready Offline", systemImage: "airplane", count: 0,
                                 route: .songs(title: "Ready Offline", source: .offline))
-                    Divider().padding(.leading, 56)
-                    LibraryLink(title: "Recently Played", systemImage: "clock.fill", tint: .orange, count: library.recent.count,
+                    Divider().padding(.leading, 52)
+                    LibraryLink(title: "Recently Played", systemImage: "clock.fill", count: library.recent.count,
                                 route: .songs(title: "Recently Played", source: .recent))
-                    Divider().padding(.leading, 56)
-                    LibraryLink(title: "History", systemImage: "clock.arrow.circlepath", tint: .orange, count: 0, route: .history)
-                    Divider().padding(.leading, 56)
-                    LibraryLink(title: "Recap", systemImage: "sparkles.rectangle.stack.fill", tint: .teal, count: 0, route: .recap(nil))
+                    Divider().padding(.leading, 52)
+                    LibraryLink(title: "History", systemImage: "clock.arrow.circlepath", count: 0, route: .history)
+                    Divider().padding(.leading, 52)
+                    LibraryLink(title: "Recap", systemImage: "sparkles.rectangle.stack.fill", count: 0, route: .recap(nil))
                 }
                 .padding(.horizontal, 20)
 
@@ -359,7 +359,6 @@ private struct NewPlaylistTile: View {
 private struct LibraryLink: View {
     let title: String
     let systemImage: String
-    let tint: Color
     let count: Int
     let route: Route
 
@@ -367,10 +366,9 @@ private struct LibraryLink: View {
         NavigationLink(value: route) {
             HStack(spacing: 16) {
                 Image(systemName: systemImage)
-                    .font(.scaled(.body).weight(.semibold))
-                    .foregroundStyle(.white)
-                    .frame(width: 36, height: 36)
-                    .background(tint.gradient, in: .rect(cornerRadius: 9, style: .continuous))
+                    .font(.scaled(.title3).weight(.medium))
+                    .foregroundStyle(.primary)
+                    .frame(width: 36, height: 32)
                 Text(title).font(.scaled(.body))
                 Spacer()
                 if count > 0 {

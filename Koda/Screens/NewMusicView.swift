@@ -1,0 +1,142 @@
+import KodaCore
+import SwiftUI
+
+/// New shares Home's Explore response, profile snapshot and recommendation filters.
+struct NewMusicView: View {
+    @Environment(AppModel.self) private var app
+    @Environment(Player.self) private var player
+
+    var body: some View {
+        ScrollView {
+            LazyVStack(alignment: .leading, spacing: 28) {
+                #if os(macOS)
+                MacPageTitle(title: "New") { EmptyView() }
+                #endif
+                switch app.home.state {
+                case .loading:
+                    ProgressView().frame(maxWidth: .infinity, minHeight: 240)
+                case .failed(let message):
+                    unavailable(message)
+                case .loaded(let content):
+                    if content.shelves.isEmpty && content.charts.isEmpty && app.home.latestReleases.isEmpty {
+                        unavailable("No releases are available right now.")
+                    }
+                    if !app.home.latestReleases.isEmpty {
+                        FeaturedReleases(albums: app.home.latestReleases)
+                    }
+                    #if os(macOS)
+                    ForEach(content.shelves) { MacItemShelf(shelf: $0) }
+                    if !content.charts.isEmpty {
+                        MacShelf(title: "Top Charts") {
+                            ForEach(content.charts) { MacItemCard(item: .playlist($0)) }
+                        }
+                    }
+                    #else
+                    ForEach(content.shelves) { shelf in
+                        ItemShelf(shelf: shelf) { player.startRadio(from: $0) }
+                    }
+                    if !content.charts.isEmpty {
+                        ShelfView(title: "Top Charts") {
+                            ForEach(content.charts) { chart in
+                                ItemCard(item: .playlist(chart)) { _ in }
+                            }
+                        }
+                    }
+                    #endif
+                }
+            }
+            .padding(.vertical, 16)
+        }
+        .navigationTitle("New")
+        .task {
+            if app.home.needsRefresh { await app.loadHome(app.home) }
+        }
+        .refreshable { await refresh() }
+    }
+
+    private func unavailable(_ message: String) -> some View {
+        ContentUnavailableView {
+            Label("New Music", systemImage: "music.note")
+        } description: {
+            Text(message)
+        } actions: {
+            Button("Try Again") { Task { await refresh() } }
+                .buttonStyle(.glass)
+        }
+    }
+
+    private func refresh() async {
+        await app.music.clearPageCache()
+        await app.loadHome(app.home)
+    }
+}
+
+private struct FeaturedReleases: View {
+    let albums: [AlbumSummary]
+    @Environment(AppModel.self) private var app
+
+    private var gutter: CGFloat {
+        #if os(macOS)
+        MacMetrics.gutter
+        #else
+        20
+        #endif
+    }
+
+    var body: some View {
+        VStack(alignment: .leading, spacing: 12) {
+            SectionHeader(title: "New From Your Artists")
+                .padding(.horizontal, gutter)
+            ScrollView(.horizontal) {
+                LazyHStack(spacing: 14) {
+                    ForEach(albums) { album in
+                        card(album)
+                            .containerRelativeFrame(.horizontal) { width, _ in
+                                min(360, width * 0.88)
+                            }
+                    }
+                }
+                .scrollTargetLayout()
+            }
+            .contentMargins(.horizontal, gutter, for: .scrollContent)
+            .scrollTargetBehavior(.viewAligned)
+            .scrollIndicators(.hidden)
+        }
+    }
+
+    private func card(_ album: AlbumSummary) -> some View {
+        let shape = RoundedRectangle(cornerRadius: 22, style: .continuous)
+        return ZStack(alignment: .bottomTrailing) {
+            NavigationLink(value: Route.album(album)) {
+                ArtworkView(artwork: album.artwork, size: 360, cornerRadius: 0, fillsFrame: true)
+                    .aspectRatio(1, contentMode: .fit)
+                    .background { MusicSurface() }
+                    .overlay(alignment: .bottomLeading) {
+                        VStack(alignment: .leading, spacing: 3) {
+                            Text(album.title).font(.scaled(.title3).bold()).lineLimit(2)
+                            Text(album.artistLine).font(.scaled(.subheadline)).lineLimit(1)
+                        }
+                        .foregroundStyle(.white)
+                        .multilineTextAlignment(.leading)
+                        .padding(.trailing, 62)
+                        .padding(18)
+                        .frame(maxWidth: .infinity, alignment: .leading)
+                        .background(.ultraThinMaterial)
+                        .background(.black.opacity(0.55))
+                    }
+                    .clipShape(shape)
+                    .overlay { shape.strokeBorder(MusicSurface.edge, lineWidth: 0.75) }
+                    .contentShape(shape)
+            }
+            .buttonStyle(.plain)
+            Button { app.playCollection(.album(album)) } label: {
+                Image(systemName: "play.fill").frame(width: 44, height: 44)
+            }
+            .buttonBorderShape(.circle)
+            .buttonStyle(.glass)
+            .accessibilityLabel("Play \(album.title)")
+            .padding(12)
+        }
+        .environment(\.colorScheme, .dark)
+    }
+}
