@@ -44,13 +44,21 @@ struct SettingsView: View {
                             player.applyOriginalSound()
                         }
                     } message: {
-                        Text("Turns off EQ, volume normalization and song transitions. Volume may increase. Streams use High on Wi-Fi and cellular unless Low Data Mode is on. This may use more data.")
+                        Text("Turns off Soundstage, EQ, volume normalization and song transitions. Volume may increase. Streams use High on Wi-Fi and cellular unless Low Data Mode is on. This may use more data.")
                     }
                     if player.current != nil {
                         NavigationLink {
                             MasterSourceView()
                         } label: {
                             SettingLabel("Playback Source", systemImage: "music.note")
+                        }
+                    }
+                    Toggle(isOn: $player.soundstage) {
+                        VStack(alignment: .leading, spacing: 4) {
+                            SettingLabel("Éclat Soundstage", systemImage: "hifispeaker.2")
+                            Text("Widens stereo detail with automatic level compensation. Switch off to compare.")
+                                .font(.caption)
+                                .foregroundStyle(.secondary)
                         }
                     }
                     Toggle(isOn: $player.autoplay) {
