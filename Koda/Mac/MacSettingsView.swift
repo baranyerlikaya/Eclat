@@ -185,6 +185,7 @@ private struct MacSettingsSidebarRow: View {
 
 /// A rounded group of rows, with a title above and a note below when there is one.
 struct MacSettingsGroup<Content: View>: View {
+    var frosted = false
     var title: String?
     var footer: String?
     @ViewBuilder var content: () -> Content
@@ -204,8 +205,15 @@ struct MacSettingsGroup<Content: View>: View {
                     }
                 }
             }
-            .background(.background.secondary, in: .rect(cornerRadius: 10, style: .continuous))
-            .overlay(RoundedRectangle(cornerRadius: 10, style: .continuous).strokeBorder(.separator, lineWidth: 0.5))
+            .background {
+                if frosted {
+                    Color.clear.profileGlass(18)
+                } else {
+                    RoundedRectangle(cornerRadius: 10, style: .continuous)
+                        .fill(.background.secondary)
+                        .overlay(RoundedRectangle(cornerRadius: 10).strokeBorder(.separator, lineWidth: 0.5))
+                }
+            }
             if let footer {
                 Text(footer)
                     .font(.scaledSystem(size: 11))
@@ -290,7 +298,7 @@ private struct MacProfilePane: View {
     private var profile: KodaProfile { selected.flatMap(app.roster.profile) ?? app.roster.active }
 
     var body: some View {
-        MacSettingsGroup(title: "Profiles", footer: "Each profile has its own likes, playlists, history, stats and Home.") {
+        MacSettingsGroup(frosted: true, title: "Profiles", footer: "Each profile has its own likes, playlists, history, stats and Home.") {
             ForEach(app.roster.profiles) { item in
                 MacProfileRow(profile: item, isSelected: item.id == profile.id) { selected = item.id }
             }
@@ -320,9 +328,9 @@ private struct MacProfilePane: View {
     @ViewBuilder
     private func editor(_ profile: KodaProfile) -> some View {
         let id = profile.id
-        MacSettingsGroup(title: profile.displayName) {
+        MacSettingsGroup(frosted: true, title: profile.displayName) {
             HStack(spacing: 14) {
-                ProfileAvatar(profile: profile, size: 64)
+                ProfileAvatar(profile: profile, size: 80)
                 VStack(alignment: .leading, spacing: 6) {
                     TextField("Name", text: Binding(get: { profile.name }, set: { name in app.roster.update(id) { $0.name = name } }))
                         .textFieldStyle(.roundedBorder)
@@ -355,7 +363,7 @@ private struct MacProfilePane: View {
             }
         }
         if id == app.roster.activeID {
-            MacSettingsGroup(title: "Taste", footer: "The artists, genres and songs Home starts from, before and beside what you play.") {
+            MacSettingsGroup(frosted: true, title: "Taste", footer: "The artists, genres and songs Home starts from, before and beside what you play.") {
                 MacSettingsRow(title: "Your taste", detail: tasteSummary) {
                     Button(library.taste.isEmpty ? "Set Up…" : "Edit…") { tuningTaste = true }
                 }
@@ -364,7 +372,7 @@ private struct MacProfilePane: View {
                 OnboardingView(start: .taste, music: app.music, library: library).appEnvironment(app)
             }
         }
-        MacSettingsGroup(title: "YouTube Music", footer: profile.isSignedIn
+        MacSettingsGroup(frosted: true, title: "YouTube Music", footer: profile.isSignedIn
                          ? "Home and the library follow this account. Signing out keeps the profile and everything in it on this Mac."
                          : "Sign in to bring your YouTube Music likes, playlists and Home to this profile. Everything already here stays.") {
             if profile.isSignedIn {
@@ -396,7 +404,7 @@ private struct MacProfilePane: View {
             Text("“\(profile.displayName)” stays on this Mac with its likes, playlists and history.")
         }
         if app.roster.profiles.count > 1 {
-            MacSettingsGroup(footer: "Deletes this profile's liked songs, playlists, history and stats from this Mac.\(profile.isSignedIn ? " Your YouTube Music account isn't affected." : "")") {
+            MacSettingsGroup(frosted: true, footer: "Deletes this profile's liked songs, playlists, history and stats from this Mac.\(profile.isSignedIn ? " Your YouTube Music account isn't affected." : "")") {
                 MacSettingsRow(title: "Delete Profile") {
                     Button("Delete…", role: .destructive) { confirmDelete = true }
                 }
@@ -436,8 +444,8 @@ private struct MacProfileRow: View {
             }
         }
         .padding(.horizontal, 12)
-        .padding(.vertical, 7)
-        .background(isSelected ? AnyShapeStyle(.fill.tertiary) : AnyShapeStyle(.clear))
+        .padding(.vertical, 10)
+        .background(isSelected ? Color.primary.opacity(0.07) : .clear, in: .rect(cornerRadius: 14))
         .contentShape(.rect)
         .onTapGesture(perform: select)
         .accessibilityAddTraits(isSelected ? .isSelected : [])

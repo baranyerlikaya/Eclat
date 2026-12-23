@@ -71,35 +71,75 @@ struct RootView: View {
     }
 
 #if os(iOS)
-    private var phone: some View {
+    @Environment(\.horizontalSizeClass) private var widthClass
+
+    private var hasAccessory: Bool {
+        !model.isSelectingSongs && (showsVideoBar || ((player.current != nil || model.live.remote != nil) && model.settings.mode == .music))
+    }
+
+    @ViewBuilder private var accessory: some View {
+        if showsVideoBar {
+            VideoMiniPlayer(playback: model.videos) {
+                if let video = model.videos.current { model.open(.video(video)) }
+            }
+        } else if let remote = model.live.remote {
+            // Another of the profile's devices plays and this one doesn't: show and control it there.
+            RemoteMiniPlayer(peer: remote) { remoteSheet = RemoteSheetID(id: remote.id) }
+        } else {
+            MiniPlayer { showsNowPlaying = true }
+                .matchedTransitionSource(id: "player", in: playerTransition)
+        }
+    }
+
+    private var homePage: some View {
+        NavigationStack(path: $homePath) {
+            // A fresh Home for each profile: its own mix, picks and snapshot.
+            HomeView().id(model.roster.activeID).routeDestinations()
+        }
+    }
+
+    private var newMusicPage: some View {
+        NavigationStack(path: $newPath) {
+            NewMusicView().id(model.roster.activeID).routeDestinations()
+        }
+    }
+
+    private var radioPage: some View {
+        NavigationStack(path: $radioPath) {
+            RadioView().routeDestinations()
+        }
+    }
+
+    private var libraryPage: some View {
+        NavigationStack(path: $libraryPath) {
+            LibraryView().routeDestinations()
+        }
+    }
+
+    private var searchPage: some View {
+        NavigationStack(path: $searchPath) {
+            SearchView().routeDestinations()
+        }
+    }
+
+    private var tabs: some View {
         @Bindable var model = model
         return TabView(selection: $model.selectedTab) {
             if model.settings.mode == .music {
                 Tab("Home", systemImage: "house.fill", value: AppTab.home) {
-                    NavigationStack(path: $homePath) {
-                        // A fresh Home for each profile: its own mix, picks and snapshot.
-                        HomeView().id(model.roster.activeID).routeDestinations()
-                    }
+                    homePage
                 }
                 Tab("New", systemImage: "square.grid.2x2.fill", value: AppTab.newMusic) {
-                    NavigationStack(path: $newPath) {
-                        NewMusicView().id(model.roster.activeID).routeDestinations()
-                    }
+                    newMusicPage
                 }
                 Tab("Radio", systemImage: "dot.radiowaves.left.and.right", value: AppTab.radio) {
-                    NavigationStack(path: $radioPath) {
-                        RadioView().routeDestinations()
-                    }
+                    radioPage
                 }
                 Tab("Library", systemImage: "square.stack.fill", value: AppTab.library) {
-                    NavigationStack(path: $libraryPath) {
-                        LibraryView().routeDestinations()
-                    }
+                    libraryPage
                 }
                 Tab(value: AppTab.search, role: .search) {
-                    NavigationStack(path: $searchPath) {
-                        SearchView().routeDestinations()
-                    }
+                    searchPage
                 }
             } else {
                 Tab("Home", systemImage: "play.rectangle.fill", value: AppTab.videos) {
@@ -127,34 +167,69 @@ struct RootView: View {
                 }
             }
         }
-        // iPad opens in the sidebar. Compact widths retain the native bottom bar.
         .tabViewStyle(.sidebarAdaptable)
         .defaultAdaptableTabBarPlacement(.sidebar)
+        .tabBarMinimizeBehavior(.onScrollDown)
+        .modifier(MiniPlayerAccessory(isEnabled: hasAccessory) { accessory })
+    }
+
+    private func selectTab(_ tab: AppTab) {
+        if tab == .library { libraryPath = [] }
+        if model.selectedTab == tab {
+            switch tab {
+            case .home: homePath = []
+            case .newMusic: newPath = []
+            case .radio: radioPath = []
+            case .search: searchPath = []
+            default: break
+            }
+        }
+        model.selectedTab = tab
+    }
+
+    private var wideMusic: some View {
+        NavigationSplitView {
+            MusicSidebar(libraryPath: $libraryPath, select: selectTab)
+                .id(model.roster.activeID)
+                .navigationSplitViewColumnWidth(min: 230, ideal: 270, max: 340)
+        } detail: {
+            Group {
+                switch model.selectedTab {
+                case .newMusic: newMusicPage
+                case .radio: radioPage
+                case .library: libraryPage
+                case .search: searchPage
+                default: homePage
+                }
+            }
+            .safeAreaInset(edge: .bottom) {
+                if hasAccessory {
+                    accessory
+                        .padding(.horizontal, 10)
+                        .frame(maxWidth: 660, minHeight: 58)
+                        .glassEffect(.regular, in: .capsule)
+                        .padding(.horizontal, 16)
+                        .padding(.bottom, 8)
+                }
+            }
+        }
+        .navigationSplitViewStyle(.balanced)
+    }
+
+    private var phone: some View {
+        @Bindable var model = model
+        return Group {
+            if widthClass == .regular && model.settings.mode == .music {
+                wideMusic
+            } else {
+                tabs
+            }
+        }
+        .scrollEdgeEffectStyle(.soft, for: .all)
         // Each mode opens on its own Home.
         .onChange(of: model.settings.mode) { _, mode in
             if model.selectedTab.mode != mode { model.selectedTab = mode == .music ? .home : .videos }
         }
-        .tabBarMinimizeBehavior(.onScrollDown)
-        // iOS 27 made the automatic edge effect hard: an opaque band under the bars. A soft one
-        // blurs content progressively instead. It applies to every scroll view below here.
-        .scrollEdgeEffectStyle(.soft, for: .all)
-        // One bar under the tabs: a video left playing away from its page (in video mode, or
-        // still playing in music mode, so it can always be stopped), else the songs' player,
-        // which belongs to music mode.
-        .modifier(MiniPlayerAccessory(isEnabled: !model.isSelectingSongs
-                                      && (showsVideoBar || ((player.current != nil || model.live.remote != nil) && model.settings.mode == .music))) {
-            if showsVideoBar {
-                VideoMiniPlayer(playback: model.videos) {
-                    if let video = model.videos.current { model.open(.video(video)) }
-                }
-            } else if let remote = model.live.remote {
-                // Another of the profile's devices plays and this one doesn't: show and control it there.
-                RemoteMiniPlayer(peer: remote) { remoteSheet = RemoteSheetID(id: remote.id) }
-            } else {
-                MiniPlayer { showsNowPlaying = true }
-                    .matchedTransitionSource(id: "player", in: playerTransition)
-            }
-        })
         .sheet(item: $remoteSheet) { sheet in
             RemotePlayerSheet(peerID: sheet.id).appEnvironment(model)
         }

@@ -113,6 +113,9 @@ struct ProfileEditorView: View {
                         .foregroundStyle(profile.isExpired ? .red : .secondary)
                 }
                 .frame(maxWidth: .infinity)
+                .padding(.vertical, 18)
+                .profileGlass(26)
+                .listRowInsets(EdgeInsets())
                 .listRowBackground(Color.clear)
             }
 
@@ -129,6 +132,7 @@ struct ProfileEditorView: View {
                 case .drawn:
                     AvatarEditor(avatar: $avatar)
                         .padding(.vertical, 6)
+                        .listRowBackground(Color.clear.profileGlass(18))
                 case .photo:
                     PhotosPicker(app.profilePhotos.photo(for: profile) == nil ? "Choose Photo…" : "Choose Another Photo…",
                                  selection: $photo, matching: .images)
@@ -140,15 +144,18 @@ struct ProfileEditorView: View {
             }
 
             AccountSection(profile: profile, confirmSignOut: $confirmSignOut)
+                .listRowBackground(Color.clear.profileGlass(14))
 
             if app.roster.profiles.count > 1 {
                 Section {
                     Button("Delete Profile…", role: .destructive) { confirmDelete = true }
+                        .listRowBackground(Color.clear.profileGlass(16))
                 } footer: {
                     Text("Deletes this profile's liked songs, playlists, history and stats from this \(Platform.isMac ? "Mac" : "iPhone").")
                 }
             }
         }
+        .musicCanvas()
         .navigationTitle("Edit Profile")
         #if os(iOS)
         .navigationBarTitleDisplayMode(.inline)
@@ -286,7 +293,7 @@ struct AddProfileView: View {
                            systemImage: "person.crop.circle.badge.checkmark")
                 }
                 .buttonStyle(.plain)
-                .glassEffect(.regular.interactive(), in: .rect(cornerRadius: 22, style: .continuous))
+                .profileGlass()
                 Button {
                     withAnimation(.smooth) { makesLocal = true }
                 } label: {
@@ -294,7 +301,7 @@ struct AddProfileView: View {
                            systemImage: "person.crop.circle.badge.plus")
                 }
                 .buttonStyle(.plain)
-                .glassEffect(.regular.interactive(), in: .rect(cornerRadius: 22, style: .continuous))
+                .profileGlass()
             }
             .padding(20)
         }
@@ -365,7 +372,7 @@ struct ProfilesGrid: View {
     @State private var switches = 0
 
     var body: some View {
-        LazyVGrid(columns: [GridItem(.adaptive(minimum: 92, maximum: 120), spacing: 16)], spacing: 18) {
+        LazyVGrid(columns: [GridItem(.adaptive(minimum: 126, maximum: 206), spacing: 16)], spacing: 18) {
             ForEach(app.roster.profiles) { profile in
                 let isActive = profile.id == app.roster.activeID
                 Button {
@@ -378,13 +385,13 @@ struct ProfilesGrid: View {
                     }
                 } label: {
                     VStack(spacing: 8) {
-                        ProfileAvatar(profile: profile, size: 76)
+                        ProfileAvatar(profile: profile, size: 60)
                             .overlay(alignment: .bottomTrailing) {
                                 if isActive {
                                     Image(systemName: "checkmark.circle.fill")
                                         .font(.scaled(.title3))
                                         .symbolRenderingMode(.palette)
-                                        .foregroundStyle(.white, Color.accentColor)
+                                        .foregroundStyle(Color.black, Color.white)
                                         .background(Circle().fill(.background))
                                         .offset(x: 2, y: 2)
                                 }
@@ -397,9 +404,12 @@ struct ProfilesGrid: View {
                             .foregroundStyle(profile.isExpired ? .red : .secondary)
                             .lineLimit(1)
                     }
+                    .frame(maxWidth: .infinity)
+                    .padding(.vertical, 16)
+                    .profileGlass()
                     .contentShape(.rect)
                 }
-                .buttonStyle(.plain)
+                .buttonStyle(MusicPress())
                 .contextMenu {
                     if !isActive {
                         Button("Switch to \(profile.displayName)", systemImage: "arrow.left.arrow.right") {
@@ -418,13 +428,16 @@ struct ProfilesGrid: View {
                     Image(systemName: "plus")
                         .font(.scaled(.title).weight(.medium))
                         .foregroundStyle(.secondary)
-                        .frame(width: 76, height: 76)
+                        .frame(width: 60, height: 60)
                     Text("Add").font(.scaled(.subheadline))
                     Text(" ").font(.scaled(.caption))
                 }
+                .frame(maxWidth: .infinity)
+                .padding(.vertical, 16)
+                .profileGlass()
                 .contentShape(.rect)
             }
-            .buttonStyle(.plain)
+            .buttonStyle(MusicPress())
             .accessibilityLabel("Add Profile")
         }
         .sensoryFeedback(.selection, trigger: switches)

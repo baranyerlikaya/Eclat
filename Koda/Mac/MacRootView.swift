@@ -57,6 +57,7 @@ struct MacRootView: View {
     @AppStorage("koda.mac.sidebar.videos") private var videosExpanded = true
     @AppStorage("koda.mac.sidebar.channels") private var channelsExpanded = true
     @AppStorage("koda.mac.sidebar.explore") private var exploreExpanded = false
+    @Environment(\.colorScheme) private var sidebarScheme
     @Environment(\.openWindow) private var openWindow
     #if os(macOS)
     @Environment(\.openSettings) private var openSettings
@@ -228,7 +229,7 @@ struct MacRootView: View {
             if case .pinned = section { section = .home }
         }
         // An account playlist deleted (here or on another device) leaves its row behind.
-        .onChange(of: library.accountPlaylists.map(\.id)) { _, ids in
+        .onChange(of: library.playlists.map(\.id)) { _, ids in
             if case .accountPlaylist(let playlist) = section, !ids.contains(playlist.id) { section = .playlists }
         }
         .sheet(isPresented: Binding(get: { model.isAddingProfile }, set: { model.isAddingProfile = $0 })) {
@@ -315,6 +316,8 @@ struct MacRootView: View {
     private var sidebar: some View {
         sidebarList
         .listStyle(.sidebar)
+        .scrollContentBackground(.hidden)
+        .tint(SidebarColors.selection(sidebarScheme))
         #if !os(macOS)
         .environment(\.defaultMinListRowHeight, 28)
         #endif
@@ -337,9 +340,6 @@ struct MacRootView: View {
         }
     }
 
-    /// The Mac's own selectable sidebar natively: AppKit sizes its rows, text and symbols from
-    /// System Settings → Appearance → Sidebar icon size, and draws the selection and the
-    /// symbols in the accent colour. Catalyst drew it iPad-sized, so there the rows are Koda's.
     @ViewBuilder
     private var sidebarList: some View {
         #if os(macOS)
@@ -375,6 +375,7 @@ struct MacRootView: View {
             sidebar
             sidebarFoot
         }
+        .background(SidebarColors.canvas(sidebarScheme).ignoresSafeArea())
         .onGeometryChange(for: CGFloat.self) { $0.size.height } action: { sidebarHeight = $0 }
     }
 
@@ -475,9 +476,9 @@ struct MacRootView: View {
             sidebarRow("Listening Stats", "chart.bar", .stats)
             sidebarRow("Last.fm", "dot.radiowaves.left.and.right", .lastFM)
         }
-        Section("Your Playlists", isExpanded: $playlistsExpanded) {
+        Section("Playlists", isExpanded: $playlistsExpanded) {
             ForEach(library.userPlaylists) { playlist in
-                sidebarRow(playlist.name, "music.note", .userPlaylist(playlist.id))
+                sidebarRow(playlist.name, "music.note", .userPlaylist(playlist.id), count: playlist.songs.count)
                     .contextMenu {
                         Button("Play", systemImage: "play") { player.play(playlist.songs) }
                             .disabled(playlist.songs.isEmpty)
@@ -489,7 +490,7 @@ struct MacRootView: View {
                         Button("Delete Playlist…", systemImage: "trash", role: .destructive) { deleting = playlist }
                     }
             }
-            ForEach(library.accountPlaylists) { playlist in
+            ForEach(library.playlists) { playlist in
                 sidebarRow(playlist.title, "music.note.list", .accountPlaylist(playlist))
                     .contextMenu { CollectionMenuItems(item: .playlist(playlist)) }
             }
@@ -511,27 +512,45 @@ struct MacRootView: View {
         }
     }
 
-    /// A Mac sidebar row: 13-point text, the symbol in the accent colour, and when selected the
-    /// soft rounded fill the Mac's own sidebars use, rather than Catalyst's iPad-sized row.
     /// Typing a search that isn't sent yet: its suggestions cover the page, under the field.
     private var showsSuggestions: Bool {
         let text = search.query.trimmingCharacters(in: .whitespaces)
         return !text.isEmpty && search.query != search.submitted && !(section ?? .home).isVideo
     }
 
+    @ViewBuilder
+    private func sidebarIcon(_ target: MacSection, symbol: String, avatar: Artwork?) -> some View {
+        if case .userPlaylist(let id) = target, let item = library.userPlaylist(id) {
+            PlaylistCover(playlist: item, size: 22, cornerRadius: 5)
+        } else if case .accountPlaylist(let item) = target {
+            ArtworkView(artwork: item.artwork, size: 22, cornerRadius: 5)
+        } else if let avatar {
+            ChannelAvatar(avatar: avatar, size: 18)
+        } else {
+            Image(systemName: symbol)
+        }
+    }
+
     private func sidebarRow(_ title: String, _ systemImage: String, _ target: MacSection, count: Int = 0,
                             avatar: Artwork? = nil) -> some View {
         #if os(macOS)
-        Label {
-            Text(title)
-        } icon: {
-            if let avatar { ChannelAvatar(avatar: avatar, size: 16) } else { Image(systemName: systemImage) }
+        // Keep AppKit keyboard navigation and use a matched ink/fill pair for selection.
+        let active = section == target
+        HStack(spacing: 9) {
+            sidebarIcon(target, symbol: systemImage, avatar: avatar)
+                .frame(width: 22)
+            Text(title).fontWeight(active ? .semibold : .regular).lineLimit(1)
+            Spacer(minLength: 0)
+            if count > 0 {
+                Text(count.formatted()).font(.caption.monospacedDigit()).opacity(0.8)
+            }
         }
-        .badge(count)
-        .padding(.leading, MacSidebarLabel.nativeIndent)
-        // The symbol in Koda's colour, or in the one chosen in System Settings when it isn't
-        // Multicolour, as the Mac's sidebars have them.
-        .listItemTint(.preferred(.accentColor))
+        .foregroundStyle(sidebarScheme == .dark ? Color.white : Color.black)
+        .padding(.horizontal, 8)
+        .frame(minHeight: 32)
+        .background(active ? SidebarColors.selection(sidebarScheme) : Color.clear, in: .rect(cornerRadius: 8))
+        .contentShape(.rect)
+        .listRowBackground(Color.clear)
         .tag(target)
         #else
         Button {

@@ -30,7 +30,7 @@ private struct MusicCanvas: ViewModifier {
     func body(content: Content) -> some View {
         content
             .scrollContentBackground(.hidden)
-            .background(Color(white: scheme == .dark ? 0.115 : 0.985).ignoresSafeArea())
+            .background(Color(white: scheme == .dark ? 0.078 : 0.985).ignoresSafeArea())
     }
 }
 
@@ -64,5 +64,40 @@ struct MusicPress: ButtonStyle {
             .scaleEffect(configuration.isPressed && !reduceMotion ? 0.94 : 1)
             .animation(reduceMotion ? nil : .spring(response: configuration.isPressed ? 0.18 : 0.42,
                                                      dampingFraction: 0.72), value: configuration.isPressed)
+    }
+}
+
+/// One glass layer per card. The edge catches light without washing out text or charts.
+private struct ProfileGlass: ViewModifier {
+    let radius: CGFloat
+    @Environment(\.accessibilityReduceTransparency) private var opaque
+    @Environment(\.colorScheme) private var scheme
+
+    func body(content: Content) -> some View {
+        let shape = RoundedRectangle(cornerRadius: radius, style: .continuous)
+        let dark = scheme == .dark
+        content
+            .background {
+                if opaque {
+                    shape.fill(Color(white: dark ? 0.14 : 0.94))
+                } else {
+                    shape.fill(LinearGradient(
+                        colors: [.white.opacity(dark ? 0.065 : 0.42), .clear, .primary.opacity(0.025)],
+                        startPoint: .topLeading, endPoint: .bottomTrailing))
+                        .glassEffect(.regular, in: shape)
+                }
+            }
+            .overlay {
+                shape.strokeBorder(LinearGradient(
+                    colors: [.primary.opacity(0.18), .primary.opacity(0.035), .primary.opacity(0.10)],
+                    startPoint: .topLeading, endPoint: .bottomTrailing), lineWidth: 0.7)
+                    .allowsHitTesting(false)
+            }
+    }
+}
+
+extension View {
+    func profileGlass(_ radius: CGFloat = 22) -> some View {
+        modifier(ProfileGlass(radius: radius))
     }
 }
