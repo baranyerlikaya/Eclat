@@ -775,7 +775,16 @@ private struct MasterSourceView: View {
     @State private var failure: String?
 
     var body: some View {
+        @Bindable var player = player
         Form {
+            Section {
+                Toggle("Automatic Opus", isOn: $player.automaticOpus)
+                if player.automaticOpus {
+                    Toggle("Also on Cellular and Hotspots", isOn: $player.cellularOpus)
+                }
+            } footer: {
+                Text("Checks for Opus on each song in High quality. This can download a second copy. Low Data Mode and local originals take priority.")
+            }
             if let song = player.current {
                 Section {
                     Text(song.title)
@@ -785,14 +794,17 @@ private struct MasterSourceView: View {
                 }
                 Section {
                     if !player.hasLocalMaster {
-                        Button(player.comparingOpus ? "Return to regular audio" : "Try Opus for this song") {
-                            Task {
-                                do { try await player.switchSource() }
-                                catch { failure = error.localizedDescription }
+                        if player.preparingOpus {
+                            ProgressView("Checking Opus…")
+                            Button("Cancel Opus check") { player.switchSource() }
+                        } else {
+                            Button(player.comparingOpus ? "Use regular audio for this song" : "Try Opus now") {
+                                player.switchSource()
+                            }.disabled(importing || player.phase != .ready)
+                            if let message = player.opusMessage {
+                                Text(message).font(.caption).foregroundStyle(.secondary)
                             }
                         }
-                        .disabled(player.preparingOpus || importing || player.phase != .ready)
-                        if player.preparingOpus { ProgressView("Checking Opus…") }
                     }
                     Button("Find album versions") {
                         looking = true

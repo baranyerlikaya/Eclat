@@ -41,6 +41,7 @@ enum OpusContainer {
         }
 
         func packet(_ range: Range<Int>) throws {
+            if count % 128 == 0 { try Task.checkCancellation() }
             var pos = range.lowerBound
             let number = try integer(&pos, end: range.upperBound)
             guard number == track, pos + 3 < range.upperBound, input[pos+2] & 0x0e == 0,

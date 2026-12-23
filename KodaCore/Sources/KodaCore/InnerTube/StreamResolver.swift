@@ -15,6 +15,8 @@ public struct ResolvedStream: Sendable, Equatable {
     /// The lighter format Data Saver picked: never kept as the song's file, which should be the best one.
     public var isDataSaver = false
     var isOpus = false
+    var opusFallback: String? = nil
+    var opusFile: OpusFile? = nil
     var sourceBitrate: Int? = nil
 
     func isFresh(at now: Date = Date()) -> Bool {
@@ -265,7 +267,7 @@ actor StreamResolver {
             if opus {
                 guard URL(string: url)?.scheme == "https" else { return false }
                 return mime.hasPrefix("audio/webm") && mime.contains("opus")
-                    && $0["audioChannels"].int == 2 && $0["audioSampleRate"].string == "48000"
+                    && $0["audioChannels"].int == 2 && ($0["audioSampleRate"].string == "48000" || $0["audioSampleRate"].int == 48000)
             }
             return mime.hasPrefix("audio/mp4")
         }

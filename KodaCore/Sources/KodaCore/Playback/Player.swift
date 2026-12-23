@@ -346,7 +346,12 @@ public final class Player {
     /// view is told only when the part it shows is different.
     private func publishQueue() {
         let song = queue.current?.song
-        if current?.id != song?.id { clearComparison() }
+        if current?.id != song?.id {
+            clearComparison()
+            attemptedOpus = nil
+            nextOpusTask?.cancel()
+            nextOpusTask = nil
+        }
         if current != song { current = song }
         if isShuffled != queue.isShuffled { isShuffled = queue.isShuffled }
         if repeatMode != queue.repeatMode { repeatMode = queue.repeatMode }
@@ -599,6 +604,7 @@ public final class Player {
         preloaded = [:]
         lastAVItem = nil
         queue.clear()
+        currentStream = nil
         wantsToPlay = false
         isBuffering = false
         phase = .idle
@@ -619,6 +625,10 @@ public final class Player {
     /// Make the queue's current song the one AVFoundation plays, from `position`, fading it
     /// in over `fadeIn` seconds when a skip faded the last one out.
     private func loadCurrent(at position: TimeInterval, fadeIn: TimeInterval = 0) {
+        cancelOpus()
+        nextOpusTask?.cancel()
+        nextOpusTask = nil
+        nextGeneration += 1
         generation += 1
         let token = generation
         endTransition()
@@ -657,7 +667,7 @@ public final class Player {
                 currentStream = stream
                 occurrences[ObjectIdentifier(playerItem)] = item.id
                 avPlayer.insert(playerItem, after: nil)
-                if position > 1 {
+                if position > 1 || (stream.isOpus && position > 0) {
                     await avPlayer.seek(to: CMTime(seconds: position, preferredTimescale: 600), toleranceBefore: .zero, toleranceAfter: .zero)
                     guard token == generation else { return }
                 }
@@ -665,6 +675,7 @@ public final class Player {
                 applyLoudness(stream)
                 if fadeIn > 0 { startFadeIn(over: fadeIn) } else { cancelFadeIn() }
                 phase = .ready
+                startAutomaticOpus()
                 restoreStallWaiting()
                 if wantsToPlay { avPlayer.play() }
                 sampleTime()
@@ -726,6 +737,7 @@ public final class Player {
             removeFromQueuePlayer(queued)
         }
         discardStandby()
+        nextOpusTask?.cancel()
         nextGeneration += 1
         let token = nextGeneration
         guard let wanted else {
@@ -736,7 +748,31 @@ public final class Player {
         let withMix = autoMix
         let withChannel = usesChannels
         Task {
-            guard let stream = try? await audio(for: wanted.song) else { return }
+            guard var stream = try? await audio(for: wanted.song), token == nextGeneration,
+                  queue.current?.id == currentId else { return }
+            // Keep the current track playing while preparing the next one. Never delay
+            // a near transition to wait for an alternate file.
+            if canAutoOpus, !stream.isOpus, stream.itag != -1, !stream.isDataSaver,
+               duration - position() > 25, !preparingOpus {
+                let regular = stream
+                let allowExpensive = cellularOpus
+                let task = Task { [music] () -> ResolvedStream in
+                    var fallback = regular
+                    switch await Self.prepareOpus(music, id: wanted.song.id, allowExpensive: allowExpensive) {
+                    case .success(var alternate):
+                        alternate.loudnessDb = regular.loudnessDb ?? alternate.loudnessDb
+                        return alternate
+                    case .failure(let error):
+                        fallback.opusFallback = Self.opusReason(error)
+                        return fallback
+                    }
+                }
+                nextOpusTask = task
+                let prepared = await task.value
+                guard token == nextGeneration, !task.isCancelled, queue.current?.id == currentId else { return }
+                nextOpusTask = nil
+                if canAutoOpus { stream = prepared }
+            }
             let item = makeItem(stream, song: wanted.song)
             // Checked again after the stream: the equalizer may have gone on while it loaded.
             if withChannel || usesChannels { _ = await TransitionDSP.attach(to: item, label: wanted.song.title) }
@@ -803,55 +839,159 @@ public final class Player {
     }
 
     private var comparison: ResolvedStream?
+    @ObservationIgnored private var opusTask: Task<Void, Never>?
+    @ObservationIgnored private var nextOpusTask: Task<ResolvedStream, Never>?
+    private var opusTicket = UUID()
+    private var attemptedOpus: UUID?
     public private(set) var preparingOpus = false
-    public var comparingOpus: Bool { comparison != nil }
+    public private(set) var opusMessage: String?
+    public var comparingOpus: Bool { currentStream?.isOpus == true && currentStream?.videoId == current?.id }
 
-    private func clearComparison() {
-        if let url = comparison?.url { try? FileManager.default.removeItem(at: url) }
-        comparison = nil
+    public var automaticOpus = UserDefaults.standard.object(forKey: "eclat.autoOpus") as? Bool ?? true {
+        didSet {
+            UserDefaults.standard.set(automaticOpus, forKey: "eclat.autoOpus")
+            refreshOpus()
+        }
+    }
+    public var cellularOpus = UserDefaults.standard.bool(forKey: "eclat.cellularOpus") {
+        didSet {
+            UserDefaults.standard.set(cellularOpus, forKey: "eclat.cellularOpus")
+            refreshOpus()
+        }
     }
 
-    public func switchSource() async throws {
-        guard let item = queue.current, phase == .ready, !preparingOpus else { return }
+    private var canAutoOpus: Bool {
+        automaticOpus && streamQuality == .high && NetworkPath.shared.online != false
+            && (!NetworkPath.shared.isExpensive || cellularOpus) && streamRewriter == nil
+    }
+
+    private func refreshOpus() {
+        cancelOpus()
+        opusMessage = nil
+        attemptedOpus = nil
+        nextOpusTask?.cancel()
+        nextGeneration += 1
+        guard phase == .ready else { return }
+        if !canAutoOpus && comparingOpus {
+            clearComparison()
+            loadCurrent(at: position())
+            return
+        }
+        discardStandby()
+        removeFromQueuePlayer(avPlayer.items().dropFirst())
+        prepareNext()
+        startAutomaticOpus()
+    }
+
+    private func cancelOpus() {
+        opusTicket = UUID()
+        opusTask?.cancel()
+        opusTask = nil
+        preparingOpus = false
+    }
+
+    private func clearComparison() {
+        cancelOpus()
+        comparison = nil
+        opusMessage = nil
+    }
+
+    private func startAutomaticOpus() {
+        guard canAutoOpus, wantsToPlay, phase == .ready, let item = queue.current,
+              currentStream?.videoId == item.song.id, !comparingOpus,
+              attemptedOpus != item.id, !preparingOpus, !hasLocalMaster else { return }
+        if let message = currentStream?.opusFallback {
+            attemptedOpus = item.id
+            opusMessage = message
+            return
+        }
+        switchSource(automatic: true)
+    }
+
+    public func switchSource(automatic: Bool = false) {
+        guard let item = queue.current, phase == .ready else { return }
+        attemptedOpus = item.id
+        if preparingOpus { cancelOpus(); opusMessage = "Opus check cancelled."; return }
         if comparingOpus {
             clearComparison()
             loadCurrent(at: position())
             return
         }
-        guard streamQuality == .high, !hasLocalMaster else { throw OpusContainer.Failure.unsupported }
-        let token = generation
+        guard streamQuality == .high, !hasLocalMaster else {
+            opusMessage = "Opus requires High quality and Low Data Mode off."
+            return
+        }
+        let ticket = UUID()
+        opusTicket = ticket
         preparingOpus = true
-        defer { preparingOpus = false }
-        var stream = try await music.opusSource(for: item.song.id)
-        guard let size = stream.contentLength, (1...33_554_432).contains(size) else {
+        opusMessage = nil
+        let token = generation
+        let allowExpensive = !automatic || cellularOpus
+        opusTask = Task { [weak self, music] in
+            let result = await Self.prepareOpus(music, id: item.song.id, allowExpensive: allowExpensive)
+            guard let self, self.opusTicket == ticket else { return }
+            self.preparingOpus = false
+            self.opusTask = nil
+            guard self.generation == token, self.queue.current?.id == item.id, self.phase == .ready,
+                  self.streamQuality == .high, !self.hasLocalMaster else { return }
+            switch result {
+            case .success(var stream):
+                guard !automatic || (self.canAutoOpus && self.mixing == nil && self.scheduledStart == nil
+                    && (self.duration <= 0 || self.duration - self.position() > 15)) else { return }
+                stream.loudnessDb = self.currentStream?.loudnessDb ?? stream.loudnessDb
+                self.comparison = stream
+                self.loadCurrent(at: self.position())
+            case .failure(let error):
+                self.opusMessage = Self.opusReason(error)
+            }
+        }
+    }
+
+    private static func opusReason(_ error: Error) -> String {
+        if error is OpusDeadline.Failure || (error as? URLError)?.code == .timedOut {
+            return "Opus timed out. Keeping regular audio."
+        }
+        return "Regular audio · " + error.localizedDescription
+    }
+
+    private nonisolated static func prepareOpus(_ music: YouTubeMusic, id: String, allowExpensive: Bool) async -> Result<ResolvedStream, Error> {
+        do {
+            let stream = try await OpusDeadline.run(for: .seconds(12)) {
+                try await fetchOpus(music, id: id, allowExpensive: allowExpensive)
+            }
+            return .success(stream)
+        } catch { return .failure(error) }
+    }
+
+    private nonisolated static func fetchOpus(_ music: YouTubeMusic, id: String, allowExpensive: Bool) async throws -> ResolvedStream {
+        var stream = try await music.opusSource(for: id)
+        try Task.checkCancellation()
+        guard let size = stream.contentLength, size > 0, size <= 33_554_432 else {
             throw OpusContainer.Failure.unsupported
         }
-        var request = URLRequest(url: stream.url, timeoutInterval: 30)
+        var request = URLRequest(url: stream.url, timeoutInterval: 10)
         request.allowsConstrainedNetworkAccess = false
+        request.allowsExpensiveNetworkAccess = allowExpensive
         request.setValue(stream.userAgent, forHTTPHeaderField: "User-Agent")
         let (download, response) = try await URLSession.shared.download(for: request)
         defer { try? FileManager.default.removeItem(at: download) }
         guard (response as? HTTPURLResponse)?.statusCode == 200 else { throw OpusContainer.Failure.unsupported }
-        let url = FileManager.default.temporaryDirectory.appending(path: UUID().uuidString + ".caf")
-        defer { if comparison?.url != url { try? FileManager.default.removeItem(at: url) } }
-        try await Task.detached(priority: .userInitiated) {
-            let data = try Data(contentsOf: download, options: .mappedIfSafe)
-            guard data.count == size else { throw OpusContainer.Failure.unsupported }
-            try OpusContainer.caf(data).write(to: url)
-        }.value
-        let asset = AVURLAsset(url: url)
+        let file = OpusFile()
+        let data = try Data(contentsOf: download, options: .mappedIfSafe)
+        guard data.count == size else { throw OpusContainer.Failure.unsupported }
+        try Task.checkCancellation()
+        try OpusContainer.caf(data).write(to: file.url)
+        try Task.checkCancellation()
+        let asset = AVURLAsset(url: file.url)
         guard try await asset.load(.isPlayable) else { throw OpusContainer.Failure.unsupported }
         let length = try await asset.load(.duration).seconds
         guard length.isFinite, length > 0, abs(length - (stream.duration ?? length)) < 0.25 else {
             throw OpusContainer.Failure.unsupported
         }
-        guard generation == token, queue.current?.id == item.id, phase == .ready,
-              streamQuality == .high, !hasLocalMaster else { return }
-        stream.url = url
+        stream.url = file.url
+        stream.opusFile = file
         stream.duration = length
-        stream.loudnessDb = currentStream?.loudnessDb ?? stream.loudnessDb
-        comparison = stream
-        loadCurrent(at: position())
+        return stream
     }
 
     public var sourceDescription: String {
@@ -1499,8 +1639,11 @@ public final class Player {
             persistQueue()
         }
         if let incoming {
+            cancelOpus()
+            opusMessage = incoming.opusFallback
             // Use the rendition actually enqueued, even after a network or quality change.
             currentStream = incoming
+            comparison = incoming.isOpus ? incoming : nil
             if let total = incoming.duration { duration = total }
             applyLoudness(incoming)
             timeAnchor = TimeAnchor(position: 0, date: Date(), rate: Double(avPlayer.rate))
@@ -1668,6 +1811,7 @@ public final class Player {
 
     /// Tell history and Last.fm the current song started, once per occurrence.
     private func reportStart() {
+        startAutomaticOpus()
         guard let item = queue.current, startedReported != item.id else { return }
         startedReported = item.id
         sampleLedger()
@@ -1724,8 +1868,10 @@ public final class Player {
     /// the same spot with a fresh one, and skip the song if it fails again.
     private func recover(_ id: UUID, at seconds: TimeInterval) {
         guard let current = queue.current, current.id == id else { return }
-        if currentStream?.isOpus == true, comparison?.videoId == current.song.id {
+        if currentStream?.isOpus == true, currentStream?.videoId == current.song.id, comparison != nil {
+            attemptedOpus = current.id
             clearComparison()
+            opusMessage = "Opus playback failed. Returning to regular audio."
             loadCurrent(at: seconds)
             return
         }
