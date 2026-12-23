@@ -7,6 +7,7 @@ struct SettingsView: View {
     @Environment(Player.self) private var player
     @Environment(Library.self) private var library
     @Environment(\.dismiss) private var dismiss
+    @State private var confirmOriginal = false
     @State private var tuningTaste = false
 
     private var lookAndFeelFooter: String {
@@ -33,6 +34,22 @@ struct SettingsView: View {
                 }
 
                 Section {
+                    Button {
+                        confirmOriginal = true
+                    } label: {
+                        SettingLabel("Original Sound", systemImage: "waveform.circle")
+                    }
+                    .confirmationDialog("Apply Original Sound?", isPresented: $confirmOriginal, titleVisibility: .visible) {
+                        Button("Apply Original Sound") {
+                            player.transitions = .off
+                            player.equalizer = .off
+                            player.unmeteredQuality = .high
+                            player.meteredQuality = .high
+                            player.normalizesVolume = false
+                        }
+                    } message: {
+                        Text("Turns off EQ, volume normalization and song transitions. Volume may increase. New streams use High on Wi-Fi and cellular unless Low Data Mode is on. This may use more data.")
+                    }
                     Toggle(isOn: $player.autoplay) {
                         SettingLabel("Autoplay", systemImage: "infinity")
                     }
