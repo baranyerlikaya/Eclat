@@ -110,13 +110,13 @@ struct SyncedLyrics: View {
                 ScrollView {
                     VStack(alignment: .leading, spacing: viewport.height < 300 ? 16 : 24) {
                         if let interlude, interlude.after == nil {
-                            InterludeDots(interlude: interlude).id("interlude")
+                            InterludeDots(interlude: interlude, playing: player.wantsToPlay && app.settings.lyricsMotion).id("interlude")
                         }
                         ForEach(lines) { line in
                             let isCurrent = line.id == activeID && interlude == nil
                             LyricRow(line: line, isCurrent: isCurrent, distance: activeID.map { abs(line.id - $0) } ?? line.id + 1,
                                      hasDuet: hasDuet, offset: offset, style: LyricsStyle(app.settings), player: player,
-                                     extra: extra(for: line))
+                                     extra: extra(for: line), browsing: userScrolled || voiceOver || activeID == nil)
                                 .id(line.id)
                                 .contentShape(.rect)
                                 .onTapGesture {
@@ -135,7 +135,7 @@ struct SyncedLyrics: View {
                                     }
                                 }
                             if let interlude, interlude.after == line.id {
-                                InterludeDots(interlude: interlude).id("interlude")
+                                InterludeDots(interlude: interlude, playing: player.wantsToPlay && app.settings.lyricsMotion).id("interlude")
                             }
                         }
                     }
@@ -333,28 +333,31 @@ struct Interlude: Equatable {
 /// Three dots that fill in turn through an instrumental gap, breathing while they wait.
 private struct InterludeDots: View {
     let interlude: Interlude
+    let playing: Bool
+    @Environment(\.lyricLight) private var tint
+    @Environment(\.playerLowPower) private var lowPower
     @Environment(\.accessibilityReduceMotion) private var reduceMotion
+    @Environment(\.scenePhase) private var phase
+    @State private var clock = LightClock()
 
     var body: some View {
-        TimelineView(.animation(minimumInterval: 1.0 / 24, paused: reduceMotion)) { context in
-            let t = context.date.timeIntervalSinceReferenceDate
-            let breath = reduceMotion ? 1 : 1 + 0.08 * sin(t * 2.6)
-            // The group shrinks away over the last moment so the next line takes its place.
+        TimelineView(.animation(minimumInterval: lowPower ? 1.0 / 24 : 1.0 / 60, paused: clock.paused)) { tick in
             let ending = max(0, (interlude.progress - 0.92) / 0.08)
-            HStack(spacing: 10) {
-                ForEach(0..<3) { index in
-                    let fill = min(1, max(0, interlude.progress * 3 - Double(index)))
-                    Circle()
-                        .fill(Color.primary.opacity(0.3 + 0.7 * fill))
-                        .frame(width: 11, height: 11)
-                }
-            }
-            .scaleEffect(breath * (1 - 0.6 * ending))
-            .opacity(1 - ending)
+            Rectangle().fill(Color.primary)
+                .frame(width: 66, height: 20)
+                .colorEffect(ShaderLibrary.interludeDrops(
+                    .boundingRect, .float(Float(clock.time(at: tick.date))),
+                    .float(Float(interlude.progress)), .color(tint)))
+                .shadow(color: tint.opacity(0.48), radius: 6)
+                .scaleEffect(reduceMotion ? 1 : 1 - 0.48 * ending)
+                .opacity(1 - ending)
+        }
+        .onChange(of: playing && !reduceMotion && phase == .active, initial: true) { _, active in
+            clock.run(active, at: .now)
         }
         .padding(.vertical, 6)
         .frame(maxWidth: .infinity, alignment: .leading)
-        .transition(.scale(scale: 0.5, anchor: .leading).combined(with: .opacity))
+        .transition(reduceMotion ? .opacity : .scale(scale: 0.5, anchor: .leading).combined(with: .opacity))
         .accessibilityLabel("Instrumental")
     }
 }
@@ -372,6 +375,20 @@ struct LyricRow: View {
     let player: Player
     /// A translation or pronunciation shown under the line.
     var extra: String? = nil
+    var browsing = false
+    @Environment(\.lyricLight) private var tint
+    @Environment(\.playerLowPower) private var lowPower
+
+    private var focused: Bool {
+        !browsing && !reduceMotion && style.motion && contrast != .increased && !lowPower
+    }
+
+    private var depth: Int { focused ? min(3, distance) : 0 }
+
+    private var focusAnimation: Animation? {
+        guard focused else { return nil }
+        return .spring(response: 0.48, dampingFraction: 0.84).delay(Double(depth) * 0.045)
+    }
     @Environment(\.colorScheme) private var colorScheme
 
     @Environment(\.accessibilityReduceMotion) private var reduceMotion
@@ -429,7 +446,7 @@ struct LyricRow: View {
                     .font(style.font)
                     .multilineTextAlignment(voice == .duet ? .trailing : voice == .together ? .center : .leading)
                     // Line-timed lyrics light as a whole line; no word fill is invented for them.
-                    .shadow(color: .white.opacity(isCurrent && colorScheme == .dark ? 0.35 : 0), radius: isCurrent ? 14 : 0)
+                    .shadow(color: tint.opacity(isCurrent && colorScheme == .dark ? 0.58 : 0), radius: 12)
             }
             if let extra {
                 Text(extra)
@@ -447,9 +464,12 @@ struct LyricRow: View {
         // behind it, and line by line that blend ignored the fade, so the lines either side of the
         // sung one stayed fully lit.
         .compositingGroup()
-        .opacity(isCurrent ? 1 : contrast == .increased ? 0.82 : distance <= 1 ? 0.64 : 0.46)
-        .scaleEffect(isCurrent || reduceMotion || !style.motion ? 1 : 0.95, anchor: UnitPoint(x: voice == .duet ? 1 : voice == .together ? 0.5 : 0, y: 0.5))
-        .animation(reduceMotion || !style.motion ? nil : .spring(response: 0.42, dampingFraction: 0.78), value: isCurrent)
+        .opacity(isCurrent ? 1 : contrast == .increased || browsing ? 0.84 : distance <= 1 ? 0.66 : 0.46)
+        .blur(radius: depth < 2 ? 0 : depth == 2 ? 0.85 : 1.85)
+        .scaleEffect(1 - CGFloat(depth) * 0.018,
+                     anchor: UnitPoint(x: voice == .duet ? 1 : voice == .together ? 0.5 : 0, y: 0.5))
+        .offset(y: CGFloat(depth) * 2)
+        .animation(focusAnimation, value: depth)
         .accessibilityElement(children: .ignore)
         .accessibilityLabel(extra.map { "\(line.text), \($0)" } ?? line.text)
         .accessibilityAddTraits(isCurrent ? .isSelected : [])
@@ -465,10 +485,12 @@ private struct KaraokeLine: View {
     let player: Player
     @Environment(\.accessibilityReduceMotion) private var reduceMotion
 
-    private var motion: Bool { style.motion && !reduceMotion }
+    @Environment(\.playerLowPower) private var lowPower
+    @Environment(\.scenePhase) private var phase
+    private var motion: Bool { style.motion && !reduceMotion && !lowPower }
 
     var body: some View {
-        TimelineView(.animation(minimumInterval: 1.0 / 30, paused: !player.wantsToPlay)) { context in
+        TimelineView(.animation(minimumInterval: motion ? nil : 1.0 / 30, paused: !player.wantsToPlay || phase != .active)) { context in
             let time = player.position(at: context.date) + SyncedLyrics.lead - offset
             VStack(alignment: alignment, spacing: 6) {
                 WordFlow(alignment: alignment, spacing: style.spacing) {
@@ -499,12 +521,14 @@ private struct KaraokeWord: View {
     let font: Font
     var lift: CGFloat
     var swells: Bool
+    @Environment(\.lyricLight) private var tint
+    @Environment(\.layoutDirection) private var direction
     @Environment(\.colorScheme) private var colorScheme
 
     /// How long a word takes to rise, in seconds; it keeps rising after the next word starts, so a line moves as a ripple.
     private static let riseDuration: TimeInterval = 0.65
     /// Notes held longer than this start to swell, fully by twice as long.
-    private static let sustainStart: TimeInterval = 0.9
+    private static let sustainStart: TimeInterval = 0.6
 
     var body: some View {
         let fill = min(1, max(0, (time - word.start) / word.duration))
@@ -513,6 +537,11 @@ private struct KaraokeWord: View {
         let eased = 1 - pow(1 - rise, 3)
         let sustainStrength = swells ? min(1, max(0, (word.duration - Self.sustainStart) / Self.sustainStart)) : 0
         let sustain = sustainStrength * sin(.pi * fill)
+        // Brief overlaps bridge adjacent syllables, including very short words.
+        let enter = min(1, max(0, (time - word.start + 0.09) / 0.15))
+        let leave = min(1, max(0, (word.end - time + 0.18) / 0.21))
+        let energy = swells && colorScheme == .dark ? enter * leave : 0
+        let x = direction == .rightToLeft ? 1 - fill : fill
 
         Text(word.text)
             .font(font)
@@ -523,11 +552,31 @@ private struct KaraokeWord: View {
                     .font(font)
                     .foregroundStyle(Color.primary)
                     .fixedSize()
-                    .mask { FillMask(progress: fill) }
+                    .mask {
+                        if swells && fill > 0 && fill < 1 {
+                            Rectangle().fill(.white)
+                                .colorEffect(ShaderLibrary.lyricFront(.boundingRect, .float(Float(fill))))
+                                .scaleEffect(x: direction == .rightToLeft ? -1 : 1, y: 1)
+                        } else {
+                            FillMask(progress: fill)
+                        }
+                    }
             }
-            // A glow only on dark colours; on a light page it would be a grey smudge.
-            .shadow(color: .white.opacity(colorScheme == .dark ? 0.55 * sustain : 0), radius: 12 * sustain)
-            .scaleEffect(1 + 0.045 * sustain, anchor: .bottom)
+            .background {
+                if energy > 0 {
+                    GeometryReader { proxy in
+                        let height = proxy.size.height
+                        Ellipse().fill(tint.opacity(0.52 * energy))
+                            .frame(width: height * (1.12 + sustain), height: height * 0.62)
+                            .blur(radius: height * 0.32)
+                            .position(x: proxy.size.width * x, y: height * 0.56)
+                    }
+                    .allowsHitTesting(false)
+                }
+            }
+            .shadow(color: tint.opacity(0.64 * energy), radius: 6 + 6 * sustain)
+            // Stretch the ink, keeping the measured word width stable during a hold.
+            .scaleEffect(x: 1 + 0.037 * sustain, y: 1 + 0.105 * sustain, anchor: .bottom)
             .offset(y: -lift * eased)
     }
 }

@@ -43,7 +43,7 @@ struct ArtworkView: View {
                         // to the picture's height, the bars fall outside the square instead of edging it.
                         .scaleEffect(isLetterboxed(image) ? 4.0 / 3.0 : 1)
                         .id(dissolvesChanges ? ObjectIdentifier(image) : nil)
-                        .transition(.opacity)
+                        .transition(dissolvesChanges ? .coverFocus : .opacity)
                 }
             }
             .frame(width: fillsFrame ? nil : size, height: fillsFrame ? nil : size)
@@ -72,7 +72,7 @@ struct ArtworkView: View {
 
     private func display(_ next: PlatformImage?, cached: Bool) {
         if dissolvesChanges, image != nil, next != nil {
-            withAnimation(.easeInOut(duration: 0.45)) { image = next }
+            withAnimation(.smooth(duration: 0.78)) { image = next }
         } else if cached {
             image = next
         } else {
@@ -103,4 +103,23 @@ nonisolated struct AnyInsettableShape: InsettableShape {
 
     func path(in rect: CGRect) -> Path { pathBuilder(rect) }
     func inset(by amount: CGFloat) -> AnyInsettableShape { insetBuilder(amount) }
+}
+
+private struct CoverFocus: ViewModifier {
+    let zoom: CGFloat
+    let blur: CGFloat
+
+    func body(content: Content) -> some View {
+        content.scaleEffect(zoom).blur(radius: blur)
+    }
+}
+
+private extension AnyTransition {
+    static var coverFocus: AnyTransition {
+        let sharp = CoverFocus(zoom: 1, blur: 0)
+        return .asymmetric(
+            insertion: .modifier(active: CoverFocus(zoom: 1.13, blur: 12), identity: sharp),
+            removal: .modifier(active: CoverFocus(zoom: 1.06, blur: 18), identity: sharp)
+        ).combined(with: .opacity)
+    }
 }

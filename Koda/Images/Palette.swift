@@ -14,6 +14,8 @@ struct Palette: Equatable, Sendable {
     var accent: Color
     /// Whether the background is light enough to need dark text.
     var isLight: Bool
+    /// Independent from the darkened mesh. Keep near-neutral artwork silver.
+    var lights: [Color] = [.white, .gray, .white]
 
     static let fallback = Palette(
         mesh: Array(repeating: Color(white: 0.035), count: 9),
@@ -56,7 +58,18 @@ enum PaletteExtractor {
         var h: CGFloat = 0, s: CGFloat = 0, v: CGFloat = 0, a: CGFloat = 0
         vivid.getHue(&h, saturation: &s, brightness: &v, alpha: &a)
         let accent = s < 0.15 ? Color.white : Color(hue: h, saturation: min(0.85, max(s, 0.45)), brightness: max(v, 0.85))
-        return Palette(mesh: mesh, accent: accent, isLight: false)
+        // Pick highlights from opposite sides, preserving the artwork's hue.
+        func light(_ indices: [Int]) -> Color {
+            let sample = indices.map { colors[$0] }.max {
+                (0.3 + saturation($0)) * brightness($0) < (0.3 + saturation($1)) * brightness($1)
+            } ?? vivid
+            var hue: CGFloat = 0, sat: CGFloat = 0, value: CGFloat = 0, alpha: CGFloat = 0
+            sample.getHue(&hue, saturation: &sat, brightness: &value, alpha: &alpha)
+            return Color(hue: hue, saturation: sat < 0.12 ? 0 : min(0.94, sat * 1.25),
+                         brightness: 0.62 + 0.38 * value)
+        }
+        return Palette(mesh: mesh, accent: accent, isLight: false,
+                       lights: [accent, light([2, 5, 8, 7]), light([0, 1, 3, 6])])
     }
 
     private static func saturation(_ c: PlatformColor) -> CGFloat {

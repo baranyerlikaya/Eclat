@@ -23,6 +23,14 @@ struct NowPlayingView: View {
     /// The album's tall loop is ready to show.
     @State private var hasTallArt = false
     @State private var hasSquareArt = false
+    @Environment(\.scenePhase) private var phase
+    @State private var clock = LightClock()
+    @State private var lowPower = ProcessInfo.processInfo.isLowPowerModeEnabled
+    private var flowing: Bool {
+        phase == .active && !reduceMotion && player.wantsToPlay &&
+        app.settings.animatesPlayerBackground && !showsMotionArt
+    }
+
     @State private var paletteModel = PaletteModel()
     @State private var size: CGSize = .zero
 
@@ -37,7 +45,6 @@ struct NowPlayingView: View {
     var body: some View {
         ZStack {
             MeshBackground(palette: paletteModel.palette, subdued: hasSquareArt || showsMotionArt,
-                           isAnimating: player.wantsToPlay && !showsMotionArt && app.settings.animatesPlayerBackground,
                            reading: panel != .artwork)
                 .task(id: player.current?.artwork) { await paletteModel.load(player.current?.artwork) }
             if !reduceMotion, isWide, player.current != nil {
@@ -73,6 +80,13 @@ struct NowPlayingView: View {
         .onGeometryChange(for: CGSize.self) { $0.size } action: { size = $0 }
         .foregroundStyle(.white)
         .environment(\.colorScheme, .dark)
+        .environment(\.lightClock, clock)
+        .environment(\.lyricLight, paletteModel.palette.accent)
+        .environment(\.playerLowPower, lowPower)
+        .onChange(of: flowing, initial: true) { _, active in clock.run(active, at: .now) }
+        .onReceive(NotificationCenter.default.publisher(for: .NSProcessInfoPowerStateDidChange)) { _ in
+            lowPower = ProcessInfo.processInfo.isLowPowerModeEnabled
+        }
         .onChange(of: player.current == nil) { _, isEmpty in if isEmpty { close() } }
         .onChange(of: app.requestedPanel, initial: true) { _, requested in
             guard let requested else { return }
@@ -318,8 +332,16 @@ struct NowPlayingView: View {
             .shadow(color: .black.opacity(big ? (isLoadingSong ? 0.2 : 0.35) : 0.25), radius: big ? 14 : 6, y: big ? 9 : 3)
             .background {
                 if big, player.current?.artwork != nil {
-                    CoverGlow(palette: paletteModel.palette)
-                        .opacity(hasSquareArt ? 0.24 : (player.wantsToPlay ? 0.56 : 0.32))
+                    CoverGlow(palette: paletteModel.palette, radius: radius)
+                        .opacity(hasSquareArt ? 0.38 : (panel == .lyrics ? 0.62 : 0.94))
+                        .opacity(player.wantsToPlay ? 1 : 0.48)
+                        .opacity(reduceMotion || lowPower ? 0.68 : 1)
+                        .keyframeAnimator(initialValue: Double.zero, trigger: player.current?.id) { light, burst in
+                            light.scaleEffect(1 + burst * 0.12).brightness(burst * 0.22)
+                        } keyframes: { _ in
+                            CubicKeyframe(reduceMotion || lowPower || !big ? 0.0 : 1.0, duration: 0.23)
+                            CubicKeyframe(0.0, duration: 0.82)
+                        }
                         .animation(reduceMotion ? nil : .smooth(duration: 0.65), value: hasSquareArt)
                         .animation(reduceMotion ? nil : .smooth(duration: 0.5), value: player.wantsToPlay)
                 }
@@ -332,8 +354,8 @@ struct NowPlayingView: View {
             .keyframeAnimator(initialValue: CGFloat(1), trigger: player.current?.id) { cover, scale in
                 cover.scaleEffect(big && !reduceMotion && player.wantsToPlay ? scale : 1)
             } keyframes: { _ in
-                CubicKeyframe(0.985, duration: 0.16)
-                CubicKeyframe(1, duration: 0.36)
+                CubicKeyframe(0.958, duration: 0.2)
+                CubicKeyframe(1, duration: 0.62)
             }
             .matchedGeometryEffect(id: "artwork", in: artworkSpace, isSource: false)
             // The full-screen loop takes the square cover's place.
@@ -361,20 +383,31 @@ struct NowPlayingView: View {
     /// Title, byline and like button. A new song's lines fade in over the last one's, and
     /// lines too long to fit scroll sideways, as in Music.
     private func songLines(title: Font, byline: Font) -> some View {
-        ZStack {
-            HStack(alignment: .center, spacing: 12) {
-                VStack(alignment: .leading, spacing: 2) {
+        HStack(alignment: .center, spacing: 12) {
+            VStack(alignment: .leading, spacing: 2) {
+                ZStack(alignment: .leading) {
                     MarqueeText(text: player.current?.title ?? "", font: title)
+                        .id(player.current?.title)
+                        .transition(.asymmetric(insertion: .opacity.combined(with: .offset(y: 9)),
+                                                removal: .opacity.combined(with: .offset(y: -7))))
+                }
+                .keyframeAnimator(initialValue: Double.zero, trigger: player.current?.id) { text, flash in
+                    text.shadow(color: paletteModel.palette.accent.opacity(flash), radius: 10)
+                } keyframes: { _ in
+                    CubicKeyframe(reduceMotion ? 0.0 : 0.85, duration: 0.22)
+                    CubicKeyframe(0.0, duration: 0.6)
+                }
+                ZStack(alignment: .leading) {
                     artistButton(font: byline)
+                        .id(player.current?.artistLine)
+                        .transition(.opacity.combined(with: .offset(y: 7)))
                 }
-                .frame(maxWidth: .infinity, alignment: .leading)
-                if let song = player.current {
-                    LikeButton(song: song)
-                }
+                .animation(reduceMotion ? nil : .smooth(duration: 0.4).delay(0.08), value: player.current?.artistLine)
             }
-            .id(player.current?.id)
-            .transition(.asymmetric(insertion: .opacity.combined(with: .offset(y: 8)),
-                                    removal: .opacity.combined(with: .offset(y: -6))))
+            .frame(maxWidth: .infinity, alignment: .leading)
+            if let song = player.current {
+                LikeButton(song: song)
+            }
         }
         .animation(reduceMotion ? nil : .smooth(duration: 0.35), value: player.current?.id)
     }
@@ -431,56 +464,29 @@ struct NowPlayingView: View {
     }
 }
 
-/// Blur a small copy of the regional colours, never the full-resolution artwork.
-private struct CoverGlow: View {
-    let palette: Palette
-    @Environment(\.accessibilityReduceMotion) private var reduceMotion
-
-    var body: some View {
-        GeometryReader { proxy in
-            MeshGradient(width: 3, height: 3, points: [
-                [0, 0], [0.5, 0], [1, 0],
-                [0, 0.5], [0.5, 0.5], [1, 0.5],
-                [0, 1], [0.5, 1], [1, 1],
-            ], colors: palette.mesh)
-            .frame(width: 80, height: 80)
-            .brightness(0.12)
-            .blur(radius: 11)
-            .scaleEffect(min(proxy.size.width, proxy.size.height) / 74)
-            .position(x: proxy.size.width / 2, y: proxy.size.height / 2)
-        }
-        .animation(reduceMotion ? nil : .easeInOut(duration: 0.85), value: palette)
-        .allowsHitTesting(false)
-        .accessibilityHidden(true)
-    }
-}
-
 /// The cover supplies all nine colours. Only the sampling positions and shade move.
 private struct MeshBackground: View {
     let palette: Palette
     let subdued: Bool
-    let isAnimating: Bool
     let reading: Bool
     @Environment(\.accessibilityReduceMotion) private var reduceMotion
-    @Environment(\.scenePhase) private var scenePhase
-    @State private var elapsed: TimeInterval = 0
-    @State private var start: Date?
-
-    private var moving: Bool { isAnimating && !reduceMotion && scenePhase == .active }
+    @Environment(\.lightClock) private var clock
+    @Environment(\.playerLowPower) private var lowPower
 
     var body: some View {
         let colors = palette.mesh
         ZStack {
             Color.black
-            TimelineView(.animation(minimumInterval: 1.0 / 30, paused: !moving)) { context in
-                let t = elapsed + (start.map { max(0, context.date.timeIntervalSince($0)) } ?? 0)
+            TimelineView(.animation(minimumInterval: lowPower ? 1.0 / 20 : 1.0 / 60, paused: clock.paused)) { context in
+                let t = clock.time(at: context.date)
+                let orbit = t + 0.22 * sin(1.25 * t) - 0.56
                 MeshGradient(width: 3, height: 3, points: points(t), colors: colors, smoothsColors: true)
                     .overlay {
                         RadialGradient(colors: [palette == .fallback ? Color.white : palette.accent, .clear],
-                                       center: UnitPoint(x: 0.42 + 0.32 * cos(t * 0.19),
-                                                         y: 0.44 + 0.29 * sin(t * 0.23)),
+                                       center: UnitPoint(x: 0.45 + 0.34 * cos(orbit),
+                                                         y: 0.43 + 0.31 * sin(orbit)),
                                        startRadius: 0, endRadius: 460)
-                            .opacity(subdued ? 0.04 : 0.14)
+                            .opacity(subdued ? 0.055 : 0.21)
                             .animation(reduceMotion ? nil : .smooth(duration: 0.6), value: subdued)
                     }
                     .overlay {
@@ -497,11 +503,6 @@ private struct MeshBackground: View {
         .ignoresSafeArea()
         .allowsHitTesting(false)
         .animation(reduceMotion ? nil : .easeInOut(duration: 0.85), value: palette)
-        .onChange(of: moving, initial: true) { _, active in
-            let now = Date()
-            if let start { elapsed += now.timeIntervalSince(start) }
-            start = active ? now : nil
-        }
     }
 
     private func points(_ t: TimeInterval) -> [SIMD2<Float>] {
