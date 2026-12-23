@@ -114,9 +114,16 @@ public final class Player {
         }
     }
 
+    public var wideSoundstage = false {
+        didSet {
+            UserDefaults.standard.set(wideSoundstage, forKey: "eclat.wideSoundstage")
+            TransitionDSP.setSoundstage(soundstage, wide: wideSoundstage)
+        }
+    }
+
     public var soundstage = false {
         didSet {
-            TransitionDSP.setSoundstage(soundstage)
+            TransitionDSP.setSoundstage(soundstage, wide: wideSoundstage)
             UserDefaults.standard.set(soundstage, forKey: "eclat.soundstage")
             if soundstage && !oldValue { giveLoadedSongsChannels() }
         }
@@ -1915,6 +1922,7 @@ public final class Player {
         let savedCrossfade = defaults.object(forKey: "koda.crossfade") as? Bool
         let savedCrossfadeDuration = defaults.object(forKey: "koda.crossfadeDuration") as? Double
         let savedAutoMix = defaults.object(forKey: "koda.autoMix") as? Bool
+        wideSoundstage = defaults.bool(forKey: "eclat.wideSoundstage")
         soundstage = defaults.bool(forKey: "eclat.soundstage")
         let savedEqualizer = defaults.string(forKey: "koda.equalizer").flatMap(EqualizerPreset.init(rawValue:))
         let savedUnmetered = defaults.string(forKey: "koda.streaming.unmetered").flatMap(StreamQuality.init(rawValue:))
