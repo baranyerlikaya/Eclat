@@ -114,6 +114,14 @@ public final class Player {
         }
     }
 
+    public var soundstage = false {
+        didSet {
+            TransitionDSP.setSoundstage(soundstage)
+            UserDefaults.standard.set(soundstage, forKey: "eclat.soundstage")
+            if soundstage && !oldValue { giveLoadedSongsChannels() }
+        }
+    }
+
     /// Stream quality on Wi‑Fi and other unmetered networks.
     public var unmeteredQuality: StreamQuality = .high {
         didSet { persistSettings() }
@@ -312,7 +320,7 @@ public final class Player {
     /// Crossfade or AutoMix: the next song waits on the standby player.
     private var usesStandby: Bool { crossfades || autoMix }
     /// Songs play through a mixer channel (`TransitionDSP`) for AutoMix's moves or the equalizer.
-    private var usesChannels: Bool { autoMix || equalizer != .off }
+    private var usesChannels: Bool { autoMix || equalizer != .off || soundstage }
 
     public init(music: YouTubeMusic, storageDirectory: URL? = nil) {
         self.music = music
@@ -796,6 +804,7 @@ public final class Player {
 
     public func applyOriginalSound() {
         let needsReload = usesChannels || usesStandby || currentStream?.isDataSaver == true
+        soundstage = false
         transitions = .off
         equalizer = .off
         unmeteredQuality = .high
@@ -1906,6 +1915,7 @@ public final class Player {
         let savedCrossfade = defaults.object(forKey: "koda.crossfade") as? Bool
         let savedCrossfadeDuration = defaults.object(forKey: "koda.crossfadeDuration") as? Double
         let savedAutoMix = defaults.object(forKey: "koda.autoMix") as? Bool
+        soundstage = defaults.bool(forKey: "eclat.soundstage")
         let savedEqualizer = defaults.string(forKey: "koda.equalizer").flatMap(EqualizerPreset.init(rawValue:))
         let savedUnmetered = defaults.string(forKey: "koda.streaming.unmetered").flatMap(StreamQuality.init(rawValue:))
         let savedMetered = defaults.string(forKey: "koda.streaming.metered").flatMap(StreamQuality.init(rawValue:))
