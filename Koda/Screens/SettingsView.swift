@@ -41,14 +41,17 @@ struct SettingsView: View {
                     }
                     .confirmationDialog("Apply Original Sound?", isPresented: $confirmOriginal, titleVisibility: .visible) {
                         Button("Apply Original Sound") {
-                            player.transitions = .off
-                            player.equalizer = .off
-                            player.unmeteredQuality = .high
-                            player.meteredQuality = .high
-                            player.normalizesVolume = false
+                            player.applyOriginalSound()
                         }
                     } message: {
-                        Text("Turns off EQ, volume normalization and song transitions. Volume may increase. New streams use High on Wi-Fi and cellular unless Low Data Mode is on. This may use more data.")
+                        Text("Turns off EQ, volume normalization and song transitions. Volume may increase. Streams use High on Wi-Fi and cellular unless Low Data Mode is on. This may use more data.")
+                    }
+                    if player.current != nil {
+                        NavigationLink {
+                            MasterSourceView()
+                        } label: {
+                            SettingLabel("Playback Source", systemImage: "music.note")
+                        }
                     }
                     Toggle(isOn: $player.autoplay) {
                         SettingLabel("Autoplay", systemImage: "infinity")
@@ -741,5 +744,69 @@ private struct UpdateCheckRow: View {
             }
         }
         .disabled(app.updates.phase == .checking)
+    }
+}
+
+private struct MasterSourceView: View {
+    @Environment(Player.self) private var player
+    @State private var picking = false
+    @State private var selectedID = ""
+    @State private var importing = false
+    @State private var removing = false
+    @State private var failure: String?
+
+    var body: some View {
+        Form {
+            if let song = player.current {
+                Section {
+                    Text(song.title)
+                    LabeledContent("Source", value: player.sourceDescription)
+                } footer: {
+                    Text("Source quality describes the recording. Bluetooth and the output device can change what reaches your ears.")
+                }
+                Section {
+                    if importing {
+                        ProgressView()
+                    } else if player.hasLocalMaster {
+                        if !player.playingLocalMaster {
+                            Text("Local copy saved but currently inactive.")
+                        }
+                        Button("Remove Local Copy", role: .destructive) {
+                            selectedID = song.id
+                            removing = true
+                        }
+                    } else {
+                        Button("Use Lossless File") {
+                            selectedID = song.id
+                            picking = true
+                        }
+                    }
+                } footer: {
+                    Text("Choose the same recording in FLAC, Apple Lossless M4A, or PCM WAV/AIFF. Eclat saves a copy for this song on this device and switches playback to it. Volume may change.")
+                }
+            } else {
+                Text("Start a song to select its source.")
+            }
+        }
+        .navigationTitle("Playback Source")
+        .fileImporter(isPresented: $picking, allowedContentTypes: [.audio]) { result in
+            importing = true
+            Task { @MainActor in
+                defer { importing = false }
+                do {
+                    let url = try result.get()
+                    try await player.importMaster(url, for: selectedID)
+                } catch { failure = error.localizedDescription }
+            }
+        }
+        .confirmationDialog("Remove this app’s copy and return to regular playback?", isPresented: $removing, titleVisibility: .visible) {
+            Button("Remove Local Copy", role: .destructive) {
+                guard player.current?.id == selectedID else { return }
+                do { try player.removeMaster() } catch { failure = error.localizedDescription }
+            }
+        }
+        .alert("Audio Source", isPresented: Binding(get: { failure != nil }, set: { if !$0 { failure = nil } })) {
+            Button("OK") { failure = nil }
+        } message: { Text(failure ?? "") }
     }
 }
