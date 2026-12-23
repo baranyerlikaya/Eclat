@@ -301,3 +301,5 @@ The bar is "feels like Apple made it, on iOS 27". The person checks every build 
 - They test on their iPhone and Mac and report with screenshots; they expect fixes that are done properly for users, not quick patches.
 - Say plainly what was verified (CI tests, build) and what wasn't (anything on device).
 - Lead with the result: where the build is, what changed, what to try.
+
+- **Standalone iPhone build** — On macOS with Xcode 26 or later, run `bash Packaging/build-ipa.sh`. Codemagic uses the same command for the Eclat IPA workflow. The ad-hoc package in `build/Eclat.ipa` needs signing by a sideload installer and omits the optional Koda Cloud client.
