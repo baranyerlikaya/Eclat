@@ -44,17 +44,17 @@ final class TransitionDSP: @unchecked Sendable {
     private var lastHighPass: Float = 0
     private var lastLowPass: Float = 0
     private var formatNoted = false
-    private static let stageEnabled = OSAllocatedUnfairLock(initialState: false)
+    private static let stageEnabled = OSAllocatedUnfairLock(initialState: (enabled: false, wide: false))
     private var stage = Soundstage(rate: 44_100)
-    private var widening = false
+    private var widening = (enabled: false, wide: false)
 
-    static func setSoundstage(_ enabled: Bool) {
-        stageEnabled.withLock { $0 = enabled }
+    static func setSoundstage(_ enabled: Bool, wide: Bool = false) {
+        stageEnabled.withLock { $0 = (enabled, wide) }
     }
 
     private func applyStage(_ buffers: UnsafeMutableBufferPointer<AudioBuffer>, frames: Int) {
         if let enabled = Self.stageEnabled.withLockIfAvailable({ $0 }) { widening = enabled }
-        guard widening || stage.active, highPassStages.count == 2 else { return }
+        guard widening.enabled || stage.active, highPassStages.count == 2 else { return }
         let bytes = frames * MemoryLayout<Float>.stride
         guard let first = buffers.first, let left = first.mData?.assumingMemoryBound(to: Float.self) else { return }
         let right: UnsafeMutablePointer<Float>
@@ -70,7 +70,7 @@ final class TransitionDSP: @unchecked Sendable {
         } else { return }
         for frame in 0..<frames {
             let i = frame * stride
-            let output = stage.frame(left[i], right[i], enabled: widening)
+            let output = stage.frame(left[i], right[i], enabled: widening.enabled, wide: widening.wide)
             left[i] = output.0
             right[i] = output.1
         }
