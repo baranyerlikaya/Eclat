@@ -116,7 +116,7 @@ struct UserPlaylistView: View {
                 .listRowSeparator(.hidden)
                 .swipeActions(edge: .leading) {
                     Button("Play Next", systemImage: "text.line.first.and.arrowtriangle.forward") { player.playNext([song]) }
-                        .tint(.indigo)
+                        .tint(Color(white: 0.22))
                 }
             }
             .onDelete(perform: finding ? nil : { offsets in
@@ -146,6 +146,7 @@ struct UserPlaylistView: View {
             }
         }
         .listStyle(.plain)
+        .musicCanvas()
         .modifier(SongSelectionBar(selection: $selection, editMode: $editMode, songs: playlist.songs,
                                    removal: .init(title: "Remove from Playlist", systemImage: "minus.circle") { songs in
             let chosen = Set(songs.map(\.id))

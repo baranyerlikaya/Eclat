@@ -3,11 +3,11 @@ import SwiftUI
 
 enum SidebarColors {
     static func canvas(_ scheme: ColorScheme) -> Color {
-        Color(white: scheme == .dark ? 0.022 : 0.965)
+        scheme == .dark ? Color(red: 0.085, green: 0.10, blue: 0.11) : Color(white: 0.965)
     }
 
     static func selection(_ scheme: ColorScheme) -> Color {
-        Color(white: scheme == .dark ? 0.11 : 0.87)
+        Color(white: scheme == .dark ? 0.17 : 0.87)
     }
 }
 

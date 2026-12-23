@@ -55,7 +55,7 @@ struct OnboardingView: View {
         // Artists start loading on the welcome page, so the grid is ready when it's reached.
         .task { await taste.start() }
         .interactiveDismissDisabled(start == .welcome)
-        .frame(minWidth: Platform.isMac ? 560 : nil, minHeight: Platform.isMac ? 680 : nil)
+        .frame(minWidth: Platform.isMac ? 560 : nil, minHeight: Platform.isMac ? 540 : nil)
     }
 
     private func finish() {
@@ -70,42 +70,41 @@ struct OnboardingView: View {
 
 // MARK: - Welcome
 
-/// "Welcome to Koda", as Apple's own apps greet: the icon, a title, what the app does in three
-/// lines, and one way on.
 private struct WelcomePage: View {
     let next: () -> Void
 
     var body: some View {
         ScrollView {
-            VStack(spacing: 40) {
-                VStack(spacing: 18) {
-                    Image("KodaIcon")
-                        .resizable()
-                        .interpolation(.high)
-                        .frame(width: 104, height: 104)
-                        .clipShape(.rect(cornerRadius: 23, style: .continuous))
+            VStack(alignment: .leading, spacing: 24) {
+                VStack(alignment: .leading, spacing: 12) {
+                    Image("KodaIcon").resizable().scaledToFit()
+                        .frame(width: 76, height: 76)
+                        .clipShape(.rect(cornerRadius: 18, style: .continuous))
                         .accessibilityHidden(true)
-                    Text("Welcome to Eclat")
-                        .font(.scaled(.largeTitle).bold())
-                        .multilineTextAlignment(.center)
+                    Text("Welcome to Eclat").font(.largeTitle.bold())
+                    Text("Your music, online and offline.").font(.title3).foregroundStyle(.secondary)
                 }
-                .padding(.top, 48)
-
-                VStack(alignment: .leading, spacing: 26) {
-                    WelcomeFeature(systemImage: "sparkles.rectangle.stack", title: "Made From What You Love",
-                                   detail: "Your Mix and Quick picks come from your own listening, starting with a few artists you pick.")
-                    WelcomeFeature(systemImage: "person.crop.circle.badge.checkmark", title: "Your YouTube Music",
-                                   detail: "Sign in to bring your likes, playlists and Home, and keep them in step.")
-                    WelcomeFeature(systemImage: "person.2", title: "A Profile for Everyone",
-                                   detail: "Each person gets their own library, history and Home on this \(Platform.isMac ? "Mac" : "iPhone").")
+                .padding(.top, 24)
+                VStack(alignment: .leading, spacing: 20) {
+                    WelcomeFeature(systemImage: "waveform", title: "Start with your taste",
+                                   detail: "Pick a few artists to shape your first mix.")
+                    Divider()
+                    WelcomeFeature(systemImage: "music.note.list", title: "Bring your library",
+                                   detail: "Connect YouTube Music or use a local profile.")
+                    Divider()
+                    WelcomeFeature(systemImage: "airplane", title: "Listen offline",
+                                   detail: "Build radio stations from music on this device.")
                 }
-                .padding(.horizontal, 8)
+                .padding(20)
+                .musicGlass(28)
             }
-            .padding(.horizontal, 32)
-            .frame(maxWidth: 520)
+            .padding(.horizontal, 20)
+            .padding(.bottom, 20)
+            .frame(maxWidth: 520, alignment: .leading)
             .frame(maxWidth: .infinity)
         }
         .scrollBounceBehavior(.basedOnSize)
+        .musicCanvas()
         .safeAreaBar(edge: .bottom) {
             OnboardingButton("Continue", action: next)
         }
@@ -152,14 +151,9 @@ private struct OnboardingAccountPage: View {
         @Bindable var settings = app.settings
         ScrollView {
             VStack(spacing: 22) {
-                Image(systemName: profile.isSignedIn ? "checkmark.circle.fill" : "music.note.house.fill")
-                    .font(.scaledSystem(size: 64))
-                    .foregroundStyle(.tint)
-                    .symbolRenderingMode(.hierarchical)
-                    .contentTransition(.symbolEffect(.replace))
-                    .padding(.top, 32)
-                    .accessibilityHidden(true)
-                Text(profile.isSignedIn ? "You're Signed In" : "Bring Your YouTube Music")
+                ProfileAvatar(profile: profile, size: 80)
+                    .padding(.top, 18)
+                Text(profile.isSignedIn ? "You're Signed In" : "Connect YouTube Music")
                     .font(.scaled(.largeTitle).bold())
                     .multilineTextAlignment(.center)
                 Text(profile.isSignedIn
@@ -171,7 +165,6 @@ private struct OnboardingAccountPage: View {
                 if profile.isSignedIn {
                     VStack(spacing: 0) {
                         HStack(spacing: 14) {
-                            ProfileAvatar(profile: profile, size: 48)
                             VStack(alignment: .leading, spacing: 2) {
                                 Text(profile.displayName).font(.scaled(.headline))
                                 Text(profile.handle ?? "YouTube Music").font(.scaled(.subheadline)).foregroundStyle(.secondary)
@@ -191,7 +184,7 @@ private struct OnboardingAccountPage: View {
                         }
                         .padding(16)
                     }
-                    .background(.fill.quinary, in: .rect(cornerRadius: 24, style: .continuous))
+                    .musicGlass(24)
                     .transition(.scale(scale: 0.96).combined(with: .opacity))
                 }
 
@@ -205,14 +198,15 @@ private struct OnboardingAccountPage: View {
                     }
                 }
                 .padding(16)
-                .background(.fill.quinary, in: .rect(cornerRadius: 24, style: .continuous))
+                .musicGlass(24)
             }
-            .padding(.horizontal, 32)
+            .padding(.horizontal, 20)
             .frame(maxWidth: 520)
             .frame(maxWidth: .infinity)
             .animation(.smooth, value: profile.isSignedIn)
         }
         .scrollBounceBehavior(.basedOnSize)
+        .musicCanvas()
         .safeAreaBar(edge: .bottom) {
             VStack(spacing: 6) {
                 if profile.isSignedIn {
@@ -225,7 +219,7 @@ private struct OnboardingAccountPage: View {
                     }
                     .buttonStyle(.glassProminent)
                     .controlSize(.extraLarge)
-                    .padding(.horizontal, 32)
+                    .padding(.horizontal, 20)
                     Button("Not Now", action: next)
                         .padding(.bottom, 8)
                         .controlSize(.large)
@@ -248,24 +242,28 @@ private struct OnboardingDonePage: View {
     @State private var appeared = false
 
     var body: some View {
-        VStack(spacing: 18) {
-            Spacer()
-            Image(systemName: "checkmark.seal.fill")
-                .font(.scaledSystem(size: 72))
-                .foregroundStyle(.tint)
-                .symbolRenderingMode(.hierarchical)
-                .symbolEffect(.bounce, value: appeared)
-                .accessibilityHidden(true)
-            Text(isFirstLaunch ? "You're All Set" : "Taste Updated")
-                .font(.scaled(.largeTitle).bold())
-            Text(summary)
-                .foregroundStyle(.secondary)
-                .multilineTextAlignment(.center)
-                .padding(.horizontal, 32)
-            Spacer()
-            Spacer()
+        ScrollView {
+            VStack(spacing: 18) {
+                Image(systemName: "checkmark.seal.fill")
+                    .font(.scaledSystem(size: 72))
+                    .foregroundStyle(.tint)
+                    .symbolRenderingMode(.hierarchical)
+                    .symbolEffect(.bounce, value: appeared)
+                    .accessibilityHidden(true)
+                Text(isFirstLaunch ? "You're All Set" : "Taste Updated")
+                    .font(.scaled(.largeTitle).bold())
+                Text(summary)
+                    .foregroundStyle(.secondary)
+                    .multilineTextAlignment(.center)
+                    .padding(.horizontal, 20)
+            }
+            .padding(.vertical, 36)
+            .frame(maxWidth: .infinity)
+            .musicGlass(30)
+            .padding(20)
         }
-        .frame(maxWidth: .infinity)
+        .scrollBounceBehavior(.basedOnSize)
+        .musicCanvas()
         .safeAreaBar(edge: .bottom) {
             OnboardingButton(isFirstLaunch ? "Start Listening" : "Done", action: finish)
         }
@@ -301,7 +299,7 @@ struct OnboardingButton: View {
         }
         .buttonStyle(.glassProminent)
         .controlSize(.extraLarge)
-        .padding(.horizontal, 32)
+        .padding(.horizontal, 20)
         .padding(.bottom, 8)
         .frame(maxWidth: 520)
     }

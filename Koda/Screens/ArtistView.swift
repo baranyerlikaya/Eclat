@@ -22,7 +22,7 @@ struct ArtistView: View {
     @ScaledMetric(relativeTo: .subheadline) private var audienceLineHeight: CGFloat = 20
 
     var body: some View {
-        if Platform.isMac { macBody } else { phoneBody }
+        if Platform.isMac { macBody } else { phoneBody.musicCanvas() }
     }
 
     /// The Mac's artist page: a wide banner with the name and what to do over it, top songs in

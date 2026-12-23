@@ -20,7 +20,7 @@ struct CoverCard<Cover: View>: View {
     }
 
     var body: some View {
-        VStack(alignment: .leading, spacing: 6) {
+        VStack(alignment: .leading, spacing: -18) {
             cover
                 .clipShape(.rect(cornerRadius: 23, style: .continuous))
                 .overlay { RoundedRectangle(cornerRadius: 23).strokeBorder(.primary.opacity(0.09), lineWidth: 0.5) }
@@ -39,12 +39,13 @@ struct CoverCard<Cover: View>: View {
                     Text(" ").font(.scaled(.footnote)).accessibilityHidden(true)
                 }
             }
-            .padding(.horizontal, 10)
-            .padding(.vertical, 4)
-            .padding(.bottom, 6)
+            .padding(.horizontal, 12)
+            .padding(.vertical, 10)
+            .frame(maxWidth: .infinity, alignment: .leading)
+            .musicGlass(19)
+            .padding(.horizontal, 4)
         }
         .frame(width: width, alignment: .leading)
-        .musicGlass(24)
         .contentShape(.rect)
     }
 }

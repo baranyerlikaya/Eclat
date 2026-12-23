@@ -26,7 +26,7 @@ final class ProfilePhotos {
     }
 
     /// Store a photo for the profile, shrunk to a square 512 pixels wide; nil removes it and
-    /// the profile goes back to its drawn avatar (or its account's picture).
+    /// the profile goes back to its glass portrait (or its account's picture).
     func setPhoto(_ data: Data?, for id: UUID) {
         guard let profile = roster.profile(id) else { return }
         let file = roster.photoFile(for: id)
@@ -46,7 +46,7 @@ final class ProfilePhotos {
     }
 }
 
-/// A profile's picture: its photo, its account's picture, or its drawn avatar, which also
+/// A profile's picture: its photo, its account's picture, or its glass portrait, which also
 /// stands in while an account picture loads. An account that needs signing in again is ringed
 /// in red here, so it shows from the toolbar too.
 struct ProfileAvatar: View {
@@ -76,22 +76,22 @@ struct ProfileAvatar: View {
                     .overlay { Image(platformImage: image).resizable().scaledToFill() }
                     .clipShape(.circle)
             } else {
-                KodaAvatarView(avatar: profile.avatar, size: size)
+                GlassPortrait(size: size)
             }
         case .account:
             if let url = profile.accountPhoto {
-                KodaAvatarView(avatar: profile.avatar, size: size)
+                GlassPortrait(size: size)
                     .overlay { AccountPhoto(url: url, size: size) }
             } else {
-                KodaAvatarView(avatar: profile.avatar, size: size)
+                GlassPortrait(size: size)
             }
         case .drawn:
-            KodaAvatarView(avatar: profile.avatar, size: size)
+            GlassPortrait(size: size)
         }
     }
 }
 
-/// An account's picture from Google, faded in over the drawn avatar once it has loaded.
+/// An account's picture from Google, faded in over the glass portrait once it has loaded.
 private struct AccountPhoto: View {
     let url: URL
     let size: CGFloat

@@ -35,7 +35,7 @@ struct NowPlayingView: View {
     var body: some View {
         ZStack {
             MeshBackground(artwork: player.current?.artwork,
-                           isAnimating: player.wantsToPlay && app.settings.animatesPlayerBackground,
+                           isAnimating: player.wantsToPlay && !showsMotionArt && app.settings.animatesPlayerBackground,
                            reading: panel != .artwork)
             if !reduceMotion, isWide, player.current != nil {
                 SideMotionArt(song: player.current, isPlaying: player.wantsToPlay, beside: panel != .artwork) { hasTallArt = $0 }
@@ -118,9 +118,8 @@ struct NowPlayingView: View {
                 topBar
                 switch panel {
                 case .artwork:
-                    Spacer(minLength: 12)
                     bigArtwork
-                    Spacer(minLength: 12)
+                        .padding(.vertical, compact ? 6 : 14)
                     titleRow
                 case .lyrics:
                     compactHeader
@@ -139,7 +138,7 @@ struct NowPlayingView: View {
                     .padding(.top, compact ? 6 : 18)
                 TransportControls()
                     .padding(.vertical, compact ? 4 : 14)
-                if panel == .artwork || size.height >= 790 {
+                if (panel == .artwork && size.height >= 610) || size.height >= 790 {
                     VolumeSlider().frame(height: 34)
                 }
                 bottomBar
@@ -294,13 +293,13 @@ struct NowPlayingView: View {
     /// rather than fading out of one and into the other.
     private var bigArtwork: some View {
         GeometryReader { geometry in
-            let side = min(geometry.size.width, geometry.size.height)
+            let side = max(0, min(geometry.size.width, geometry.size.height, 440))
             Color.clear
                 .frame(width: side, height: side)
                 .matchedGeometryEffect(id: "artwork", in: artworkSpace)
                 .frame(maxWidth: .infinity, maxHeight: .infinity)
         }
-        .aspectRatio(1, contentMode: .fit)
+        .frame(maxHeight: 440)
     }
 
     private var floatingArtwork: some View {
@@ -312,7 +311,7 @@ struct NowPlayingView: View {
             // While the song loads the cover waits a little small, then settles to full size
             // the moment sound starts. Nothing is drawn over the art itself.
             .clipShape(.rect(cornerRadius: radius, style: .continuous))
-            .shadow(color: .black.opacity(big ? (isLoadingSong ? 0.2 : 0.35) : 0.25), radius: big ? 30 : 8, y: big ? 18 : 4)
+            .shadow(color: .black.opacity(big ? (isLoadingSong ? 0.2 : 0.35) : 0.25), radius: big ? 14 : 6, y: big ? 9 : 3)
             // The cover breathes back when paused, like a record lifted off.
             .scaleEffect(big && !reduceMotion ? (player.wantsToPlay ? (isLoadingSong ? 0.93 : 1) : 0.88) : 1)
             .animation(MusicMotion.settle, value: player.wantsToPlay)
@@ -442,41 +441,15 @@ private struct MeshBackground: View {
                 let t = elapsed + (start.map { max(0, context.date.timeIntervalSince($0)) } ?? 0)
                 MeshGradient(width: 3, height: 3, points: points(t), colors: colors, smoothsColors: true)
                     .overlay {
-                        // Counter-rotating pools from the same sleeve, rendered at low
-                        // resolution so the blur never requires a screen-size texture.
-                        GeometryReader { bounds in
-                            Canvas { context, size in
-                                context.addFilter(.blur(radius: 14))
-                                for i in 0..<4 {
-                                    let phase = t * (i.isMultiple(of: 2) ? 0.52 : -0.37) + Double(i) * 1.57
-                                    let x = size.width * (0.5 + 0.42 * cos(phase))
-                                    let y = size.height * (0.43 + 0.38 * sin(phase * 1.31))
-                                    let radius = 52 + 15 * sin(phase * 1.7)
-                                    let rect = CGRect(x: x - radius, y: y - radius,
-                                                      width: 2 * radius, height: 2 * radius)
-                                    context.fill(Path(ellipseIn: rect), with: .color(colors[[1, 6, 5, 2][i]]))
-                                }
-                            }
-                            .frame(width: 160, height: 160)
-                            .scaleEffect(x: bounds.size.width / 160, y: bounds.size.height / 160, anchor: .topLeading)
-                            .blendMode(.screen)
-                            .opacity(reading ? 0.26 : 0.58)
-                        }
-                        .clipped()
-                    }
-                    .overlay {
-                        // Even a single-colour sleeve gets a soft, travelling shadow.
-                        RadialGradient(colors: [.clear, .black.opacity(0.38)],
+                        RadialGradient(colors: [.clear, .black.opacity(0.46)],
                                        center: UnitPoint(x: 0.5 + 0.39 * sin(t * 0.34),
                                                          y: 0.4 + 0.32 * cos(t * 0.28)),
                                        startRadius: 0, endRadius: 560)
                     }
             }
-            .id(colors)
-            .transition(.opacity)
             LinearGradient(colors: [.black.opacity(0.18), .clear, .black.opacity(0.58)],
                            startPoint: .top, endPoint: .bottom)
-            Color.black.opacity(reading ? 0.32 : 0.10)
+            Color.black.opacity(reading ? 0.5 : 0.22)
         }
         .ignoresSafeArea()
         .allowsHitTesting(false)

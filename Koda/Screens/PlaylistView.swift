@@ -25,7 +25,7 @@ struct PlaylistView: View {
     }
 
     var body: some View {
-        if Platform.isMac { macBody } else { phoneBody }
+        if Platform.isMac { macBody } else { phoneBody.musicCanvas() }
     }
 
     /// The Mac's playlist: the cover beside its details, then songs with their artist and

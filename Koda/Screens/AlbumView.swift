@@ -17,7 +17,7 @@ struct AlbumView: View {
     private var album: AlbumSummary { state.value?.album ?? summary }
 
     var body: some View {
-        if Platform.isMac { macBody } else { phoneBody }
+        if Platform.isMac { macBody } else { phoneBody.musicCanvas() }
     }
 
     /// The Mac's album: the cover beside its details, buttons at their own size, and the

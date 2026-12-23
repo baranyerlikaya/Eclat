@@ -40,23 +40,8 @@ struct LibraryView: View {
     var body: some View {
         ScrollView {
             VStack(alignment: .leading, spacing: 28) {
-                if !library.pins.isEmpty {
-                    PinnedGrid()
-                }
-                LazyVGrid(columns: [GridItem(.adaptive(minimum: textSize.isAccessibilitySize ? 240 : 136), spacing: 12)], spacing: 12) {
-                    LibraryLink(title: "Liked Songs", systemImage: "heart.fill", count: library.liked.count,
-                                route: .songs(title: "Liked Songs", source: .liked))
-                        .contextMenu { PinMenuItem(pin: .liked) }
-                    LibraryLink(title: "Downloads", systemImage: "arrow.down.circle.fill", count: downloads.songs.count,
-                                route: .songs(title: "Downloads", source: .downloaded))
-                    LibraryLink(title: "Ready Offline", systemImage: "airplane", count: 0,
-                                route: .songs(title: "Ready Offline", source: .offline))
-                    LibraryLink(title: "Recently Played", systemImage: "clock.fill", count: library.recent.count,
-                                route: .songs(title: "Recently Played", source: .recent))
-                    LibraryLink(title: "History", systemImage: "clock.arrow.circlepath", count: 0, route: .history)
-                    LibraryLink(title: "Recap", systemImage: "sparkles.rectangle.stack.fill", count: 0, route: .recap(nil))
-                }
-                .padding(.horizontal, 20)
+                libraryDeck
+                if !library.pins.isEmpty { PinnedGrid() }
 
                 yourPlaylists
 
@@ -113,6 +98,64 @@ struct LibraryView: View {
     }
 
     // MARK: Your playlists
+
+    private var libraryDeck: some View {
+        let picks = Array(library.liked.prefix(3))
+        return VStack(spacing: 14) {
+            NavigationLink(value: Route.songs(title: "Liked Songs", source: .liked)) {
+                HStack(spacing: 8) {
+                    VStack(alignment: .leading, spacing: 8) {
+                        Image(systemName: "heart.fill").font(.title2)
+                        Text("Liked Songs").font(.title2.bold())
+                        Text(library.liked.isEmpty ? "Your favorites" : "\(library.liked.count) tracks")
+                            .font(.subheadline.monospacedDigit()).foregroundStyle(.secondary)
+                    }
+                    .frame(maxWidth: .infinity, alignment: .leading)
+                    if !picks.isEmpty && !textSize.isAccessibilitySize {
+                        ZStack {
+                            ForEach(Array(picks.indices.reversed()), id: \.self) { i in
+                                ArtworkView(artwork: picks[i].artwork, size: 84, cornerRadius: 18)
+                                    .shadow(color: .black.opacity(0.4), radius: 6, y: 3)
+                                    .rotationEffect(.degrees(Double(i) * 9 - 6))
+                                    .offset(x: CGFloat(i) * 13)
+                            }
+                        }
+                        .padding(.trailing, 26)
+                    }
+                }
+                .padding(22)
+                .frame(minHeight: 148)
+                .musicGlass(32, artwork: picks.first?.artwork)
+            }
+            .buttonStyle(MusicPress())
+            .contextMenu { PinMenuItem(pin: .liked) }
+            LazyVGrid(columns: [GridItem(.adaptive(minimum: textSize.isAccessibilitySize ? 260 : 154), spacing: 12)], spacing: 10) {
+                LibraryLink(title: "Downloads", systemImage: "arrow.down", count: downloads.songs.count,
+                            route: .songs(title: "Downloads", source: .downloaded))
+                LibraryLink(title: "Ready Offline", systemImage: "airplane", count: 0,
+                            route: .songs(title: "Ready Offline", source: .offline))
+                LibraryLink(title: "History", systemImage: "clock.arrow.circlepath", count: 0, route: .history)
+                LibraryLink(title: "Recap", systemImage: "waveform", count: 0, route: .recap(nil))
+            }
+            if let latest = library.recent.first {
+                NavigationLink(value: Route.songs(title: "Recently Played", source: .recent)) {
+                    HStack(spacing: 14) {
+                        ArtworkView(artwork: latest.artwork, size: 58, cornerRadius: 16)
+                        VStack(alignment: .leading, spacing: 4) {
+                            Text("Recently Played").font(.caption).foregroundStyle(.secondary)
+                            Text(latest.title).font(.headline).lineLimit(1)
+                        }
+                        Spacer()
+                        Image(systemName: "chevron.right").font(.footnote).padding(.trailing, 10)
+                    }
+                    .padding(10)
+                    .musicGlass(25, artwork: latest.artwork)
+                }
+                .buttonStyle(MusicPress())
+            }
+        }
+        .padding(.horizontal, 20)
+    }
 
     private var yourPlaylists: some View {
         VStack(alignment: .leading, spacing: 12) {
@@ -364,21 +407,17 @@ private struct LibraryLink: View {
 
     var body: some View {
         NavigationLink(value: route) {
-            VStack(alignment: .leading, spacing: 12) {
-                HStack {
-                    Image(systemName: systemImage).font(.scaled(.title3))
-                    Spacer()
-                    if count > 0 {
-                        Text(count.formatted()).font(.scaled(.headline).monospacedDigit())
-                            .contentTransition(.numericText())
-                    }
+            HStack(spacing: 8) {
+                Image(systemName: systemImage).frame(width: 20)
+                Text(title).font(.subheadline.weight(.medium))
+                Spacer(minLength: 0)
+                if count > 0 {
+                    Text(count.formatted()).font(.caption.monospacedDigit()).foregroundStyle(.secondary)
                 }
-                Text(title).font(.scaled(.subheadline).weight(.medium))
-                    .lineLimit(1).minimumScaleFactor(0.7)
             }
-            .padding(16)
-            .frame(maxWidth: .infinity, alignment: .leading)
-            .musicGlass(24, glow: route == .history || route == .recap(nil))
+            .padding(.horizontal, 12)
+            .padding(.vertical, 14)
+            .musicGlass(22)
         }
         .buttonStyle(MusicPress())
     }

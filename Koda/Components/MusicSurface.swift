@@ -1,3 +1,4 @@
+import KodaCore
 import SwiftUI
 
 /// Keep the canvas opaque and quiet. Only the content cards refract the layer below.
@@ -7,14 +8,14 @@ private struct MusicCanvas: ViewModifier {
     func body(content: Content) -> some View {
         content
             .scrollContentBackground(.hidden)
-            .background(Color(white: scheme == .dark ? 0.035 : 0.985).ignoresSafeArea())
+            .background(Color(white: scheme == .dark ? 0 : 1).ignoresSafeArea())
     }
 }
 
 /// Untinted system glass. Do not stack a fill, material or simulated rim over it.
 private struct MusicGlass: ViewModifier {
     let radius: CGFloat
-    let glow: Bool
+    let artwork: Artwork?
     @Environment(\.accessibilityReduceMotion) private var still
     @Environment(\.scenePhase) private var phase
     @Environment(\.accessibilityReduceTransparency) private var opaque
@@ -28,43 +29,43 @@ private struct MusicGlass: ViewModifier {
             content
                 .glassEffect(.clear, in: shape)
                 .background {
-                    shape.fill(scheme == .dark ? Color.black.opacity(0.84) : Color.white.opacity(0.76))
-                    if glow {
-                        CardLight(moving: !still && phase == .active)
+                    if let artwork {
+                        SleeveLight(artwork: artwork, moving: !still && phase == .active)
                             .clipShape(shape)
-                            .opacity(scheme == .dark ? 0.34 : 0.17)
+                            .opacity(scheme == .dark ? 0.42 : 0.18)
                     }
                 }
         }
     }
 }
 
-/// A pair of soft reflections behind the glass. Small repeated tiles stay still.
-private struct CardLight: View {
+/// Move a single soft, cover-derived reflection using a compositor transform.
+private struct SleeveLight: View {
+    let artwork: Artwork
     let moving: Bool
+    @State private var model = PaletteModel()
+    @State private var drift = false
 
     var body: some View {
-        TimelineView(.animation(minimumInterval: 1.0 / 20, paused: !moving)) { tick in
-            let t = moving ? tick.date.timeIntervalSinceReferenceDate * 0.55 : 0
-            let x = 0.5 + 0.43 * sin(t)
-            let y = 0.5 + 0.43 * cos(t * 0.71)
-            ZStack {
-                RadialGradient(colors: [Color(red: 0.15, green: 0.43, blue: 0.91), .clear],
-                               center: UnitPoint(x: x, y: y), startRadius: 0, endRadius: 175)
-                RadialGradient(colors: [Color(red: 0.74, green: 0.21, blue: 0.53), .clear],
-                               center: UnitPoint(x: 1 - x, y: 1 - y), startRadius: 0, endRadius: 150)
-            }
-            .blur(radius: 14)
+        GeometryReader { bounds in
+            let colors = model.palette.mesh
+            RadialGradient(colors: [colors[2], colors[5].opacity(0.56), .clear],
+                           center: .center, startRadius: 0, endRadius: max(1, bounds.size.width * 0.54))
+                .frame(width: bounds.size.width * 1.1, height: max(bounds.size.height, bounds.size.width * 1.1))
+                .position(x: bounds.size.width * (drift ? 0.88 : 0.61), y: bounds.size.height * 0.35)
+                .animation(moving ? .easeInOut(duration: 7).repeatForever(autoreverses: true) : nil, value: drift)
         }
         .allowsHitTesting(false)
         .accessibilityHidden(true)
+        .onChange(of: moving, initial: true) { _, active in drift = active }
+        .task(id: artwork) { await model.load(artwork) }
     }
 }
 
 extension View {
     func musicCanvas() -> some View { modifier(MusicCanvas()) }
-    func musicGlass(_ radius: CGFloat = 18, glow: Bool = false) -> some View {
-        modifier(MusicGlass(radius: radius, glow: glow))
+    func musicGlass(_ radius: CGFloat = 18, artwork: Artwork? = nil) -> some View {
+        modifier(MusicGlass(radius: radius, artwork: artwork))
     }
 }
 

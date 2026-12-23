@@ -16,7 +16,7 @@ struct Palette: Equatable, Sendable {
     var isLight: Bool
 
     static let fallback = Palette(
-        mesh: Array(repeating: Color(white: 0.16), count: 9),
+        mesh: Array(repeating: Color(white: 0.035), count: 9),
         accent: .accentColor,
         isLight: false)
 }

@@ -39,7 +39,7 @@ struct MixingCovers: View {
     @Environment(\.accessibilityReduceMotion) private var reduceMotion
 
     var body: some View {
-        TimelineView(.animation(minimumInterval: 1.0 / 60, paused: mixing == nil)) { context in
+        TimelineView(.animation(minimumInterval: 1.0 / 30, paused: mixing == nil)) { context in
             let progress = mixing?.progress(at: context.date) ?? 1
             // Smoothstep: the handover eases in and out like the audio's own curves.
             let eased = progress * progress * (3 - 2 * progress)
@@ -52,7 +52,6 @@ struct MixingCovers: View {
                 if let mixing, progress < 1 {
                     ArtworkView(artwork: mixing.fromArtwork, size: 380, cornerRadius: cornerRadius, fillsFrame: true)
                         .scaleEffect(reduceMotion ? 1 : 1 + 0.05 * eased)
-                        .blur(radius: reduceMotion ? 0 : 18 * eased)
                         .opacity(1 - eased)
                 }
             }

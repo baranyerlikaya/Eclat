@@ -40,6 +40,7 @@ struct SongRow: View {
             .contentShape(.rect)
         }
         .buttonStyle(RowButtonStyle())
+        .listRowBackground(Color.clear)
         // The row's tap target stops short of the menu button, which sits in the space kept for it.
         .padding(.trailing, 32)
         .overlay(alignment: .trailing) { SongMenuButton(song: song).offset(x: 6) }

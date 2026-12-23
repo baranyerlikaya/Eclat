@@ -228,7 +228,7 @@ struct SavedSongsView: View {
                     .listRowInsets(EdgeInsets(top: 0, leading: 20, bottom: 0, trailing: 12))
                     .swipeActions(edge: .leading) {
                         Button("Play Next", systemImage: "text.line.first.and.arrowtriangle.forward") { player.playNext([song]) }
-                            .tint(.indigo)
+                            .tint(Color(white: 0.22))
                     }
                     .swipeActions(edge: .trailing) {
                         switch source {
@@ -244,6 +244,7 @@ struct SavedSongsView: View {
             }
         }
         .listStyle(.plain)
+        .musicCanvas()
         #if os(iOS)
         .searchable(text: $query, placement: .navigationBarDrawer, prompt: "Find in \(title)")
         #endif
@@ -397,7 +398,7 @@ struct SongListView: View {
                     .listRowInsets(EdgeInsets(top: 0, leading: 20, bottom: 0, trailing: 12))
                     .swipeActions(edge: .leading) {
                         Button("Play Next", systemImage: "text.line.first.and.arrowtriangle.forward") { player.playNext([song]) }
-                            .tint(.indigo)
+                            .tint(Color(white: 0.22))
                     }
                     .swipeActions(edge: .trailing) {
                         Button("Add to Queue", systemImage: "text.line.last.and.arrowtriangle.forward") { player.addToQueue([song]) }
@@ -406,6 +407,7 @@ struct SongListView: View {
             }
         }
         .listStyle(.plain)
+        .musicCanvas()
         .navigationTitle(title)
         .toolbar {
             Menu("More", systemImage: "ellipsis") {

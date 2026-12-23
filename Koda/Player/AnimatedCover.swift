@@ -101,7 +101,7 @@ struct FullScreenMotionArt: View {
 
     var body: some View {
         GeometryReader { geometry in
-            let height = geometry.size.width / MotionArtwork.Shape.tall.aspect
+            let height = min(geometry.size.height, geometry.size.width / MotionArtwork.Shape.tall.aspect)
             AnimatedCover(song: song, isPlaying: isPlaying, shape: .tall, onShow: onShow)
                 .frame(width: geometry.size.width, height: height)
                 .clipped()

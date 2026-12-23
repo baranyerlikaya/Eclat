@@ -2,103 +2,6 @@ import KodaCore
 import PhotosUI
 import SwiftUI
 
-// MARK: - Avatar editor
-
-/// Choosing a drawn avatar: each option is drawn as the avatar it would make, so the row of
-/// choices previews the result rather than naming it.
-struct AvatarEditor: View {
-    @Binding var avatar: KodaAvatar
-    var swatch: CGFloat = 52
-    private static let symbols = ["waveform", "headphones", "music.note", "record.circle", "moon.fill",
-                                  "sparkle", "bolt.fill", "circle.hexagongrid", "mountain.2.fill", "water.waves",
-                                  "leaf.fill", "sun.max", "hurricane", "cloud.fill", "star.fill", "person.fill"]
-    @State private var rolls = 0
-    @Environment(\.accessibilityReduceMotion) private var reduceMotion
-
-    var body: some View {
-        VStack(alignment: .leading, spacing: 18) {
-            Picker("Style", selection: Binding(get: { avatar.symbol != nil }, set: { simple in
-                avatar.symbol = simple ? Self.symbols.first : nil
-            })) {
-                Text("Minimal").tag(true)
-                Text("Face").tag(false)
-            }
-            .pickerStyle(.segmented)
-            if let symbol = avatar.symbol {
-                LazyVGrid(columns: [GridItem(.adaptive(minimum: swatch + 8), spacing: 10)], spacing: 10) {
-                    ForEach(Self.symbols, id: \.self) { name in
-                        let option = { var copy = avatar; copy.symbol = name; return copy }()
-                        Button {
-                            withAnimation(reduceMotion ? nil : MusicMotion.settle) { avatar.symbol = name }
-                        } label: {
-                            KodaAvatarView(avatar: option, size: swatch)
-                                .padding(4)
-                                .overlay { Circle().strokeBorder(.primary.opacity(name == symbol ? 1 : 0), lineWidth: 2) }
-                        }
-                        .buttonStyle(MusicPress())
-                        .accessibilityLabel(name.replacingOccurrences(of: ".fill", with: "").replacingOccurrences(of: ".", with: " "))
-                        .accessibilityAddTraits(name == symbol ? .isSelected : [])
-                    }
-                }
-            } else {
-                faceOptions
-            }
-        }
-    }
-
-    @ViewBuilder private var faceOptions: some View {
-            row("Shape", count: KodaAvatar.shapes, selected: avatar.shapeIndex) { $0.shape = $1 }
-            row("Colour", count: KodaAvatar.colors, selected: avatar.colorIndex, name: { KodaAvatar.colorways[$0].name }) { $0.color = $1 }
-            row("Eyes", count: KodaAvatar.eyeStyles, selected: avatar.eyesIndex) { $0.eyes = $1 }
-            row("Mouth", count: KodaAvatar.mouths, selected: avatar.mouthIndex) { $0.mouth = $1 }
-            row("Extra", count: KodaAvatar.extras, selected: avatar.extraIndex, name: { $0 == 0 ? "None" : "Extra \($0)" }) { $0.extra = $1 }
-            HStack {
-                Toggle("Rosy Cheeks", isOn: $avatar.blush)
-                    .fixedSize()
-                Spacer()
-                Button("Surprise Me", systemImage: "dice") {
-                    rolls += 1
-                    withAnimation(reduceMotion ? nil : .spring(response: 0.35, dampingFraction: 0.7)) { avatar = .random() }
-                }
-                .buttonStyle(.glass)
-                .sensoryFeedback(.impact(weight: .light), trigger: rolls)
-            }
-    }
-
-    private func row(_ title: String, count: Int, selected: Int, name: ((Int) -> String)? = nil,
-                     _ apply: @escaping (inout KodaAvatar, Int) -> Void) -> some View {
-        VStack(alignment: .leading, spacing: 8) {
-            Text(title)
-                .font(.scaled(.subheadline).weight(.semibold))
-                .foregroundStyle(.secondary)
-            ScrollView(.horizontal) {
-                HStack(spacing: 10) {
-                    ForEach(0..<count, id: \.self) { index in
-                        let option = { var a = avatar; apply(&a, index); return a }()
-                        Button {
-                            withAnimation(.snappy(duration: 0.2)) { apply(&avatar, index) }
-                        } label: {
-                            KodaAvatarView(avatar: option, size: swatch)
-                                .padding(4)
-                                .overlay {
-                                    Circle().strokeBorder(Color.accentColor, lineWidth: 2.5)
-                                        .opacity(index == selected ? 1 : 0)
-                                }
-                                .contentShape(.circle)
-                        }
-                        .buttonStyle(.plain)
-                        .accessibilityLabel("\(name?(index) ?? "\(title) \(index + 1)") of \(count)")
-                        .accessibilityAddTraits(index == selected ? .isSelected : [])
-                    }
-                }
-                .padding(.vertical, 2)
-            }
-            .scrollIndicators(.hidden)
-            .sensoryFeedback(.selection, trigger: selected)
-        }
-    }
-}
-
 // MARK: - Editing a profile
 
 /// One profile's name and picture, its account, and deleting it. A Form, shown in a sheet on
@@ -108,7 +11,6 @@ struct ProfileEditorView: View {
     @Environment(AppModel.self) private var app
     @Environment(\.dismiss) private var dismiss
     @State private var name = ""
-    @State private var avatar = KodaAvatar()
     @State private var photo: PhotosPickerItem?
     @State private var confirmDelete = false
     @State private var confirmSignOut = false
@@ -124,7 +26,6 @@ struct ProfileEditorView: View {
         .onAppear {
             guard let profile else { return }
             name = profile.name
-            avatar = profile.avatar
         }
     }
 
@@ -153,23 +54,21 @@ struct ProfileEditorView: View {
 
             Section("Picture") {
                 Picker("Picture", selection: Binding(get: { profile.picture }, set: { choose($0, for: profile) })) {
-                    Text("Avatar").tag(KodaProfile.Picture.drawn)
+                    Text("Default").tag(KodaProfile.Picture.drawn)
                     Text("Photo").tag(KodaProfile.Picture.photo)
-                    if profile.accountPhoto != nil { Text("Google").tag(KodaProfile.Picture.account) }
+                    if profile.accountPhoto != nil { Text("YouTube").tag(KodaProfile.Picture.account) }
                 }
                 .pickerStyle(.segmented)
                 .listRowBackground(Color.clear)
                 .listRowInsets(EdgeInsets())
                 switch profile.picture {
                 case .drawn:
-                    AvatarEditor(avatar: $avatar)
-                        .padding(.vertical, 6)
-                        .listRowBackground(Color.clear.musicGlass(18))
+                    EmptyView()
                 case .photo:
                     PhotosPicker(app.profilePhotos.photo(for: profile) == nil ? "Choose Photo…" : "Choose Another Photo…",
                                  selection: $photo, matching: .images)
                 case .account:
-                    Text("Your Google account's picture. It changes when you change it on Google.")
+                    Text("Uses your YouTube profile picture.")
                         .font(.scaled(.footnote))
                         .foregroundStyle(.secondary)
                 }
@@ -200,12 +99,11 @@ struct ProfileEditorView: View {
                 }
             }
         }
-        .onChange(of: avatar) { _, avatar in app.roster.update(profileID) { $0.avatar = avatar } }
         .onChange(of: photo) { _, item in
             guard let item else { return }
             Task {
                 let data = try? await item.loadTransferable(type: Data.self)
-                app.profilePhotos.setPhoto(data, for: profileID)
+                if let data { app.profilePhotos.setPhoto(data, for: profileID) }
                 photo = nil
             }
         }
@@ -275,16 +173,11 @@ private struct AccountSection: View {
 
 // MARK: - Adding a profile
 
-/// A new profile: signed in to YouTube Music, or kept on this device with a name and a face.
+/// A new profile: signed in to YouTube Music, or kept on this device with a local name.
 struct AddProfileView: View {
     @Environment(AppModel.self) private var app
     @Environment(\.dismiss) private var dismiss
     @State private var name = ""
-    @State private var avatar: KodaAvatar = {
-        var avatar = KodaAvatar.random()
-        avatar.symbol = "waveform"
-        return avatar
-    }()
     @State private var makesLocal = false
     @FocusState private var nameFocused: Bool
 
@@ -309,7 +202,7 @@ struct AddProfileView: View {
                 }
             }
         }
-        .presentationDetents(makesLocal ? [.large] : [.medium, .large])
+        .presentationDetents([.large])
         .frame(minWidth: Platform.isMac ? 460 : nil, minHeight: Platform.isMac ? 520 : nil)
     }
 
@@ -367,7 +260,7 @@ struct AddProfileView: View {
         Form {
             Section {
                 VStack(spacing: 12) {
-                    KodaAvatarView(avatar: avatar, size: 112)
+                    GlassPortrait(size: 96)
                     TextField("Name", text: $name)
                         .font(.scaled(.title2).weight(.semibold))
                         .multilineTextAlignment(.center)
@@ -378,11 +271,8 @@ struct AddProfileView: View {
                 .frame(maxWidth: .infinity)
                 .listRowBackground(Color.clear)
             }
-            Section("Avatar") {
-                AvatarEditor(avatar: $avatar)
-                    .padding(.vertical, 6)
-            }
         }
+        .musicCanvas()
         .onAppear { nameFocused = true }
     }
 
@@ -390,7 +280,6 @@ struct AddProfileView: View {
         let trimmed = name.trimmingCharacters(in: .whitespaces)
         guard !trimmed.isEmpty else { return }
         let profile = app.roster.addDeviceProfile(named: trimmed)
-        app.roster.update(profile.id) { $0.avatar = avatar }
         app.switchProfile(to: profile.id)
         dismiss()
     }
@@ -398,7 +287,7 @@ struct AddProfileView: View {
 
 // MARK: - Every profile
 
-/// All profiles as a grid of faces, as the TV app and streaming services ask "who's
+/// All profiles as a grid of portraits, as the TV app and streaming services ask "who's
 /// listening?": a tap switches, Edit opens one to change or delete.
 struct ProfilesGrid: View {
     @Environment(AppModel.self) private var app

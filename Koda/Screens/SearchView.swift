@@ -195,6 +195,7 @@ struct SearchView: View {
             }
         }
         .listStyle(.plain)
+        .musicCanvas()
     }
 
     private var landing: some View {

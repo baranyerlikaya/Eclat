@@ -29,7 +29,7 @@ struct SettingsView: View {
                         }
                     }
                 } footer: {
-                    Text("Transfer your library using an encrypted file and a separate key.")
+                    Text("Pair two devices for automatic library updates or transfer an encrypted file.")
                 }
 
                 Section {

@@ -55,7 +55,7 @@ struct HistoryView: View {
                         .listRowInsets(EdgeInsets(top: 0, leading: 20, bottom: 0, trailing: 12))
                         .swipeActions(edge: .leading) {
                             Button("Play Next", systemImage: "text.line.first.and.arrowtriangle.forward") { player.playNext([event.song]) }
-                                .tint(.indigo)
+                                .tint(Color(white: 0.22))
                         }
                         .swipeActions(edge: .trailing) {
                             Button("Remove", systemImage: "trash", role: .destructive) {
@@ -67,6 +67,7 @@ struct HistoryView: View {
             }
         }
         .listStyle(.plain)
+        .musicCanvas()
         .overlay {
             if library.history.isEmpty { emptyState }
         }

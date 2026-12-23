@@ -9,6 +9,7 @@ final class AppModel {
     let music: YouTubeMusic
     let player: Player
     let library: Library
+    let relay = LibraryRelay()
     let lyrics = LyricsClient()
     /// Animated album covers; the loops live in Caches, which the system may clear.
     let motionArtwork: MotionArtwork
@@ -314,6 +315,7 @@ final class AppModel {
             keeper.open(folder: roster.folder(for: nextID))
         }
         guard deleted else { return }
+        relay.forget(id)
         LegacyProfileKeys.delete(id)
         forgetVideoState()
         Snapshot.remove("home-\(id.uuidString)")

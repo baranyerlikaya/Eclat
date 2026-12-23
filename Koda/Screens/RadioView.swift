@@ -222,7 +222,7 @@ private struct OfflineRadio: View {
                 Image(systemName: "shuffle").padding(.trailing, 12)
             }
             .padding(10)
-            .musicGlass(26)
+            .musicGlass(26, artwork: songs.first?.artwork)
         }
         .buttonStyle(MusicPress())
     }
@@ -301,7 +301,7 @@ private struct StationCard<Cover: View>: View {
                     .padding(.horizontal, 10)
                     .padding(.bottom, 12)
             }
-            .musicGlass(22, glow: true)
+            .musicGlass(22)
             .contentShape(.rect)
         }
         .buttonStyle(MusicPress())

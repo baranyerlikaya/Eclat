@@ -26,6 +26,7 @@ struct TasteArtistsPage: View {
         }
         .searchable(text: $taste.query, prompt: "Find an Artist")
         .task(id: taste.query) { await taste.search() }
+        .musicCanvas()
         .safeAreaBar(edge: .bottom) {
             VStack(spacing: 8) {
                 if !taste.picked.isEmpty {
@@ -161,6 +162,7 @@ struct TasteGenresPage: View {
             .frame(maxWidth: 620)
             .frame(maxWidth: .infinity)
         }
+        .musicCanvas()
         .safeAreaBar(edge: .bottom) {
             OnboardingButton(taste.genres.isEmpty ? "Skip Genres" : "Continue", action: next)
         }
@@ -194,7 +196,8 @@ private struct GenreChip: View {
             .padding(.horizontal, 16)
             .padding(.vertical, 10)
             .foregroundStyle(isOn ? AnyShapeStyle(.white) : AnyShapeStyle(.primary))
-            .background(isOn ? AnyShapeStyle(Color(white: 0.26)) : AnyShapeStyle(.fill.tertiary), in: .capsule)
+            .background(isOn ? Color.black : Color.clear, in: Capsule())
+            .musicGlass(80)
             .contentShape(.capsule)
         }
         .buttonStyle(.plain)
@@ -266,43 +269,24 @@ struct TasteDeckPage: View {
     @Environment(\.accessibilityReduceMotion) private var reduceMotion
     @State private var drag: CGSize = .zero
     @State private var answers = 0
-    /// The room the cards have, so a card is as wide as its square cover can be.
-    @State private var cardArea: CGSize = .zero
-    /// The card's text and padding under the cover: reason, two lines of title, artist.
+    @Environment(\.dynamicTypeSize) private var typeSize
+    /// Space for the song details and the insets below the cover.
     @ScaledMetric(relativeTo: .title2) private var textAllowance: CGFloat = 156
-
-    /// The cover fills the card's width, so the card is no wider than the height left for the
-    /// cover; otherwise a square fitted to a short screen sat in a wider card with a gap beside it.
-    private var cardWidth: CGFloat {
-        guard cardArea != .zero else { return 0 }
-        return max(160, min(cardArea.width, cardArea.height - textAllowance - 14))
-    }
 
     private static let threshold: CGFloat = 110
 
     var body: some View {
-        VStack(spacing: 22) {
-            OnboardingHeader(title: "Keep What You Like",
-                             detail: "Swipe right to keep a song, left to skip it.")
-            if taste.isLoadingDeck || (taste.deck.isEmpty && taste.current == nil && answers == 0) {
-                ProgressView("Finding songs for you…")
-                    .frame(maxHeight: .infinity)
-            } else if let card = taste.current {
-                Text("\(taste.deckIndex + 1) of \(taste.deck.count)")
-                    .font(.scaled(.subheadline).monospacedDigit())
-                    .foregroundStyle(.secondary)
-                    .contentTransition(.numericText())
-                cards(top: card)
-                    .frame(width: cardWidth)
-                    .frame(maxWidth: .infinity, maxHeight: .infinity)
-                    .onGeometryChange(for: CGSize.self) { $0.size } action: { cardArea = $0 }
-                controls
+        GeometryReader { area in
+            let room = min(440, area.size.width - 48, area.size.height - textAllowance - 248)
+            let scroll = room < 190 || typeSize.isAccessibilitySize
+            let width = max(1, min(area.size.width - 48, scroll ? 280 : room))
+            ScrollView {
+                deck(width)
+                    .frame(minHeight: area.size.height)
             }
+            .scrollBounceBehavior(.basedOnSize)
         }
-        .padding(.horizontal, 24)
-        .padding(.bottom, 16)
-        .frame(maxWidth: 520)
-        .frame(maxWidth: .infinity)
+        .musicCanvas()
         .toolbar {
             ToolbarItem(placement: .cancellationAction) {
                 Button("Skip Setup", action: skip)
@@ -323,6 +307,7 @@ struct TasteDeckPage: View {
         .onKeyPress(.rightArrow) { answer(.keep); return .handled }
         .task {
             await taste.buildDeck()
+            guard !Task.isCancelled else { return }
             if taste.deck.isEmpty { next() } else { preview.play(taste.current?.song, pausing: player) }
         }
         .onChange(of: taste.deckIndex) {
@@ -334,6 +319,30 @@ struct TasteDeckPage: View {
             preview.play(card.song, pausing: player)
         }
         .onDisappear { preview.stop() }
+    }
+
+    private func deck(_ cardWidth: CGFloat) -> some View {
+        VStack(spacing: 16) {
+            OnboardingHeader(title: "Keep What You Like",
+                             detail: "Swipe right to keep a song, left to skip it.")
+            if taste.isLoadingDeck || (taste.deck.isEmpty && taste.current == nil && answers == 0) {
+                ProgressView("Finding songs for you…")
+                    .frame(maxHeight: .infinity)
+            } else if let card = taste.current {
+                Text("\(taste.deckIndex + 1) of \(taste.deck.count)")
+                    .font(.scaled(.subheadline).monospacedDigit())
+                    .foregroundStyle(.secondary)
+                    .contentTransition(.numericText())
+                cards(top: card)
+                    .frame(width: cardWidth)
+                    .frame(maxWidth: .infinity, maxHeight: .infinity)
+                controls
+            }
+        }
+        .padding(.horizontal, 24)
+        .padding(.bottom, 16)
+        .frame(maxWidth: 520)
+        .frame(maxWidth: .infinity)
     }
 
     private func cards(top card: TasteModel.Card) -> some View {
@@ -351,10 +360,18 @@ struct TasteDeckPage: View {
                 .overlay(alignment: .topTrailing) { stamp("xmark").opacity(Double(max(0, -drag.width) / Self.threshold)) }
                 .offset(drag)
                 .rotationEffect(.degrees(reduceMotion ? 0 : Double(drag.width / 22)), anchor: .bottom)
-                .gesture(
-                    DragGesture()
-                        .onChanged { drag = $0.translation }
+                .simultaneousGesture(
+                    DragGesture(minimumDistance: 16)
+                        .onChanged { value in
+                            if abs(value.translation.width) > abs(value.translation.height) {
+                                drag = CGSize(width: value.translation.width, height: value.translation.height * 0.2)
+                            }
+                        }
                         .onEnded { value in
+                            guard abs(value.translation.width) > abs(value.translation.height) else {
+                                withAnimation(.snappy) { drag = .zero }
+                                return
+                            }
                             let width = value.predictedEndTranslation.width
                             if width > Self.threshold * 1.4 || value.translation.width > Self.threshold {
                                 fly(.keep, toward: 1)
@@ -455,7 +472,7 @@ private struct DeckCardView: View {
             .frame(maxWidth: .infinity, alignment: .leading)
         }
         .padding(14)
-        .musicGlass(34)
+        .musicGlass(34, artwork: state == .waiting ? nil : card.song.artwork)
     }
 }
 

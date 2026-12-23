@@ -66,6 +66,7 @@ struct LibrarySearchResults: View {
             }
         }
         .listStyle(.plain)
+        .musicCanvas()
         .scrollDismissesKeyboard(.immediately)
         .overlay {
             if found.isEmpty {

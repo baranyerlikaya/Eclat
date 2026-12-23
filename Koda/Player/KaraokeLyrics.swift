@@ -336,7 +336,7 @@ private struct InterludeDots: View {
     @Environment(\.accessibilityReduceMotion) private var reduceMotion
 
     var body: some View {
-        TimelineView(.animation(paused: reduceMotion)) { context in
+        TimelineView(.animation(minimumInterval: 1.0 / 24, paused: reduceMotion)) { context in
             let t = context.date.timeIntervalSinceReferenceDate
             let breath = reduceMotion ? 1 : 1 + 0.08 * sin(t * 2.6)
             // The group shrinks away over the last moment so the next line takes its place.
@@ -445,10 +445,9 @@ struct LyricRow: View {
         .padding(voice == .duet ? .leading : .trailing, style.duetSides && hasDuet && voice != .together ? 44 : 0)
         // One layer before it fades: in the Mac's side panel the text is blended with the panel
         // behind it, and line by line that blend ignored the fade, so the lines either side of the
-        // sung one (the only ones without a blur, which flattens them too) stayed fully lit.
+        // sung one stayed fully lit.
         .compositingGroup()
         .opacity(isCurrent ? 1 : contrast == .increased ? 0.82 : distance <= 1 ? 0.64 : 0.46)
-        .blur(radius: contrast == .increased || distance < 3 ? 0 : 0.55)
         .scaleEffect(isCurrent || reduceMotion || !style.motion ? 1 : 0.95, anchor: UnitPoint(x: voice == .duet ? 1 : voice == .together ? 0.5 : 0, y: 0.5))
         .animation(reduceMotion || !style.motion ? nil : .spring(response: 0.42, dampingFraction: 0.78), value: isCurrent)
         .accessibilityElement(children: .ignore)
@@ -469,7 +468,7 @@ private struct KaraokeLine: View {
     private var motion: Bool { style.motion && !reduceMotion }
 
     var body: some View {
-        TimelineView(.animation(paused: !player.wantsToPlay)) { context in
+        TimelineView(.animation(minimumInterval: 1.0 / 30, paused: !player.wantsToPlay)) { context in
             let time = player.position(at: context.date) + SyncedLyrics.lead - offset
             VStack(alignment: alignment, spacing: 6) {
                 WordFlow(alignment: alignment, spacing: style.spacing) {

@@ -333,9 +333,9 @@ private struct MacProfilePane: View {
             .padding(12)
             MacSettingsRow(title: "Picture") {
                 Picker("Picture", selection: Binding(get: { profile.picture }, set: { picture in app.roster.update(id) { $0.picture = picture } })) {
-                    Text("Avatar").tag(KodaProfile.Picture.drawn)
+                    Text("Default").tag(KodaProfile.Picture.drawn)
                     Text("Photo").tag(KodaProfile.Picture.photo)
-                    if profile.accountPhoto != nil { Text("Google").tag(KodaProfile.Picture.account) }
+                    if profile.accountPhoto != nil { Text("YouTube").tag(KodaProfile.Picture.account) }
                 }
                 .pickerStyle(.segmented)
                 .labelsHidden()
@@ -343,8 +343,7 @@ private struct MacProfilePane: View {
             }
             switch profile.picture {
             case .drawn:
-                AvatarEditor(avatar: Binding(get: { profile.avatar }, set: { avatar in app.roster.update(id) { $0.avatar = avatar } }), swatch: 40)
-                    .padding(12)
+                EmptyView()
             case .photo:
                 MacSettingsRow(title: "Photo") {
                     PhotosPicker(app.profilePhotos.photo(for: profile) == nil ? "Choose Photo…" : "Choose Another…", selection: $photo, matching: .images)

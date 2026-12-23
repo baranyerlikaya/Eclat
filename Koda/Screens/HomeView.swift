@@ -621,7 +621,7 @@ struct MixHero: View {
             }
             .padding(Self.padding)
             .frame(maxWidth: .infinity, alignment: .leading)
-            .musicGlass(Self.cornerRadius, glow: true)
+            .musicGlass(Self.cornerRadius, artwork: mix.songs.first?.artwork)
             .contentShape(shape)
         }
         .buttonStyle(PressReporting(isPressed: $isPressed))
@@ -665,7 +665,7 @@ struct MixHero: View {
                 ForEach(covers.indices, id: \.self) { index in
                     // Opaque under the image, so a cover still loading hides the one behind it.
                     ArtworkView(artwork: covers[index], size: coverSize, cornerRadius: 12)
-                        .background(Color(white: 0.22), in: shape)
+                        .background(Color.black, in: shape)
                         .shadow(color: .black.opacity(0.22), radius: 8, y: 4)
                         .rotationEffect(.degrees(reduceMotion ? 0 : Double(index - 1) * (isPressed ? 2 : 8)))
                         .offset(y: reduceMotion || isPressed || index != 1 ? 0 : -5)
