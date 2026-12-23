@@ -331,22 +331,6 @@ struct NowPlayingView: View {
             // the moment sound starts. Nothing is drawn over the art itself.
             .clipShape(.rect(cornerRadius: radius, style: .continuous))
             .shadow(color: .black.opacity(big ? (isLoadingSong ? 0.2 : 0.35) : 0.25), radius: big ? 14 : 6, y: big ? 9 : 3)
-            .background {
-                if big, player.current?.artwork != nil {
-                    CoverGlow(palette: paletteModel.palette, radius: radius)
-                        .opacity(hasSquareArt ? 0.22 : (panel == .lyrics ? 0.35 : 0.54))
-                        .opacity(player.wantsToPlay ? 1 : 0.48)
-                        .opacity(reduceMotion || lowPower ? 0.68 : 1)
-                        .keyframeAnimator(initialValue: Double.zero, trigger: player.current?.id) { light, burst in
-                            light.scaleEffect(1 + burst * 0.065).brightness(burst * 0.08)
-                        } keyframes: { _ in
-                            CubicKeyframe(reduceMotion || lowPower || !big ? 0.0 : 1.0, duration: 0.23)
-                            CubicKeyframe(0.0, duration: 0.82)
-                        }
-                        .animation(reduceMotion ? nil : .smooth(duration: 0.65), value: hasSquareArt)
-                        .animation(reduceMotion ? nil : .smooth(duration: 0.5), value: player.wantsToPlay)
-                }
-            }
             // The cover breathes back when paused, like a record lifted off.
             .scaleEffect(big && !reduceMotion ? (player.wantsToPlay ? (isLoadingSong ? 0.93 : 1) : 0.88) : 1)
             .animation(MusicMotion.settle, value: player.wantsToPlay)
@@ -469,7 +453,7 @@ struct NowPlayingView: View {
     }
 }
 
-/// Tint only the top of the title glyphs when the first stream passes below the cover.
+/// Tint only the top of the title glyphs as the background changes.
 private struct TitleReflection: View {
     let color: Color
     let flash: Double
@@ -485,6 +469,30 @@ private struct TitleReflection: View {
         }
         .allowsHitTesting(false)
         .accessibilityHidden(true)
+    }
+}
+
+/// Two broad pools move independently in window coordinates. Neither light
+/// depends on the size or position of the artwork or on the selected panel.
+private struct AmbientLight: View {
+    let colors: [Color]
+    let time: TimeInterval
+
+    var body: some View {
+        let x = 0.46 + 0.36 * sin(time)
+        let y = 0.40 + 0.29 * cos(time * 0.71)
+        let blend = 0.5 + 0.5 * sin(time * 0.85)
+        ZStack {
+            EllipticalGradient(colors: [colors[0], .clear], center: UnitPoint(x: x, y: y),
+                               startRadiusFraction: 0, endRadiusFraction: 0.74)
+                .opacity(0.11 + 0.14 * blend)
+            EllipticalGradient(colors: [colors[1], colors[2].opacity(0.52), .clear],
+                               center: UnitPoint(x: 0.52 + 0.40 * cos(time * 0.76),
+                                                 y: 0.56 + 0.32 * sin(time * 1.08)),
+                               startRadiusFraction: 0, endRadiusFraction: 0.69)
+                .opacity(0.24 - 0.13 * blend)
+        }
+        .allowsHitTesting(false)
     }
 }
 
@@ -524,11 +532,8 @@ private struct MeshBackground: View {
                     }
                     .animation(reduceMotion ? nil : .smooth(duration: 0.6), value: sideVideo)
                     .overlay {
-                        RadialGradient(colors: [palette == .fallback ? Color.white : palette.accent, .clear],
-                                       center: UnitPoint(x: 0.45 + 0.23 * cos(t * 0.82),
-                                                         y: 0.43 + 0.23 * sin(t * 0.57)),
-                                       startRadius: 0, endRadius: 460)
-                            .opacity(subdued ? 0.06 : 0.13)
+                        AmbientLight(colors: palette.lights, time: t)
+                            .opacity(subdued ? 0.44 : 1)
                             .animation(reduceMotion ? nil : .smooth(duration: 0.6), value: subdued)
                     }
                     .overlay {

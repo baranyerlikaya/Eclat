@@ -95,8 +95,8 @@ struct SyncedLyrics: View {
         }
     }
 
-    /// Lead the audio slightly so a line lights up as it is sung, not after.
-    static let lead: TimeInterval = 0.15
+    /// Compensate for the 100 ms row polling interval only.
+    private static let lead: TimeInterval = 0.05
     /// How far past the panel's sides the lyrics may draw: Now Playing's own side margin.
     static let bleed: CGFloat = 24
 
@@ -492,11 +492,11 @@ private struct KaraokeLine: View {
 
     @Environment(\.playerLowPower) private var lowPower
     @Environment(\.scenePhase) private var phase
-    private var motion: Bool { style.motion && !reduceMotion && !lowPower }
+    private var motion: Bool { style.motion && !reduceMotion }
 
     var body: some View {
-        TimelineView(.animation(minimumInterval: motion ? nil : 1.0 / 30, paused: !player.wantsToPlay || phase != .active)) { context in
-            let time = player.position(at: context.date) + SyncedLyrics.lead - offset
+        TimelineView(.animation(minimumInterval: motion && !lowPower ? nil : 1.0 / 30, paused: !player.wantsToPlay || phase != .active)) { context in
+            let time = player.position(at: context.date) - offset
             VStack(alignment: alignment, spacing: 6) {
                 WordFlow(alignment: alignment, spacing: style.spacing) {
                     ForEach(Array(line.words.enumerated()), id: \.offset) { _, word in
@@ -518,6 +518,22 @@ private struct KaraokeLine: View {
     }
 }
 
+/// Keep a sustained note bright until its release, independent of frame rate
+/// and seek history. Very short syllables retain just the regular fill.
+nonisolated enum VocalHold {
+    static func strength(elapsed: Double, duration: Double) -> Double {
+        guard duration > 0.32, elapsed > 0, elapsed < duration else { return 0 }
+        func smooth(_ value: Double) -> Double {
+            let x = min(1, max(0, value))
+            return x * x * (3 - 2 * x)
+        }
+        let weight = smooth((duration - 0.32) / 0.48)
+        let attack = smooth(elapsed / min(0.4, duration * 0.48))
+        let release = smooth((duration - elapsed) / min(0.22, duration * 0.28))
+        return weight * attack * release
+    }
+}
+
 /// One word: unsung it is dim; as it is sung the bright copy is revealed from the
 /// left edge with a soft front, so the fill moves through the word with the voice.
 private struct KaraokeWord: View {
@@ -531,16 +547,12 @@ private struct KaraokeWord: View {
 
     /// How long a word takes to rise, in seconds; it keeps rising after the next word starts, so a line moves as a ripple.
     private static let riseDuration: TimeInterval = 0.65
-    /// Notes held longer than this start to swell, fully by twice as long.
-    private static let sustainStart: TimeInterval = 0.6
-
     var body: some View {
         let fill = min(1, max(0, (time - word.start) / word.duration))
         let rise = min(1, max(0, (time - word.start) / Self.riseDuration))
         // Ease out: quick at first, settling gently.
         let eased = 1 - pow(1 - rise, 3)
-        let sustainStrength = swells ? min(1, max(0, (word.duration - Self.sustainStart) / Self.sustainStart)) : 0
-        let sustain = sustainStrength * sin(.pi * fill)
+        let sustain = swells ? VocalHold.strength(elapsed: time - word.start, duration: word.duration) : 0
         // Brief overlaps bridge adjacent syllables, including very short words.
         let enter = min(1, max(0, (time - word.start + 0.09) / 0.15))
         let leave = min(1, max(0, (word.end - time + 0.18) / 0.21))
@@ -565,12 +577,12 @@ private struct KaraokeWord: View {
                         }
                     }
                     // Only the revealed glyphs cast light. Empty space stays transparent.
-                    .shadow(color: .white.opacity((0.27 + 0.11 * sustain) * energy),
-                            radius: 2.4 + 2.6 * sustain)
+                    .shadow(color: .white.opacity((0.27 + 0.46 * sustain) * energy),
+                            radius: 2.4 + 3.6 * sustain)
             }
             // Stretch the ink, keeping the measured word width stable during a hold.
-            .scaleEffect(x: 1 + 0.037 * sustain, y: 1 + 0.105 * sustain, anchor: .bottom)
-            .offset(y: -lift * eased)
+            .scaleEffect(x: 1 + 0.075 * sustain, y: 1 + 0.18 * sustain, anchor: .bottom)
+            .offset(y: -lift * (eased + sustain * 0.65))
     }
 }
 
