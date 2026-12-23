@@ -61,6 +61,13 @@ struct SettingsView: View {
                                 .foregroundStyle(.secondary)
                         }
                     }
+                    if player.soundstage {
+                        Picker("Stereo Width", selection: $player.wideSoundstage) {
+                            Text("Natural").tag(false)
+                            Text("Wide").tag(true)
+                        }
+                        .pickerStyle(.segmented)
+                    }
                     Toggle(isOn: $player.autoplay) {
                         SettingLabel("Autoplay", systemImage: "infinity")
                     }
