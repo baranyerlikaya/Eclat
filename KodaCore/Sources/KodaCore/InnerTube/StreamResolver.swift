@@ -14,6 +14,7 @@ public struct ResolvedStream: Sendable, Equatable {
     public var expiresAt: Date?
     /// The lighter format Data Saver picked: never kept as the song's file, which should be the best one.
     public var isDataSaver = false
+    var sourceBitrate: Int? = nil
 
     func isFresh(at now: Date = Date()) -> Bool {
         guard let expiresAt else { return true }
@@ -280,7 +281,8 @@ actor StreamResolver {
             duration: durationMs.map { $0 / 1000 } ?? root["videoDetails"]["lengthSeconds"].double,
             loudnessDb: best["loudnessDb"].double,
             expiresAt: expire,
-            isDataSaver: quality == .dataSaver)
+            isDataSaver: quality == .dataSaver,
+            sourceBitrate: rate(best) > 0 ? rate(best) : nil)
     }
 
     private static func nonce(_ length: Int) -> String {
