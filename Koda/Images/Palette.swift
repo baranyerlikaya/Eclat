@@ -22,7 +22,7 @@ struct Palette: Equatable, Sendable {
 }
 
 enum PaletteExtractor {
-    static func palette(for image: PlatformImage) -> Palette {
+    static func palette(for image: PlatformImage, videoThumbnail: Bool = false) -> Palette {
         guard let cg = image.cgImage else { return .fallback }
         // The cover drawn into 3×3 pixels averages each region of it.
         var pixels = [UInt8](repeating: 0, count: 9 * 4)
@@ -30,7 +30,13 @@ enum PaletteExtractor {
             guard let ctx = CGContext(data: buffer.baseAddress, width: 3, height: 3, bitsPerComponent: 8, bytesPerRow: 12,
                                       space: CGColorSpaceCreateDeviceRGB(), bitmapInfo: CGImageAlphaInfo.premultipliedLast.rawValue) else { return false }
             ctx.interpolationQuality = .medium
-            ctx.draw(cg, in: CGRect(x: 0, y: 0, width: 3, height: 3))
+            // Match ArtworkView's square crop, excluding black bars on video thumbnails.
+            let width = CGFloat(cg.width), height = CGFloat(cg.height)
+            let side = min(width, height)
+            let scale = 3 / (videoThumbnail && abs(width / height - 4.0 / 3.0) < 0.02 ? side * 0.75 : side)
+            let rect = CGRect(x: (3 - width * scale) / 2, y: (3 - height * scale) / 2,
+                              width: width * scale, height: height * scale)
+            ctx.draw(cg, in: rect)
             return true
         }
         guard drawn else { return .fallback }
@@ -72,15 +78,23 @@ enum PaletteExtractor {
 final class PaletteModel {
     private(set) var palette: Palette = .fallback
     private var loadedFor: URL?
+    @ObservationIgnored private var requested: URL?
     /// The size a cover is read at for its colours; what's fetched ahead for them asks the same.
     nonisolated static let pixels = 200
 
     func load(_ artwork: Artwork?) async {
-        guard let url = artwork?.url(pixels: Self.pixels), url != loadedFor else { return }
-        loadedFor = url
-        guard let image = await ImagePipeline.shared.image(url, pixels: Self.pixels) else { return }
-        let next = PaletteExtractor.palette(for: image)
-        guard loadedFor == url else { return }
-        withAnimation(.easeInOut(duration: 0.6)) { palette = next }
+        let url = artwork?.url(pixels: Self.pixels)
+        requested = url
+        if let url, url == loadedFor { return }
+        var next = Palette.fallback
+        var success = false
+        if let url, let image = await ImagePipeline.shared.image(url, pixels: Self.pixels) {
+            guard requested == url, !Task.isCancelled else { return }
+            next = PaletteExtractor.palette(for: image, videoThumbnail: url.host()?.contains("ytimg.com") == true)
+            success = true
+        }
+        guard requested == url, !Task.isCancelled else { return }
+        loadedFor = success ? url : nil
+        withAnimation(.easeInOut(duration: 0.8)) { palette = next }
     }
 }

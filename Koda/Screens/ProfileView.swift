@@ -78,29 +78,28 @@ struct ProfileView: View {
     @State private var editing = false
     @State private var showsSettings = false
 
+    @State private var month = false
+    @State private var artists = false
+    @Environment(\.accessibilityReduceMotion) private var reduceMotion
+    @Environment(\.accessibilityReduceTransparency) private var opaque
+
     var body: some View {
-        let summary = ListeningSummary(library: library, days: 7)
+        let summary = ListeningSummary(library: library, days: month ? 30 : 7)
         NavigationStack {
             ScrollView {
-                VStack(spacing: 18) {
+                VStack(spacing: 22) {
                     header(summary)
-                    tiles(summary)
-                    WeekChart(days: summary.days)
-                    NavigationLink(value: Platform.isMac ? Route.stats : Route.recap(nil)) {
-                        HStack(spacing: 12) {
-                            Label(Platform.isMac ? "All Listening Stats" : "Your Recap",
-                                  systemImage: Platform.isMac ? "chart.bar.xaxis" : "sparkles.rectangle.stack")
-                                .font(.scaled(.body).weight(.semibold))
-                            Spacer()
-                            Image(systemName: "chevron.right").font(.footnote.bold()).foregroundStyle(.secondary)
-                        }
-                        .padding(18)
-                        .profileGlass()
+                    if !library.dailyListening.isEmpty || !summary.topSongs.isEmpty {
+                        WeekChart(days: summary.days, period: $month)
+                            .id(app.roster.activeID)
+                    } else {
+                        ContentUnavailableView("Your listening history", systemImage: "waveform",
+                                               description: Text("Play a song to see your daily listening time here."))
+                            .profileGlass(24)
                     }
-                    .buttonStyle(MusicPress())
-                    topSongs(summary)
-                    topArtists(summary)
-                    VStack(alignment: .leading, spacing: 12) {
+                    recap(summary)
+                    favorites(summary)
+                    VStack(alignment: .leading, spacing: 14) {
                         SectionHeader(title: "Profiles")
                         ProfilesGrid()
                     }
@@ -108,7 +107,9 @@ struct ProfileView: View {
                 .frame(maxWidth: 720)
                 .padding(.horizontal, 18)
                 .padding(.vertical, 16)
+                .frame(maxWidth: .infinity)
             }
+            .musicCanvas()
             .routeDestinations()
             .navigationTitle("Profile")
             .scrollEdgeEffectStyle(.soft, for: .all)
@@ -122,6 +123,7 @@ struct ProfileView: View {
                 ToolbarItem(placement: .confirmationAction) {
                     Button("Done", systemImage: "checkmark") { dismiss() }
                 }
+                .sharedBackgroundVisibility(.hidden)
             }
             #endif
             .sheet(isPresented: $showsSettings) { SettingsView().appEnvironment(app) }
@@ -129,90 +131,121 @@ struct ProfileView: View {
         }
     }
 
-    // MARK: Header
-
     private func header(_ summary: ListeningSummary) -> some View {
         let profile = app.roster.active
-        return Button { editing = true } label: {
-            VStack(alignment: .leading, spacing: 18) {
-                HStack(spacing: 16) {
-                    ProfileAvatar(profile: profile, size: 72)
-                        .overlay { Circle().strokeBorder(.white.opacity(0.25), lineWidth: 1) }
-                        .shadow(color: .black.opacity(0.15), radius: 8, y: 4)
-                    VStack(alignment: .leading, spacing: 4) {
-                        Text(profile.displayName)
-                            .font(.scaled(.title2).bold())
-                            .lineLimit(2)
-                            .minimumScaleFactor(0.8)
-                        Text(profile.subtitle)
-                            .font(.scaled(.subheadline))
-                            .foregroundStyle(profile.isExpired ? .red : .secondary)
-                            .lineLimit(2)
-                    }
-                    .frame(maxWidth: .infinity, alignment: .leading)
-                    Image(systemName: "pencil")
-                        .font(.body.weight(.medium))
-                        .foregroundStyle(.secondary)
-                }
-                Divider()
-                if let first = summary.firstPlayed {
-                    Label("Listening since \(first.formatted(.dateTime.month(.wide).year()))",
-                          systemImage: "waveform")
+        let layout = textSize.isAccessibilitySize ? AnyLayout(VStackLayout(spacing: 16)) : AnyLayout(HStackLayout(spacing: 4))
+        return VStack(spacing: 20) {
+            Button { editing = true } label: {
+                VStack(spacing: 6) {
+                    ProfileAvatar(profile: profile, size: 96)
+                        .overlay { Circle().strokeBorder(.white.opacity(0.38), lineWidth: 1) }
+                        .shadow(color: .black.opacity(0.2), radius: 12, y: 6)
+                        .padding(.bottom, 8)
+                    Text(profile.displayName)
+                        .font(.scaled(.largeTitle).bold())
+                        .minimumScaleFactor(0.75)
+                    Text(profile.subtitle)
                         .font(.scaled(.subheadline))
-                        .foregroundStyle(.secondary)
-                } else {
-                    Text("Play a song to start your listening history.")
-                        .font(.scaled(.subheadline)).foregroundStyle(.secondary)
+                        .foregroundStyle(profile.isExpired ? .red : .secondary)
+                    if let first = summary.firstPlayed {
+                        Text("Listening since \(first.formatted(.dateTime.month(.wide).year()))")
+                            .font(.scaled(.caption)).foregroundStyle(.secondary)
+                    }
+                }
+                .multilineTextAlignment(.center)
+                .frame(maxWidth: .infinity)
+                .overlay(alignment: .topTrailing) {
+                    Image(systemName: "pencil").font(.body.weight(.medium))
                 }
             }
-            .multilineTextAlignment(.leading)
-            .padding(20)
-            .profileGlass(28)
+            .buttonStyle(MusicPress())
+            .accessibilityHint("Edit Profile")
+            Divider()
+            layout {
+                metric(summary.streak, "Day streak")
+                NavigationLink(value: Route.history) { metric(summary.totalPlays, "Plays") }
+                    .accessibilityHint("Listening history")
+                NavigationLink(value: Route.songs(title: "Liked Songs", source: .liked)) {
+                    metric(library.liked.count, "Liked songs")
+                }
+            }
+            .buttonStyle(MusicPress())
+        }
+        .padding(22)
+        .profileGlass(32)
+        .background {
+            if !opaque, let cover = summary.topSongs.first?.song.artwork {
+                Color.clear.overlay {
+                    ArtworkView(artwork: cover, size: 120, fillsFrame: true)
+                        .saturation(0.45).blur(radius: 34).opacity(0.28)
+                }
+                .mask(LinearGradient(colors: [.white, .clear], startPoint: .top, endPoint: .bottom))
+                .clipShape(.rect(cornerRadius: 32))
+            }
+        }
+    }
+
+    private func metric(_ number: Int, _ title: LocalizedStringKey) -> some View {
+        VStack(spacing: 4) {
+            Text(number.formatted()).font(.scaled(.title2).bold().monospacedDigit())
+                .lineLimit(1).minimumScaleFactor(0.65).contentTransition(.numericText())
+            Text(title).font(.scaled(.caption)).foregroundStyle(.secondary)
+        }
+        .frame(maxWidth: .infinity)
+        .accessibilityElement(children: .combine)
+    }
+
+    private func recap(_ summary: ListeningSummary) -> some View {
+        NavigationLink(value: Platform.isMac ? Route.stats : Route.recap(nil)) {
+            HStack(spacing: 16) {
+                if summary.topSongs.isEmpty {
+                    Image(systemName: "waveform").font(.title2)
+                } else {
+                    ZStack {
+                        ForEach(Array(summary.topSongs.prefix(3).enumerated().reversed()), id: \.element.song.id) { index, stat in
+                            ArtworkView(artwork: stat.song.artwork, size: 46, cornerRadius: 7)
+                                .rotationEffect(.degrees(Double(index) * 9 - 6))
+                                .offset(x: CGFloat(index) * 8)
+                                .shadow(color: .black.opacity(0.22), radius: 3, y: 2)
+                        }
+                    }
+                    .padding(.trailing, 16)
+                }
+                Text(Platform.isMac ? "All Listening Stats" : "Your Recap").font(.scaled(.headline))
+                Spacer(minLength: 0)
+                Image(systemName: "chevron.right").font(.footnote.bold()).foregroundStyle(.secondary)
+            }
+            .padding(18)
+            .profileGlass(22)
         }
         .buttonStyle(MusicPress())
-        .accessibilityHint("Edit Profile")
     }
-
-    private func tiles(_ summary: ListeningSummary) -> some View {
-        let columns = Array(repeating: GridItem(.flexible(), spacing: 12), count: textSize.isAccessibilitySize ? 1 : 2)
-        LazyVGrid(columns: columns, spacing: 12) {
-            StatTile(title: "This week", value: summary.totalSeconds.listeningText, systemImage: "headphones")
-            StatTile(title: "Day streak", value: summary.streak == 1 ? "1 day" : "\(summary.streak) days", systemImage: "flame.fill")
-            StatTile(title: "Songs played", value: summary.totalPlays.formatted(), systemImage: "music.note")
-            StatTile(title: "Liked songs", value: library.liked.count.formatted(), systemImage: "heart.fill")
-        }
-    }
-
-    // MARK: Top lists
 
     @ViewBuilder
-    private func topSongs(_ summary: ListeningSummary) -> some View {
+    private func favorites(_ summary: ListeningSummary) -> some View {
         if !summary.topSongs.isEmpty {
-            VStack(alignment: .leading, spacing: 8) {
-                SectionHeader(title: "Your top songs")
-                TopSongsList(stats: Array(summary.topSongs.prefix(5)))
-            }
-            .padding(16)
-            .profileGlass(24)
-        }
-    }
-
-    @ViewBuilder
-    private func topArtists(_ summary: ListeningSummary) -> some View {
-        if !summary.topArtists.isEmpty {
-            VStack(alignment: .leading, spacing: 12) {
-                SectionHeader(title: "Your top artists")
-                ScrollView(.horizontal) {
-                    HStack(alignment: .top, spacing: 16) {
+            VStack(alignment: .leading, spacing: 16) {
+                SectionHeader(title: "Most played", strapline: "All time")
+                if !summary.topArtists.isEmpty {
+                    Picker("Most played", selection: $artists) {
+                        Text("Songs").tag(false)
+                        Text("Artists").tag(true)
+                    }
+                    .pickerStyle(.segmented)
+                }
+                if artists && !summary.topArtists.isEmpty {
+                    LazyVGrid(columns: [GridItem(.adaptive(minimum: 134), spacing: 10)], spacing: 12) {
                         ForEach(Array(summary.topArtists.prefix(10).enumerated()), id: \.element.id) { index, artist in
                             TopArtistCard(rank: index + 1, artist: artist)
                         }
                     }
-                    .scrollTargetLayout()
+                } else {
+                    TopSongsList(stats: Array(summary.topSongs.prefix(5)))
+                        .padding(12)
+                        .profileGlass(24)
                 }
-                .scrollIndicators(.hidden)
-                .scrollTargetBehavior(.viewAligned)
             }
+            .animation(reduceMotion ? nil : .smooth(duration: 0.32), value: artists)
         }
     }
 }
@@ -247,6 +280,7 @@ struct StatTile: View {
 struct WeekChart: View {
     let days: [ListeningSummary.Day]
     var title = "Last 7 days"
+    var period: Binding<Bool>? = nil
     @State private var selected: Date?
 
     private var shown: ListeningSummary.Day? {
@@ -256,24 +290,44 @@ struct WeekChart: View {
 
     var body: some View {
         VStack(alignment: .leading, spacing: 10) {
-            HStack(alignment: .firstTextBaseline) {
-                Text(title).font(.scaled(.headline))
-                Spacer()
+            if let period {
+                Picker("Listening time", selection: period) {
+                    Text("Last 7 days").tag(false)
+                    Text("Last 30 days").tag(true)
+                }
+                .pickerStyle(.segmented)
+                .padding(.bottom, 8)
+                let total = days.reduce(0) { $0 + $1.minutes * 60 }
+                Text(((shown.map { $0.minutes * 60 }) ?? total).listeningText)
+                    .font(.scaled(.title).bold().monospacedDigit())
+                    .contentTransition(.numericText())
                 if let shown {
-                    Text("\(shown.date.formatted(.dateTime.weekday(.wide))) · \((shown.minutes * 60).listeningText)")
-                        .font(.scaled(.subheadline).monospacedDigit())
-                        .foregroundStyle(.secondary)
-                        .transition(.opacity)
+                    Text(shown.date.formatted(.dateTime.weekday(.wide).month().day()))
+                        .font(.scaled(.subheadline)).foregroundStyle(.secondary)
                 } else {
-                    Text("Average \((days.reduce(0) { $0 + $1.minutes } * 60 / Double(max(days.count, 1))).listeningText) a day")
-                        .font(.scaled(.subheadline))
-                        .foregroundStyle(.secondary)
+                    Text("Average \((total / Double(max(days.count, 1))).listeningText) a day")
+                        .font(.scaled(.subheadline)).foregroundStyle(.secondary)
+                }
+            } else {
+                HStack(alignment: .firstTextBaseline) {
+                    Text(title).font(.scaled(.headline))
+                    Spacer()
+                    if let shown {
+                        Text("\(shown.date.formatted(.dateTime.weekday(.wide))) · \((shown.minutes * 60).listeningText)")
+                            .font(.scaled(.subheadline).monospacedDigit())
+                            .foregroundStyle(.secondary)
+                            .transition(.opacity)
+                    } else {
+                        Text("Average \((days.reduce(0) { $0 + $1.minutes } * 60 / Double(max(days.count, 1))).listeningText) a day")
+                            .font(.scaled(.subheadline))
+                            .foregroundStyle(.secondary)
+                    }
                 }
             }
             Chart(days) { day in
                 BarMark(x: .value("Day", day.date, unit: .day), y: .value("Minutes", day.minutes), width: .ratio(0.55))
                     .cornerRadius(4)
-                    .foregroundStyle(Color.accentColor.opacity(shown == nil || shown?.id == day.id ? 1 : 0.35))
+                    .foregroundStyle(Color.primary.opacity(shown == nil || shown?.id == day.id ? 1 : 0.35))
             }
             .chartXSelection(value: $selected)
             .chartYAxis {
@@ -291,7 +345,8 @@ struct WeekChart: View {
             }
             .frame(height: 160)
             .animation(.easeOut(duration: 0.2), value: selected)
-            .accessibilityLabel(title)
+            .accessibilityLabel(period == nil ? title : (days.count == 7 ? "Last 7 days" : "Last 30 days"))
+            .onChange(of: days.count) { _, _ in selected = nil }
         }
         .padding(16)
         .profileGlass(24)

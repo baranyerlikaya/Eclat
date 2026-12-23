@@ -33,7 +33,9 @@ struct NowPlayingView: View {
 
     var body: some View {
         ZStack {
-            MeshBackground(isAnimating: player.wantsToPlay && app.settings.animatesPlayerBackground)
+            MeshBackground(artwork: player.current?.artwork,
+                           isAnimating: player.wantsToPlay && app.settings.animatesPlayerBackground,
+                           reading: panel != .artwork)
             if !reduceMotion, isWide, player.current != nil {
                 SideMotionArt(song: player.current, isPlaying: player.wantsToPlay, beside: panel != .artwork) { hasTallArt = $0 }
                     .opacity(showsMotionArt ? 1 : 0)
@@ -373,30 +375,57 @@ struct NowPlayingView: View {
     }
 }
 
-/// A slowly moving graphite mesh. It holds still while paused so it costs nothing then.
-struct MeshBackground: View {
+/// The cover supplies all nine colours. Only the sampling positions and shade move.
+private struct MeshBackground: View {
+    let artwork: Artwork?
     let isAnimating: Bool
+    let reading: Bool
     @Environment(\.accessibilityReduceMotion) private var reduceMotion
+    @Environment(\.scenePhase) private var scenePhase
+    @State private var model = PaletteModel()
+    @State private var elapsed: TimeInterval = 0
+    @State private var start: Date?
+
+    private var moving: Bool { isAnimating && !reduceMotion && scenePhase == .active }
 
     var body: some View {
-        TimelineView(.animation(minimumInterval: 1.0 / 24, paused: !isAnimating || reduceMotion)) { context in
-            let t = context.date.timeIntervalSinceReferenceDate
-            MeshGradient(width: 3, height: 3, points: points(t), colors: MusicSurface.mesh)
-        }
-        .overlay {
-            LinearGradient(colors: [.black.opacity(0.08), .clear, .black.opacity(0.68)],
+        let colors = model.palette.mesh
+        ZStack {
+            Color.black
+            TimelineView(.animation(minimumInterval: 1.0 / 30, paused: !moving)) { context in
+                let t = elapsed + (start.map { max(0, context.date.timeIntervalSince($0)) } ?? 0)
+                MeshGradient(width: 3, height: 3, points: points(t), colors: colors, smoothsColors: true)
+                    .overlay {
+                        // Even a single-colour sleeve gets a soft, travelling shadow.
+                        RadialGradient(colors: [.clear, .black.opacity(0.38)],
+                                       center: UnitPoint(x: 0.5 + 0.39 * sin(t * 0.34),
+                                                         y: 0.4 + 0.32 * cos(t * 0.28)),
+                                       startRadius: 0, endRadius: 560)
+                    }
+            }
+            .id(colors)
+            .transition(.opacity)
+            LinearGradient(colors: [.black.opacity(0.18), .clear, .black.opacity(0.58)],
                            startPoint: .top, endPoint: .bottom)
+            Color.black.opacity(reading ? 0.23 : 0)
         }
         .ignoresSafeArea()
+        .allowsHitTesting(false)
+        .task(id: artwork) { await model.load(artwork) }
+        .onChange(of: moving, initial: true) { _, active in
+            let now = Date()
+            if let start { elapsed += now.timeIntervalSince(start) }
+            start = active ? now : nil
+        }
     }
 
     private func points(_ t: TimeInterval) -> [SIMD2<Float>] {
-        // Only the inner points drift; the corners and edges stay put so the mesh always fills the screen.
-        let a = Float(sin(t * 0.46)) * 0.19, b = Float(cos(t * 0.32)) * 0.17
+        let a = Float(sin(t * 0.46)) * 0.18, b = Float(cos(t * 0.32)) * 0.17
+        let c = Float(sin(t * 0.27 + 1.7)) * 0.10
         return [
-            [0, 0], [0.5 + a * 0.5, 0], [1, 0],
-            [0, 0.5 + b * 0.5], [0.5 + a, 0.5 + b], [1, 0.5 - a * 0.5],
-            [0, 1], [0.5 - b * 0.5, 1], [1, 1],
+            [0, 0], [0.5 + c, 0], [1, 0],
+            [0, 0.5 - a * 0.55], [0.5 + a, 0.5 + b], [1, 0.5 + c],
+            [0, 1], [0.5 - b * 0.58, 1], [1, 1],
         ]
     }
 }

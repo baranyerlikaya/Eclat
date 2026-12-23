@@ -2,12 +2,6 @@ import SwiftUI
 
 /// Static reflections for scrolling surfaces. Only Now Playing moves the mesh.
 struct MusicSurface: View {
-    static let mesh: [Color] = [
-        Color(white: 0.045), Color(red: 0.23, green: 0.25, blue: 0.33), Color(white: 0.08),
-        Color(red: 0.18, green: 0.16, blue: 0.23), Color(white: 0.065), Color(white: 0.22),
-        Color(white: 0.015), Color(white: 0.12), Color(white: 0.035)
-    ]
-
     static let edge = LinearGradient(
         colors: [.white.opacity(0.52), .white.opacity(0.06), .white.opacity(0.26)],
         startPoint: .topLeading, endPoint: .bottomTrailing)
