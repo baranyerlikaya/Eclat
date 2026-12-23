@@ -345,7 +345,7 @@ struct LyricsCard: View {
             }
             HStack(spacing: 5) {
                 Image(systemName: "waveform")
-                Text("Koda")
+                Text("Eclat")
             }
             .font(.scaled(.caption).weight(.bold))
             .opacity(0.6)

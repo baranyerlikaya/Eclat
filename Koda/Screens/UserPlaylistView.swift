@@ -110,7 +110,6 @@ struct UserPlaylistView: View {
             }
         }
         .searchable(text: $query, placement: .navigationBarDrawer, prompt: "Find in Playlist")
-        .background { PlaylistGlow(songs: playlist.songs) }
         .navigationBarTitleDisplayMode(.inline)
         .revealsTitle(playlist.name, after: 300)
         .toolbar {
@@ -120,10 +119,12 @@ struct UserPlaylistView: View {
                 }
                 .fontWeight(editMode.isEditing ? .semibold : .regular)
             }
+            .sharedBackgroundVisibility(.hidden)
             if !playlist.songs.isEmpty {
                 ToolbarItem(placement: .topBarTrailing) {
                     DownloadButton(songs: playlist.songs)
                 }
+                .sharedBackgroundVisibility(.hidden)
             }
             ToolbarItem(placement: .topBarTrailing) {
                 Menu("More", systemImage: "ellipsis") {
@@ -136,6 +137,7 @@ struct UserPlaylistView: View {
                     Button("Delete Playlist", systemImage: "trash", role: .destructive) { confirmDelete = true }
                 }
             }
+            .sharedBackgroundVisibility(.hidden)
         }
         .onChange(of: photo) { _, item in
             guard let item else { return }
@@ -211,7 +213,6 @@ struct UserPlaylistView: View {
                 })
             }
         }
-        .background { PlaylistGlow(songs: playlist.songs) }
         .navigationTitle(playlist.name)
         .sheet(isPresented: $editingDetails) {
             MacPlaylistDetailsSheet(playlist: playlist).appEnvironment(app)
@@ -269,7 +270,7 @@ struct UserPlaylistView: View {
                             .font(.scaled(.title2))
                             .foregroundStyle(.white)
                             .frame(width: 64, height: 64)
-                            .glassEffect(.regular.interactive(), in: .circle)
+                            .shadow(color: .black.opacity(0.45), radius: 3, y: 1)
                     }
                     .shadow(color: .black.opacity(0.25), radius: 24, y: 12)
             }
@@ -390,16 +391,6 @@ enum PlaylistCoverImages {
     }
 }
 
-/// The colour of the playlist's first cover behind its header, as album pages have.
-private struct PlaylistGlow: View {
-    let songs: [Song]
-    @State private var palette = PaletteModel(monochrome: true)
-
-    var body: some View {
-        ArtworkGlow(palette: palette.palette)
-            .task(id: songs.first?.artwork) { await palette.load(songs.first?.artwork) }
-    }
-}
 
 /// The playlists some songs are in, as a checklist (issue #11): tick a playlist to add them, untick
 /// it to take them out, as many as wanted before Done. Koda's own playlists change at once; signed
@@ -435,7 +426,6 @@ struct AddToPlaylistSheet: View {
                                 .font(.scaled(.title3).weight(.semibold))
                                 .foregroundStyle(Color.accentColor)
                                 .frame(width: 52, height: 52)
-                                .background(.quaternary, in: .rect(cornerRadius: 8, style: .continuous))
                             Text("New Playlist").font(.scaled(.body).weight(.medium))
                         }
                         .contentShape(.rect)
@@ -443,7 +433,7 @@ struct AddToPlaylistSheet: View {
                     .buttonStyle(.plain)
                 }
                 if !library.userPlaylists.isEmpty {
-                    Section(signedIn ? "In Koda" : "Your Playlists") {
+                    Section(signedIn ? "In Eclat" : "Your Playlists") {
                         ForEach(library.userPlaylists) { playlist in
                             kodaRow(playlist)
                         }
@@ -557,7 +547,6 @@ struct AddToPlaylistSheet: View {
                                 .font(.scaled(.title3))
                                 .foregroundStyle(.secondary)
                                 .frame(width: 52, height: 52)
-                                .background(.quaternary, in: .rect(cornerRadius: 8, style: .continuous))
                         }
                     }
                 Text(playlist.title).font(.scaled(.body).weight(.medium)).lineLimit(1)

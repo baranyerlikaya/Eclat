@@ -3,10 +3,10 @@ import SwiftUI
 /// Static reflections for scrolling surfaces. Only Now Playing moves the mesh.
 struct MusicSurface: View {
     static let mesh: [Color] = [
-        0.08, 0.42, 0.19,
-        0.31, 0.12, 0.04,
-        0.02, 0.18, 0.05
-    ].map { Color(white: $0) }
+        Color(white: 0.045), Color(red: 0.23, green: 0.25, blue: 0.33), Color(white: 0.08),
+        Color(red: 0.18, green: 0.16, blue: 0.23), Color(white: 0.065), Color(white: 0.22),
+        Color(white: 0.015), Color(white: 0.12), Color(white: 0.035)
+    ]
 
     static let edge = LinearGradient(
         colors: [.white.opacity(0.52), .white.opacity(0.06), .white.opacity(0.26)],
@@ -20,5 +20,49 @@ struct MusicSurface: View {
             .init(color: Color(white: 0.04), location: 0.82),
             .init(color: Color(white: 0.20), location: 1)
         ], startPoint: .topTrailing, endPoint: .bottomLeading)
+    }
+}
+
+/// Keep the canvas opaque and quiet. Only the content cards refract the layer below.
+private struct MusicCanvas: ViewModifier {
+    @Environment(\.colorScheme) private var scheme
+
+    func body(content: Content) -> some View {
+        content
+            .scrollContentBackground(.hidden)
+            .background(Color(white: scheme == .dark ? 0.115 : 0.985).ignoresSafeArea())
+    }
+}
+
+private struct MusicGlass: ViewModifier {
+    let radius: CGFloat
+    @Environment(\.accessibilityReduceTransparency) private var opaque
+    @Environment(\.colorScheme) private var scheme
+
+    @ViewBuilder func body(content: Content) -> some View {
+        let shape = RoundedRectangle(cornerRadius: radius, style: .continuous)
+        if opaque {
+            content.background(Color(white: scheme == .dark ? 0.18 : 0.92), in: shape)
+        } else {
+            content.glassEffect(.regular, in: shape)
+        }
+    }
+}
+
+extension View {
+    func musicCanvas() -> some View { modifier(MusicCanvas()) }
+    func musicGlass(_ radius: CGFloat = 18) -> some View { modifier(MusicGlass(radius: radius)) }
+}
+
+struct MusicPress: ButtonStyle {
+    @Environment(\.accessibilityReduceMotion) private var reduceMotion
+
+    func makeBody(configuration: Configuration) -> some View {
+        configuration.label
+            .contentShape(.rect)
+            .opacity(configuration.isPressed ? 0.72 : 1)
+            .scaleEffect(configuration.isPressed && !reduceMotion ? 0.94 : 1)
+            .animation(reduceMotion ? nil : .spring(response: configuration.isPressed ? 0.18 : 0.42,
+                                                     dampingFraction: 0.72), value: configuration.isPressed)
     }
 }

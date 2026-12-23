@@ -69,7 +69,7 @@ struct AudioQualitySettingsView: View {
             } header: {
                 Text("Streaming")
             } footer: {
-                Text("Data Saver streams use about a third of the data. In Low Data Mode, Koda always uses Data Saver. Songs kept as you play them are always High Quality, so a Data Saver stream isn't kept.")
+                Text("Data Saver streams use about a third of the data. In Low Data Mode, Eclat always uses Data Saver. Songs kept as you play them are always High Quality, so a Data Saver stream isn't kept.")
             }
             Section {
                 picker("Downloads", selection: $downloads.quality)

@@ -86,19 +86,3 @@ struct CollectionHeader: View {
         .padding(.top, 8)
     }
 }
-
-/// A wash of the cover's colour behind the top of a page, fading into the background.
-struct ArtworkGlow: View {
-    let palette: Palette
-
-    var body: some View {
-        LinearGradient(
-            colors: [palette.mesh[1].opacity(0.55), palette.mesh[4].opacity(0.25), .clear],
-            startPoint: .top, endPoint: .bottom)
-            .frame(height: 520)
-            .frame(maxHeight: .infinity, alignment: .top)
-            .ignoresSafeArea()
-            .allowsHitTesting(false)
-            .accessibilityHidden(true)
-    }
-}

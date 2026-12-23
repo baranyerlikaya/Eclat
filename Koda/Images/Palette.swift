@@ -22,7 +22,7 @@ struct Palette: Equatable, Sendable {
 }
 
 enum PaletteExtractor {
-    static func palette(for image: PlatformImage, monochrome: Bool = false) -> Palette {
+    static func palette(for image: PlatformImage) -> Palette {
         guard let cg = image.cgImage else { return .fallback }
         // The cover drawn into 3×3 pixels averages each region of it.
         var pixels = [UInt8](repeating: 0, count: 9 * 4)
@@ -34,18 +34,6 @@ enum PaletteExtractor {
             return true
         }
         guard drawn else { return .fallback }
-
-        if monochrome {
-            let mesh = (0..<9).map { index -> Color in
-                let offset = index * 4
-                let red = Double(pixels[offset])
-                let green = Double(pixels[offset + 1])
-                let blue = Double(pixels[offset + 2])
-                let luma = (0.2126 * red + 0.7152 * green + 0.0722 * blue) / 255
-                return Color(white: 0.06 + 0.38 * luma)
-            }
-            return Palette(mesh: mesh, accent: .accentColor, isLight: false)
-        }
 
         var colors: [PlatformColor] = []
         for i in 0..<9 {
@@ -84,12 +72,6 @@ enum PaletteExtractor {
 final class PaletteModel {
     private(set) var palette: Palette = .fallback
     private var loadedFor: URL?
-    private let monochrome: Bool
-
-    init(monochrome: Bool = false) {
-        self.monochrome = monochrome
-    }
-
     /// The size a cover is read at for its colours; what's fetched ahead for them asks the same.
     nonisolated static let pixels = 200
 
@@ -97,7 +79,7 @@ final class PaletteModel {
         guard let url = artwork?.url(pixels: Self.pixels), url != loadedFor else { return }
         loadedFor = url
         guard let image = await ImagePipeline.shared.image(url, pixels: Self.pixels) else { return }
-        let next = PaletteExtractor.palette(for: image, monochrome: monochrome)
+        let next = PaletteExtractor.palette(for: image)
         guard loadedFor == url else { return }
         withAnimation(.easeInOut(duration: 0.6)) { palette = next }
     }

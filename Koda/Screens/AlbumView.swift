@@ -8,7 +8,6 @@ struct AlbumView: View {
     @Environment(Player.self) private var player
     @Environment(Library.self) private var library
     @State private var state: LoadState<AlbumPage> = .loading
-    @State private var palette = PaletteModel(monochrome: true)
     @State private var opening = Opening()
     /// The animated covers found on this visit, playing in the square cover.
     @State private var squareCovers: MotionArtwork.Covers?
@@ -33,7 +32,7 @@ struct AlbumView: View {
                 openArtist: { app.open(.artist($0)) },
                 detail: state.value?.detailLine,
                 description: state.value?.description,
-                accent: palette.palette.accent,
+                accent: .accentColor,
                 canPlay: !(state.value?.songs.isEmpty ?? true),
                 play: { play(shuffled: false) },
                 shuffle: { play(shuffled: true) }
@@ -75,9 +74,7 @@ struct AlbumView: View {
                 }
             }
         }
-        .background { ArtworkGlow(palette: palette.palette) }
         .navigationTitle(album.title)
-        .task { await palette.load(summary.artwork) }
         .task { if state.value == nil { await load() } }
     }
 
@@ -170,7 +167,6 @@ struct AlbumView: View {
             }
             .padding(.bottom, 32)
         }
-        .background { if tall == nil { ArtworkGlow(palette: palette.palette) } }
         .ignoresSafeArea(.container, edges: tall == nil ? [] : .top)
         #if os(iOS)
         .navigationBarTitleDisplayMode(.inline)
@@ -181,10 +177,12 @@ struct AlbumView: View {
             ToolbarItem(placement: .topBarTrailing) {
                 LibraryToggleButton(isSaved: library.isSaved(album: summary.id)) { library.toggleSave(album) }
             }
+            .sharedBackgroundVisibility(.hidden)
             if let songs = state.value?.songs, !songs.isEmpty {
                 ToolbarItem(placement: .topBarTrailing) {
                     DownloadButton(songs: songs)
                 }
+                .sharedBackgroundVisibility(.hidden)
             }
             ToolbarItem(placement: .topBarTrailing) {
                 Menu("More", systemImage: "ellipsis") {
@@ -201,9 +199,9 @@ struct AlbumView: View {
                     SendToDeviceMenu(item: CloudSendItem(album: album))
                 }
             }
+            .sharedBackgroundVisibility(.hidden)
         }
         #endif
-        .task { await palette.load(summary.artwork) }
         .task { if state.value == nil { await load() } }
     }
 
@@ -216,7 +214,7 @@ struct AlbumView: View {
             openArtist: { app.open(.artist($0)) },
             detail: [album.kind?.rawValue, album.year.map(String.init)].compactMap { $0 }.joined(separator: " · "),
             description: state.value?.description,
-            accent: palette.palette.accent,
+            accent: .accentColor,
             motion: showsArtwork ? squareCovers : nil,
             showsArtwork: showsArtwork,
             play: { play(shuffled: false) },
@@ -269,7 +267,6 @@ struct AlbumView: View {
         do {
             let page = try await app.music.album(summary.id)
             state = .loaded(page)
-            if summary.artwork == nil { await palette.load(page.album.artwork) }
             await lookAround(page)
         } catch {
             state = .failed(error.friendlyMessage)

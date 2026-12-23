@@ -36,8 +36,6 @@ enum Route: Hashable {
     case subscribedChannels
     /// Songs the app put together, such as Your Mix.
     case songList(title: String, subtitle: String?, songs: [Song])
-    /// The Christmas present's mix.
-    case christmasMix([Song])
     /// The player, as a page of its own on the Mac, zooming out of the player bar's cover.
     case nowPlaying
 
@@ -76,9 +74,11 @@ private struct RouteDestinations: ViewModifier {
 
     func body(content: Content) -> some View {
         content
+            .musicCanvas()
             .environment(\.routeZoom, zoom)
             .navigationDestination(for: Route.self) { route in
                 destination(route)
+                    .musicCanvas()
                     .zoomTransition(route.zooms ? route : nil, in: zoom)
                     // Set again here: a pushed page doesn't always take the stack's root environment.
                     .environment(\.routeZoom, zoom)
@@ -107,7 +107,6 @@ private struct RouteDestinations: ViewModifier {
         case .explore(let topic): ExploreView(topic: topic)
         case .subscribedChannels: SubscribedChannelsView()
         case .songList(let title, let subtitle, let songs): SongListView(title: title, subtitle: subtitle, songs: songs)
-        case .christmasMix(let songs): ChristmasMixView(songs: songs)
         case .nowPlaying: NowPlayingPage()
         }
     }

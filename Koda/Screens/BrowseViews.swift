@@ -275,17 +275,21 @@ struct SavedSongsView: View {
                         selection = selection.isSuperset(of: all) ? [] : all
                     }
                 }
+                .sharedBackgroundVisibility(.hidden)
                 ToolbarItem(placement: .topBarTrailing) {
                     Button("Done") { withAnimation { editMode = .inactive } }.fontWeight(.semibold)
                 }
+                .sharedBackgroundVisibility(.hidden)
             } else {
                 if source == .recent, !songs.isEmpty {
                     ToolbarItem(placement: .topBarTrailing) {
                         Button("Clear", role: .destructive) { library.clearHistory() }
                     }
+                    .sharedBackgroundVisibility(.hidden)
                 }
                 if source == .liked, !songs.isEmpty {
                     ToolbarItem(placement: .topBarTrailing) { DownloadButton(songs: songs) }
+                    .sharedBackgroundVisibility(.hidden)
                 }
                 if source == .liked, songs.count > 1 {
                     ToolbarItem(placement: .topBarTrailing) {
@@ -297,11 +301,13 @@ struct SavedSongsView: View {
                             }
                         }
                     }
+                    .sharedBackgroundVisibility(.hidden)
                 }
                 if !shown.isEmpty {
                     ToolbarItem(placement: .topBarTrailing) {
                         Button("Select") { withAnimation { editMode = .active } }
                     }
+                    .sharedBackgroundVisibility(.hidden)
                 }
             }
         }

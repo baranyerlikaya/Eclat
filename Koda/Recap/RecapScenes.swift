@@ -23,7 +23,7 @@ struct OpeningCard: View {
         let sequence = covers.count > 1 ? Array(covers.dropFirst()) + [covers[0]] : covers
         VStack(alignment: .leading, spacing: 8) {
             HStack(spacing: 8) {
-                RecapEyebrow(text: "Koda Recap")
+                RecapEyebrow(text: "Eclat Recap")
                 if recap.period.inProgress {
                     Text("So Far")
                         .font(.scaled(.caption).weight(.semibold))
@@ -140,7 +140,7 @@ struct MinutesCard: View {
             }
             RecapLine(daysLine).recapRise(shown, delay: 0.9)
             if recap.measuredShare < 0.5 {
-                Text("Plays from before Koda measured listening are counted at the song's length.")
+                Text("Plays from before Eclat measured listening are counted at the song's length.")
                     .font(.scaled(.footnote))
                     .foregroundStyle(.white.opacity(0.55))
                     .fixedSize(horizontal: false, vertical: true)

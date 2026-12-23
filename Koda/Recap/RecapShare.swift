@@ -46,7 +46,7 @@ struct RecapShareSheet: View {
                 Toggle("Show Numbers", isOn: $showsNumbers)
 
                 if let rendered {
-                    ShareLink(item: rendered, preview: SharePreview("My \(recap.period.title) on Koda", image: rendered)) {
+                    ShareLink(item: rendered, preview: SharePreview("My \(recap.period.title) on Eclat", image: rendered)) {
                         Label("Share", systemImage: "square.and.arrow.up")
                             .font(.scaled(.body).weight(.semibold))
                             .frame(maxWidth: .infinity)
@@ -139,7 +139,7 @@ struct RecapShareCard: View {
             Color.black.opacity(0.15)
             VStack(alignment: .leading, spacing: square ? 12 : 18) {
                 VStack(alignment: .leading, spacing: 2) {
-                    Text("Koda Recap")
+                    Text("Eclat Recap")
                         .font(.system(size: 11, weight: .semibold))
                         .textCase(.uppercase)
                         .tracking(0.6)
@@ -175,7 +175,7 @@ struct RecapShareCard: View {
                         .resizable()
                         .frame(width: 18, height: 18)
                         .clipShape(.rect(cornerRadius: 4.5, style: .continuous))
-                    Text("Koda").font(.system(size: 13, weight: .semibold))
+                    Text("Eclat").font(.system(size: 13, weight: .semibold))
                 }
                 .opacity(0.9)
             }

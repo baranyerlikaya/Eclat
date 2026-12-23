@@ -15,7 +15,27 @@ struct SyncedLyrics: View {
     @Environment(AppModel.self) private var app
     @Environment(Player.self) private var player
     @Environment(Library.self) private var library
+    @Environment(\.accessibilityReduceMotion) private var reduceMotion
+    @Environment(\.accessibilityVoiceOverEnabled) private var voiceOver
     @State private var userScrolled = false
+    @State private var moving = false
+    @State private var viewport: CGSize = .zero
+
+    private var followsAutomatically: Bool {
+        userScrolled && !moving && !voiceOver && player.wantsToPlay && shareFrom == nil
+    }
+
+    private var followAnimation: Animation? {
+        reduceMotion || !app.settings.lyricsMotion ? nil : .spring(response: 0.48, dampingFraction: 0.86)
+    }
+
+    private func follow(_ proxy: ScrollViewProxy, line: Int?, animated: Bool = true) {
+        guard !userScrolled, let target = line ?? lines.first?.id else { return }
+        withAnimation(animated ? followAnimation : nil) {
+            proxy.scrollTo(target, anchor: UnitPoint(x: 0.5, y: 0.34))
+        }
+    }
+
     /// How far the lines have scrolled up, up to `topFadeHeight`: the top fade grows with it.
     @State private var topFade: CGFloat = 0
     static let topFadeHeight: CGFloat = 56
@@ -84,16 +104,17 @@ struct SyncedLyrics: View {
         TimelineView(.periodic(from: .now, by: 0.1)) { context in
             let time = player.position(at: context.date) + Self.lead - offset
             let current = Lyrics.index(of: time, in: lines)
+            let activeID = current.map { lines[$0].id }
             let interlude = Interlude(lines: lines, current: current, time: time)
             ScrollViewReader { proxy in
                 ScrollView {
-                    VStack(alignment: .leading, spacing: 26) {
+                    VStack(alignment: .leading, spacing: viewport.height < 300 ? 16 : 24) {
                         if let interlude, interlude.after == nil {
                             InterludeDots(interlude: interlude).id("interlude")
                         }
                         ForEach(lines) { line in
-                            let isCurrent = line.id == current && interlude == nil
-                            LyricRow(line: line, isCurrent: isCurrent, distance: current.map { abs(line.id - $0) } ?? line.id + 1,
+                            let isCurrent = line.id == activeID && interlude == nil
+                            LyricRow(line: line, isCurrent: isCurrent, distance: activeID.map { abs(line.id - $0) } ?? line.id + 1,
                                      hasDuet: hasDuet, offset: offset, style: LyricsStyle(app.settings), player: player,
                                      extra: extra(for: line))
                                 .id(line.id)
@@ -121,29 +142,31 @@ struct SyncedLyrics: View {
                     // The first line starts right under the song; the room below lets the
                     // last lines still reach the reading position a third of the way down.
                     .padding(.top, 12)
-                    .padding(.bottom, 380)
+                    .padding(.bottom, max(110, viewport.height * 0.7))
                     .padding(.horizontal, SyncedLyrics.bleed)
-                    .animation(.spring(response: 0.5, dampingFraction: 0.85), value: current)
-                    .animation(.spring(response: 0.45, dampingFraction: 0.8), value: interlude?.after)
+                    .animation(followAnimation, value: current)
+                    .animation(followAnimation, value: interlude != nil)
                 }
                 .scrollIndicators(.hidden)
                 .onScrollGeometryChange(for: CGFloat.self) { $0.contentOffset.y + $0.contentInsets.top } action: { _, scrolled in
                     topFade = min(max(scrolled, 0), Self.topFadeHeight)
                 }
                 .onScrollPhaseChange { _, phase in
+                    // Programmatic animation never counts as a manual scroll.
+                    moving = phase != .idle
                     if phase == .interacting { userScrolled = true }
                 }
-                .onChange(of: current) { _, index in
-                    guard let index, !userScrolled else { return }
-                    withAnimation(.spring(response: 0.55, dampingFraction: 0.9)) { proxy.scrollTo(index, anchor: UnitPoint(x: 0, y: 0.32)) }
+                .onGeometryChange(for: CGSize.self) { $0.size } action: { newSize in
+                    viewport = newSize
+                    follow(proxy, line: activeID, animated: false)
                 }
-                .onChange(of: userScrolled) { _, scrolled in
-                    guard !scrolled, let current else { return }
-                    withAnimation(.spring(response: 0.55, dampingFraction: 0.9)) { proxy.scrollTo(current, anchor: UnitPoint(x: 0, y: 0.32)) }
+                .onChange(of: activeID, initial: true) { previous, next in
+                    follow(proxy, line: next, animated: previous != next)
                 }
-                .onAppear {
-                    if let current { proxy.scrollTo(current, anchor: UnitPoint(x: 0, y: 0.32)) }
+                .onChange(of: userScrolled) { _, manual in
+                    if !manual { follow(proxy, line: activeID) }
                 }
+                .onChange(of: app.settings.lyricsExtra) { follow(proxy, line: activeID) }
             }
         }
         // Lines fade as they pass under the song, but only once there are lines up there: at the
@@ -172,7 +195,12 @@ struct SyncedLyrics: View {
         .overlay(alignment: .bottomLeading) {
             if extraChoices.count > 1 { extraMenu }
         }
-        .animation(.spring(response: 0.35, dampingFraction: 0.8), value: userScrolled)
+        .animation(followAnimation, value: userScrolled)
+        .task(id: followsAutomatically) {
+            guard followsAutomatically else { return }
+            do { try await Task.sleep(for: .seconds(6)) } catch { return }
+            userScrolled = false
+        }
         .animation(.smooth, value: app.settings.lyricsExtra)
         .task(id: lines) { await readLanguage() }
         .onChange(of: app.settings.lyricsExtra) { updateTranslation() }
@@ -201,8 +229,7 @@ extension SyncedLyrics {
                 .frame(width: 34, height: 34)
         }
         .menuIndicator(.hidden)
-        .buttonStyle(.glass)
-        .buttonBorderShape(.circle)
+        .buttonStyle(MusicPress())
         .padding(.vertical, 8)
         .padding(.horizontal, Self.bleed + 8)
         .accessibilityLabel("Translation and Pronunciation")
@@ -347,6 +374,9 @@ struct LyricRow: View {
     var extra: String? = nil
     @Environment(\.colorScheme) private var colorScheme
 
+    @Environment(\.accessibilityReduceMotion) private var reduceMotion
+    @Environment(\.colorSchemeContrast) private var contrast
+
     nonisolated static let defaultFontSize: CGFloat = 30
     /// Where the line sits: every line on the left unless Duet Sides is on.
     private var voice: LyricVoice { style.duetSides && line.voice == .duet ? .duet : .lead }
@@ -417,10 +447,10 @@ struct LyricRow: View {
         // behind it, and line by line that blend ignored the fade, so the lines either side of the
         // sung one (the only ones without a blur, which flattens them too) stayed fully lit.
         .compositingGroup()
-        .opacity(isCurrent ? 1 : distance <= 1 ? 0.42 : 0.3)
-        .blur(radius: isCurrent ? 0 : min(Double(max(distance - 1, 0)) * 0.7, 2.4))
-        .scaleEffect(isCurrent ? 1 : 0.97, anchor: UnitPoint(x: voice == .duet ? 1 : voice == .together ? 0.5 : 0, y: 0.5))
-        .animation(.spring(response: 0.5, dampingFraction: 0.85), value: isCurrent)
+        .opacity(isCurrent ? 1 : contrast == .increased ? 0.82 : distance <= 1 ? 0.64 : 0.46)
+        .blur(radius: contrast == .increased || distance < 3 ? 0 : 0.55)
+        .scaleEffect(isCurrent || reduceMotion || !style.motion ? 1 : 0.95, anchor: UnitPoint(x: voice == .duet ? 1 : voice == .together ? 0.5 : 0, y: 0.5))
+        .animation(reduceMotion || !style.motion ? nil : .spring(response: 0.42, dampingFraction: 0.78), value: isCurrent)
         .accessibilityElement(children: .ignore)
         .accessibilityLabel(extra.map { "\(line.text), \($0)" } ?? line.text)
         .accessibilityAddTraits(isCurrent ? .isSelected : [])

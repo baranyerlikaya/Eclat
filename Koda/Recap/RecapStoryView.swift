@@ -141,7 +141,7 @@ struct RecapStoryView: View {
             }
             HStack(alignment: .center) {
                 VStack(alignment: .leading, spacing: 0) {
-                    Text("Koda Recap")
+                    Text("Eclat Recap")
                         .font(.scaled(.caption).weight(.semibold))
                         .textCase(.uppercase)
                         .foregroundStyle(.white.opacity(0.7))
@@ -162,8 +162,7 @@ struct RecapStoryView: View {
                     }
                     .labelStyle(.iconOnly)
                     .font(.scaled(.body).weight(.semibold))
-                    .buttonStyle(.glass)
-                    .buttonBorderShape(.circle)
+                    .buttonStyle(MusicPress())
                     .controlSize(.large)
                 }
             }
@@ -182,7 +181,7 @@ struct RecapStoryView: View {
                         }
                         Button("Share", systemImage: "square.and.arrow.up") { sharing = true }
                             .labelStyle(.iconOnly)
-                            .buttonBorderShape(.circle)
+                            .buttonStyle(MusicPress())
                     }
                     .font(.scaled(.body).weight(.semibold))
                     .buttonStyle(.glass)

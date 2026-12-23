@@ -579,8 +579,6 @@ private struct RecapStamp: View {
             Image(systemName: milestone.symbol)
                 .font(.scaled(.title3).weight(.semibold))
                 .frame(width: side, height: side)
-                .background(.white.opacity(0.14), in: .circle)
-                .overlay(Circle().strokeBorder(.white.opacity(0.75), style: StrokeStyle(lineWidth: 1.5, dash: [3, 3])))
         }
     }
 }
@@ -634,7 +632,7 @@ struct PressingCard: View {
             .accessibilityElement(children: .ignore)
             .accessibilityLabel("A record of \(recap.plays.counted("play", "plays")) over \(story.pressingDays.counted("day", "days"))")
             Spacer(minLength: 6)
-            RecapMark(text: "Koda · \(story.catalog)")
+            RecapMark(text: "Eclat · \(story.catalog)")
                 .recapRise(shown, delay: 0.5)
             Text("A ring for each day, the first nearest the label. Each arc is a play, where the clock was when it started, midnight at the top.")
                 .font(.scaled(.footnote))
@@ -683,7 +681,7 @@ struct ClosingCard: View {
             RecapSummaryGrid(recap: recap, artistPhoto: recap.topArtists.first.flatMap { app.recap.photo(of: $0) }, holdsCover: true)
                 .recapRise(shown, delay: 0.15)
             Spacer(minLength: 0)
-            RecapMark(text: "Koda · \(story.catalog)")
+            RecapMark(text: "Eclat · \(story.catalog)")
                 .recapRise(shown, delay: 0.5)
             // Room for the share and play buttons, which the story lays over the card.
             Color.clear.frame(height: 60)

@@ -43,7 +43,7 @@ struct QuickPlayWidget: Widget {
             QuickPlayView()
         }
         .configurationDisplayName("Quick Play")
-        .description("Shuffle your liked songs, or play and pause, without opening Koda.")
+        .description("Shuffle your liked songs, or play and pause, without opening Eclat.")
         .supportedFamilies(Self.families)
     }
 
@@ -159,7 +159,7 @@ struct LikedSongsControl: ControlWidget {
             }
         }
         .displayName("Shuffle Liked Songs")
-        .description("Shuffles your liked songs in Koda.")
+        .description("Shuffles your liked songs in Eclat.")
     }
 }
 
@@ -167,11 +167,11 @@ struct PlayPauseControl: ControlWidget {
     var body: some ControlWidgetConfiguration {
         StaticControlConfiguration(kind: "PlayPauseControl") {
             ControlWidgetButton(action: TogglePlaybackIntent()) {
-                Label("Koda", systemImage: "playpause.fill")
+                Label("Eclat", systemImage: "playpause.fill")
             }
         }
-        .displayName("Play or Pause Koda")
-        .description("Plays or pauses Koda.")
+        .displayName("Play or Pause Eclat")
+        .description("Plays or pauses Eclat.")
     }
 }
 #endif

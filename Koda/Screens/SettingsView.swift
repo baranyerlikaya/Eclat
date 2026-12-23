@@ -8,11 +8,9 @@ struct SettingsView: View {
     @Environment(Library.self) private var library
     @Environment(\.dismiss) private var dismiss
     @State private var tuningTaste = false
-    /// The snow's switch shows only while it can snow, from 1 December to 6 January.
-    private let isFestive = FestiveSeason.isSnowing(on: .now)
 
     private var lookAndFeelFooter: String {
-        "The graphite background moves during playback. Reduce Motion keeps it still.\n\nAnimated Art plays album covers that move, in Now Playing and on the Lock Screen. Koda finds them by looking up the playing song's title and artist in Apple Music's catalogue. Covers already downloaded play on any network."
+        "The graphite background moves during playback. Reduce Motion keeps it still.\n\nAnimated Art plays album covers that move, in Now Playing and on the Lock Screen. Eclat finds them by looking up the playing song's title and artist in Apple Music's catalogue. Covers already downloaded play on any network."
     }
 
     var body: some View {
@@ -163,37 +161,10 @@ struct SettingsView: View {
                     } label: {
                         SettingLabel("Animated Art", systemImage: "sparkles.rectangle.stack.fill")
                     }
-                    #if os(iOS)
-                    // Out of season only while the Christmas icon is still on, to take it off.
-                    if !isFestive, AppIconPicker.isAlternate {
-                        AppIconPicker()
-                    }
-                    #endif
                 } header: {
                     Text("Look and Feel")
                 } footer: {
                     Text(lookAndFeelFooter)
-                }
-
-                if isFestive {
-                    Section {
-                        Toggle(isOn: $settings.festiveSnow) {
-                            SettingLabel("Snow", systemImage: "snowflake")
-                        }
-                        Toggle(isOn: $settings.festiveLights) {
-                            SettingLabel("Fairy Lights", systemImage: "light.max")
-                        }
-                        Toggle(isOn: $settings.festiveMusic) {
-                            SettingLabel("Christmas on Home", systemImage: "gift.fill")
-                        }
-                        #if os(iOS)
-                        AppIconPicker()
-                        #endif
-                    } header: {
-                        Text("Christmas")
-                    } footer: {
-                        Text("Until 6 January. Snow falls and settles on Home's covers and the player, drifting the way you tilt your phone; it rests with Reduce Motion or Low Power Mode on. Fairy Lights hang across Home and along the player in the playing song's colours, and flash on its beat once Koda has the whole song. Christmas on Home adds YouTube Music's holiday playlists, your artists' Christmas songs, a Christmas station on Radio and a present that opens on Christmas Eve. None of it shows over a video. With snow on, Koda puts on its Christmas icon once by itself if you use the usual one, and takes it off after 6 January; what you pick here stays.")
-                    }
                 }
 
                 Section {
@@ -302,8 +273,8 @@ struct SettingsView: View {
                     #if os(iOS)
                     NavigationLink("Widget Taps") { WidgetTapsView() }
                     #endif
-                    Link(destination: URL(string: "https://github.com/Ivorisnoob/iKoda")!) {
-                        Label("Koda on GitHub", systemImage: "chevron.left.forwardslash.chevron.right")
+                    Link(destination: URL(string: "https://github.com/baranyerlikaya/Eclat")!) {
+                        Label("Eclat on GitHub", systemImage: "chevron.left.forwardslash.chevron.right")
                     }
                     Link(destination: URL(string: "https://github.com/Ivorisnoob/Koda")!) {
                         Label("Koda for Android", systemImage: "iphone.gen3")
@@ -311,7 +282,7 @@ struct SettingsView: View {
                 } header: {
                     Text("About")
                 } footer: {
-                    Text("Koda is an unofficial client and is not affiliated with YouTube or Google. Lyrics come from YouLyPlus, BetterLyrics and LRCLIB. App icon by sameerasw (github.com/sameerasw).")
+                    Text("Eclat is an unofficial client and is not affiliated with YouTube or Google. Lyrics come from YouLyPlus, BetterLyrics and LRCLIB.")
                 }
             }
             .navigationTitle("Settings")
@@ -351,9 +322,8 @@ struct SettingLabel: View {
         } icon: {
             Image(systemName: systemImage)
                 .font(.scaled(.footnote).weight(.semibold))
-                .foregroundStyle(.white)
+                .foregroundStyle(.primary)
                 .frame(width: 29, height: 29)
-                .background { MusicSurface().clipShape(.rect(cornerRadius: 7)) }
         }
     }
 }
@@ -380,7 +350,7 @@ struct LyricsSettingsView: View {
             } header: {
                 Text("Sources")
             } footer: {
-                Text("Koda asks every source at once. Word-by-word lyrics win; among equals, the higher source wins. Drag to reorder. At least one source stays on.")
+                Text("Eclat asks every source at once. Word-by-word lyrics win; among equals, the higher source wins. Drag to reorder. At least one source stays on.")
             }
 
             Section {
@@ -401,7 +371,7 @@ struct LyricsSettingsView: View {
                     Task { await app.lyrics.clearCache() }
                 }
             } footer: {
-                Text("Lyrics found earlier are kept until Koda closes. This forgets them, so the next song you open asks the sources again.")
+                Text("Lyrics found earlier are kept until Eclat closes. This forgets them, so the next song you open asks the sources again.")
             }
         }
         #if os(iOS)
@@ -560,7 +530,7 @@ struct StorageSettingsView: View {
                 }
                 .disabled((artworkBytes ?? 0) == 0)
             } footer: {
-                Text("Covers are kept so pages open quickly and work with a weak connection. Cleared, they download again as you browse. Koda never keeps more than 300 MB.")
+                Text("Covers are kept so pages open quickly and work with a weak connection. Cleared, they download again as you browse. Eclat never keeps more than 300 MB.")
             }
         }
         .navigationTitle("Storage")
@@ -630,7 +600,7 @@ private struct AndroidBackupImporter: ViewModifier {
             } catch let error as AndroidBackup.ReadError {
                 outcome = error.localizedDescription
             } catch {
-                outcome = "Koda couldn't read that file."
+                outcome = "Eclat couldn't read that file."
             }
         }
     }
@@ -697,7 +667,7 @@ struct BackupSettingsView: View {
         .navigationTitle("Back Up and Restore")
         .fileExporter(isPresented: Binding(get: { exportDocument != nil }, set: { if !$0 { exportDocument = nil } }),
                       document: exportDocument, contentType: .json,
-                      defaultFilename: "Koda Library \(Date().formatted(.iso8601.year().month().day()))") { result in
+                      defaultFilename: "Eclat Library \(Date().formatted(.iso8601.year().month().day()))") { result in
             if case .success = result { outcome = "Your library is backed up." }
         }
         .fileImporter(isPresented: $importing, allowedContentTypes: [.json]) { result in
@@ -707,7 +677,7 @@ struct BackupSettingsView: View {
             if let data = try? Data(contentsOf: url) {
                 pendingRestore = data
             } else {
-                outcome = "Koda couldn't read that file."
+                outcome = "Eclat couldn't read that file."
             }
         }
         .confirmationDialog("Replace your library with this backup?", isPresented: Binding(get: { pendingRestore != nil }, set: { if !$0 { pendingRestore = nil } }),

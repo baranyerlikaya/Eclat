@@ -438,7 +438,7 @@
 				ENABLE_HARDENED_RUNTIME = NO;
 				GENERATE_INFOPLIST_FILE = YES;
 				INFOPLIST_FILE = "KodaWidgets-Info.plist";
-				INFOPLIST_KEY_CFBundleDisplayName = Koda;
+				INFOPLIST_KEY_CFBundleDisplayName = Eclat;
 				LD_RUNPATH_SEARCH_PATHS = (
 					"$(inherited)",
 					"@executable_path/../Frameworks",
@@ -472,7 +472,7 @@
 				ENABLE_HARDENED_RUNTIME = NO;
 				GENERATE_INFOPLIST_FILE = YES;
 				INFOPLIST_FILE = "KodaWidgets-Info.plist";
-				INFOPLIST_KEY_CFBundleDisplayName = Koda;
+				INFOPLIST_KEY_CFBundleDisplayName = Eclat;
 				LD_RUNPATH_SEARCH_PATHS = (
 					"$(inherited)",
 					"@executable_path/../Frameworks",
@@ -509,7 +509,7 @@
 				ENABLE_PREVIEWS = YES;
 				GENERATE_INFOPLIST_FILE = YES;
 				INFOPLIST_FILE = "Koda-Info.plist";
-				INFOPLIST_KEY_CFBundleDisplayName = Koda;
+				INFOPLIST_KEY_CFBundleDisplayName = Eclat;
 				INFOPLIST_KEY_LSApplicationCategoryType = "public.app-category.music";
 				LD_RUNPATH_SEARCH_PATHS = "@executable_path/../Frameworks";
 				MACOSX_DEPLOYMENT_TARGET = 26.0;
@@ -542,7 +542,7 @@
 				ENABLE_PREVIEWS = YES;
 				GENERATE_INFOPLIST_FILE = YES;
 				INFOPLIST_FILE = "Koda-Info.plist";
-				INFOPLIST_KEY_CFBundleDisplayName = Koda;
+				INFOPLIST_KEY_CFBundleDisplayName = Eclat;
 				INFOPLIST_KEY_LSApplicationCategoryType = "public.app-category.music";
 				LD_RUNPATH_SEARCH_PATHS = "@executable_path/../Frameworks";
 				MACOSX_DEPLOYMENT_TARGET = 26.0;
@@ -679,7 +679,6 @@
 		1FA79FB0307FF2300099A7C2 /* Debug */ = {
 			isa = XCBuildConfiguration;
 			buildSettings = {
-				ASSETCATALOG_COMPILER_ALTERNATE_APPICON_NAMES = AppIconChristmas;
 				ASSETCATALOG_COMPILER_APPICON_NAME = AppIcon;
 				ASSETCATALOG_COMPILER_GLOBAL_ACCENT_COLOR_NAME = AccentColor;
 				CODE_SIGN_STYLE = Automatic;
@@ -688,7 +687,7 @@
 				ENABLE_PREVIEWS = YES;
 				GENERATE_INFOPLIST_FILE = YES;
 				INFOPLIST_FILE = "Koda-Info.plist";
-				INFOPLIST_KEY_CFBundleDisplayName = Koda;
+				INFOPLIST_KEY_CFBundleDisplayName = Eclat;
 				INFOPLIST_KEY_LSApplicationCategoryType = "public.app-category.music";
 				"INFOPLIST_KEY_UIApplicationSceneManifest_Generation[sdk=iphoneos*]" = YES;
 				"INFOPLIST_KEY_UIApplicationSceneManifest_Generation[sdk=iphonesimulator*]" = YES;
@@ -725,7 +724,6 @@
 		1FA79FB1307FF2300099A7C2 /* Release */ = {
 			isa = XCBuildConfiguration;
 			buildSettings = {
-				ASSETCATALOG_COMPILER_ALTERNATE_APPICON_NAMES = AppIconChristmas;
 				ASSETCATALOG_COMPILER_APPICON_NAME = AppIcon;
 				ASSETCATALOG_COMPILER_GLOBAL_ACCENT_COLOR_NAME = AccentColor;
 				CODE_SIGN_STYLE = Automatic;
@@ -734,7 +732,7 @@
 				ENABLE_PREVIEWS = YES;
 				GENERATE_INFOPLIST_FILE = YES;
 				INFOPLIST_FILE = "Koda-Info.plist";
-				INFOPLIST_KEY_CFBundleDisplayName = Koda;
+				INFOPLIST_KEY_CFBundleDisplayName = Eclat;
 				INFOPLIST_KEY_LSApplicationCategoryType = "public.app-category.music";
 				"INFOPLIST_KEY_UIApplicationSceneManifest_Generation[sdk=iphoneos*]" = YES;
 				"INFOPLIST_KEY_UIApplicationSceneManifest_Generation[sdk=iphonesimulator*]" = YES;
@@ -776,7 +774,7 @@
 				DEVELOPMENT_TEAM = 8VC8P8Y34N;
 				GENERATE_INFOPLIST_FILE = YES;
 				INFOPLIST_FILE = "KodaWidgets-Info.plist";
-				INFOPLIST_KEY_CFBundleDisplayName = Koda;
+				INFOPLIST_KEY_CFBundleDisplayName = Eclat;
 				IPHONEOS_DEPLOYMENT_TARGET = 26.0;
 				LD_RUNPATH_SEARCH_PATHS = (
 					"$(inherited)",
@@ -810,7 +808,7 @@
 				DEVELOPMENT_TEAM = 8VC8P8Y34N;
 				GENERATE_INFOPLIST_FILE = YES;
 				INFOPLIST_FILE = "KodaWidgets-Info.plist";
-				INFOPLIST_KEY_CFBundleDisplayName = Koda;
+				INFOPLIST_KEY_CFBundleDisplayName = Eclat;
 				IPHONEOS_DEPLOYMENT_TARGET = 26.0;
 				LD_RUNPATH_SEARCH_PATHS = (
 					"$(inherited)",
@@ -844,7 +842,7 @@
 				DEVELOPMENT_TEAM = 8VC8P8Y34N;
 				GENERATE_INFOPLIST_FILE = YES;
 				INFOPLIST_FILE = "KodaShare-Info.plist";
-				INFOPLIST_KEY_CFBundleDisplayName = Koda;
+				INFOPLIST_KEY_CFBundleDisplayName = Eclat;
 				IPHONEOS_DEPLOYMENT_TARGET = 26.0;
 				LD_RUNPATH_SEARCH_PATHS = (
 					"$(inherited)",
@@ -878,7 +876,7 @@
 				DEVELOPMENT_TEAM = 8VC8P8Y34N;
 				GENERATE_INFOPLIST_FILE = YES;
 				INFOPLIST_FILE = "KodaShare-Info.plist";
-				INFOPLIST_KEY_CFBundleDisplayName = Koda;
+				INFOPLIST_KEY_CFBundleDisplayName = Eclat;
 				IPHONEOS_DEPLOYMENT_TARGET = 26.0;
 				LD_RUNPATH_SEARCH_PATHS = (
 					"$(inherited)",

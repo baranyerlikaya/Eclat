@@ -36,8 +36,8 @@ final class UpdateCenter {
     @ObservationIgnored var beforeRelaunch: (() -> Void)?
 
     /// The repository Koda is released from.
-    static let releases = URL(string: "https://github.com/Ivorisnoob/iKoda/releases")!
-    private static let feed = URL(string: "https://api.github.com/repos/Ivorisnoob/iKoda/releases/latest")!
+    static let releases = URL(string: "https://github.com/baranyerlikaya/Eclat/releases")!
+    private static let feed = URL(string: "https://api.github.com/repos/baranyerlikaya/Eclat/releases/latest")!
 
     private enum Keys {
         static let automatic = "koda.updates.automatic"
@@ -94,7 +94,7 @@ final class UpdateCenter {
             }
         } catch {
             // A check made on its own fails quietly and is tried again next hour.
-            phase = asked ? .failed("Koda couldn't reach GitHub to check for updates. Check your connection and try again.") : .idle
+            phase = asked ? .failed("Eclat couldn't reach GitHub to check for updates. Check your connection and try again.") : .idle
         }
     }
 

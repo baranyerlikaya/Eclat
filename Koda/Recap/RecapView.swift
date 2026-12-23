@@ -228,9 +228,8 @@ struct RecapView: View {
                     HStack(spacing: 14) {
                         Image(systemName: milestone.symbol)
                             .font(.scaled(.subheadline).weight(.semibold))
-                            .foregroundStyle(.white)
+                            .foregroundStyle(.primary)
                             .frame(width: 34, height: 34)
-                            .background { MusicSurface().clipShape(.circle) }
                         VStack(alignment: .leading, spacing: 2) {
                             Text(milestone.text).font(.scaled(.body))
                             Text(milestone.reached.formatted(.dateTime.day().month(.wide).year()))
@@ -268,8 +267,7 @@ struct RecapView: View {
                 }
                 Button("Save as Playlist", systemImage: "text.badge.plus") { saveTopSongs(recap) }
                     .labelStyle(.iconOnly)
-                    .buttonStyle(.glass)
-                    .buttonBorderShape(.circle)
+                    .buttonStyle(MusicPress())
                     .controlSize(.large)
             }
             .padding(.top, 6)
@@ -302,7 +300,7 @@ struct RecapView: View {
                         Text("\(rank)")
                             .font(.scaled(.caption).weight(.bold).monospacedDigit())
                             .frame(width: 28, height: 28)
-                            .glassEffect(.regular, in: .circle)
+                            .shadow(color: .black.opacity(0.45), radius: 3, y: 1)
                     }
                     .zoomSource(summary.map(Route.artist), shape: RoundedRectangle(cornerRadius: 56, style: .continuous))
                 VStack(spacing: 1) {
@@ -402,8 +400,8 @@ struct RecapView: View {
             ? "the week of \(recap.period.start.formatted(.dateTime.day().month(.wide)))"
             : recap.period.title
         library.setPlaylistSummary(playlist.id, to: allTime
-                                   ? "The songs you've played most, from Koda Recap."
-                                   : "The songs you played most in \(when), from Koda Recap.")
+                                   ? "The songs you've played most, from Eclat Recap."
+                                   : "The songs you played most in \(when), from Eclat Recap.")
         addedPlaylist = "\(name) holds \(songs.count.counted("song", "songs")), most played first."
     }
 }

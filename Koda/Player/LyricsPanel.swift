@@ -26,7 +26,7 @@ struct LyricsPanel: View {
                 }
                 .scrollIndicators(.hidden)
             case .loaded(.synced(let lines)?):
-                SyncedLyrics(lines: lines)
+                SyncedLyrics(lines: lines).id(player.current?.id)
             }
         }
         .frame(maxHeight: .infinity)
@@ -34,7 +34,7 @@ struct LyricsPanel: View {
             guard let song = player.current else { return }
             state = .loading
             let found = await app.lyrics.lyrics(for: song, sources: app.settings.lyricsSources)
-            guard player.current?.id == song.id else { return }
+            guard !Task.isCancelled, player.current?.id == song.id else { return }
             state = .loaded(found)
         }
     }

@@ -13,7 +13,6 @@ struct PlaylistView: View {
     @State private var setVideoIds: [String?] = []
     @State private var continuation: String?
     @State private var loadingMore = false
-    @State private var palette = PaletteModel(monochrome: true)
     @State private var editing = false
     @State private var confirmsDelete = false
     @Environment(\.dismiss) private var dismiss
@@ -40,7 +39,7 @@ struct PlaylistView: View {
                 byline: state.value?.author ?? summary.subtitle,
                 detail: state.value?.detailLine,
                 description: state.value?.description,
-                accent: palette.palette.accent,
+                accent: .accentColor,
                 canPlay: !songs.isEmpty,
                 play: { play(shuffled: false) },
                 shuffle: { play(shuffled: true) }
@@ -59,9 +58,7 @@ struct PlaylistView: View {
                 }
             }
         }
-        .background { ArtworkGlow(palette: palette.palette) }
         .navigationTitle(title)
-        .task { await palette.load(summary.artwork) }
         .task { if state.value == nil { await load() } }
         .modifier(ownerEditing(title: title))
     }
@@ -163,7 +160,7 @@ struct PlaylistView: View {
                     byline: state.value?.author ?? summary.subtitle,
                     detail: state.value?.detailLine,
                     description: state.value?.description,
-                    accent: palette.palette.accent,
+                    accent: .accentColor,
                     play: { play(shuffled: false) },
                     shuffle: { play(shuffled: true) })
 
@@ -184,7 +181,6 @@ struct PlaylistView: View {
             }
             .padding(.bottom, 32)
         }
-        .background { ArtworkGlow(palette: palette.palette) }
         #if os(iOS)
         .navigationBarTitleDisplayMode(.inline)
         #endif
@@ -197,11 +193,13 @@ struct PlaylistView: View {
                         library.toggleSave(state.value?.playlist ?? summary)
                     }
                 }
+                .sharedBackgroundVisibility(.hidden)
             }
             if !songs.isEmpty {
                 ToolbarItem(placement: .topBarTrailing) {
                     DownloadButton(songs: songs, allSongs: allSongs)
                 }
+                .sharedBackgroundVisibility(.hidden)
             }
             ToolbarItem(placement: .topBarTrailing) {
                 Menu("More", systemImage: "ellipsis") {
@@ -219,9 +217,9 @@ struct PlaylistView: View {
                     ownerItems
                 }
             }
+            .sharedBackgroundVisibility(.hidden)
         }
         #endif
-        .task { await palette.load(summary.artwork) }
         .task { if state.value == nil { await load() } }
         .modifier(ownerEditing(title: state.value?.playlist.title ?? summary.title))
     }
@@ -241,7 +239,6 @@ struct PlaylistView: View {
             state = .loaded(page)
             // A signed-in page says whose the playlist is, which the library's list can't.
             if app.roster.active.isSignedIn { library.setOwned(playlist: summary.id, page.isEditable) }
-            if summary.artwork == nil { await palette.load(page.playlist.artwork) }
         } catch {
             state = .failed(error.friendlyMessage)
         }

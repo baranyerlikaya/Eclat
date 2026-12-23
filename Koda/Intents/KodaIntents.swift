@@ -156,7 +156,7 @@ struct PlaySongIntent: AudioPlaybackIntent {
 
 struct PlayPlaylistIntent: AudioPlaybackIntent {
     static let title: LocalizedStringResource = "Play Playlist"
-    static let description = IntentDescription("Plays one of the playlists you made in Koda.", categoryName: "Playback")
+    static let description = IntentDescription("Plays one of the playlists you made in Eclat.", categoryName: "Playback")
 
     @Parameter(title: "Playlist", requestValueDialog: "Which playlist?")
     var playlist: PlaylistEntity
@@ -219,7 +219,7 @@ struct SearchAndPlayIntent: AudioPlaybackIntent {
             break
         }
         guard let song = results.songs.first ?? results.topSongs.first else {
-            return .result(dialog: "Koda couldn't find \(query).")
+            return .result(dialog: "Eclat couldn't find \(query).")
         }
         app.player.startRadio(from: song)
         return .result(dialog: "Playing \(song.title) by \(song.artistLine).")
@@ -234,7 +234,7 @@ struct StartRadioIntent: AudioPlaybackIntent {
 
     @MainActor
     func perform() async throws -> some IntentResult & ProvidesDialog {
-        guard let song = app.player.current else { return .result(dialog: "Nothing is playing in Koda.") }
+        guard let song = app.player.current else { return .result(dialog: "Nothing is playing in Eclat.") }
         app.player.startRadio(from: song)
         return .result(dialog: "Playing songs like \(song.title).")
     }
@@ -250,7 +250,7 @@ struct LikeCurrentSongIntent: AppIntent {
 
     @MainActor
     func perform() async throws -> some IntentResult & ProvidesDialog {
-        guard let song = app.player.current else { return .result(dialog: "Nothing is playing in Koda.") }
+        guard let song = app.player.current else { return .result(dialog: "Nothing is playing in Eclat.") }
         if app.library.isLiked(song) { return .result(dialog: "\(song.title) is already in your liked songs.") }
         app.library.toggleLike(song)
         return .result(dialog: "Liked \(song.title).")

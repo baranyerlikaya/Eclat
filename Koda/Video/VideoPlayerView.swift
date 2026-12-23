@@ -315,7 +315,7 @@ struct VideoPlayerView: View {
                     .frame(width: 18, height: 18)
                     #endif
                     .frame(width: 36, height: 36)
-                    .glassEffect(.regular.interactive(), in: .circle)
+                    .shadow(color: .black.opacity(0.45), radius: 3, y: 1)
                     .accessibilityLabel("AirPlay")
                 if playback.canPictureInPicture {
                     ControlButton(systemImage: playback.isInPictureInPicture ? "pip.exit" : "pip.enter", label: "Picture in Picture") {
@@ -865,7 +865,7 @@ private struct ControlButton: View {
                 .contentShape(.circle)
         }
         .buttonStyle(.plain)
-        .glassEffect(.regular.interactive(), in: .circle)
+        .shadow(color: .black.opacity(0.45), radius: 3, y: 1)
         .accessibilityLabel(label)
     }
 }
@@ -935,7 +935,7 @@ private struct VideoSettingsMenu: View {
         }
         .menuStyle(.button)
         .buttonStyle(.plain)
-        .glassEffect(.regular.interactive(), in: .circle)
+        .shadow(color: .black.opacity(0.45), radius: 3, y: 1)
         .simultaneousGesture(TapGesture().onEnded(touched))
         .accessibilityLabel("Video Settings")
     }

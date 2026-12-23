@@ -273,7 +273,7 @@ struct WatchLaterBadge: View {
                     .opacity(sending ? 0.5 : 1)
             }
             .buttonStyle(.plain)
-            .glassEffect(.regular.tint(.black.opacity(0.35)).interactive(), in: .circle)
+            .shadow(color: .black.opacity(0.45), radius: 3, y: 1)
             .help(saved ? "Remove from Watch Later" : "Save to Watch Later")
             .accessibilityLabel(saved ? "Remove from Watch Later" : "Save to Watch Later")
         }

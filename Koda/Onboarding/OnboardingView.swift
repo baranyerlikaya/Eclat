@@ -83,8 +83,9 @@ private struct WelcomePage: View {
                         .resizable()
                         .interpolation(.high)
                         .frame(width: 104, height: 104)
+                        .clipShape(.rect(cornerRadius: 23, style: .continuous))
                         .accessibilityHidden(true)
-                    Text("Welcome to Koda")
+                    Text("Welcome to Eclat")
                         .font(.scaled(.largeTitle).bold())
                         .multilineTextAlignment(.center)
                 }
@@ -163,7 +164,7 @@ private struct OnboardingAccountPage: View {
                     .multilineTextAlignment(.center)
                 Text(profile.isSignedIn
                      ? "Your likes, playlists and saved albums are coming in now, and stay in step from here on."
-                     : "Sign in to bring your likes, playlists and Home to Koda. Google's own page handles the sign-in; Koda never sees your password.")
+                     : "Sign in to bring your likes, playlists and Home to Eclat. Google's own page handles the sign-in; Eclat never sees your password.")
                     .foregroundStyle(.secondary)
                     .multilineTextAlignment(.center)
 

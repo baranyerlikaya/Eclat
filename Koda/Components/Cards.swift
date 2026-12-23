@@ -9,7 +9,6 @@ struct CoverCard<Cover: View>: View {
     /// The page the card opens, which zooms out of its cover.
     var zoom: Route?
     let cover: Cover
-    @Environment(\.snowSettles) private var snowSettles
 
     /// A card with a cover drawn by the caller, such as a playlist's mosaic, at `width` square.
     init(title: String, subtitle: String?, width: CGFloat = 156, zoom: Route? = nil, @ViewBuilder cover: () -> Cover) {
@@ -23,8 +22,8 @@ struct CoverCard<Cover: View>: View {
     var body: some View {
         VStack(alignment: .leading, spacing: 6) {
             cover
-                .overlay { RoundedRectangle(cornerRadius: 10).strokeBorder(.primary.opacity(0.09), lineWidth: 0.5) }
-                .snowLedge(cornerRadius: 10, when: snowSettles)
+                .clipShape(.rect(cornerRadius: 14, style: .continuous))
+                .overlay { RoundedRectangle(cornerRadius: 14).strokeBorder(.primary.opacity(0.09), lineWidth: 0.5) }
                 .zoomSource(zoom)
             VStack(alignment: .leading, spacing: 1) {
                 Text(title)
@@ -38,8 +37,12 @@ struct CoverCard<Cover: View>: View {
                         .lineLimit(1)
                 }
             }
+            .padding(.horizontal, 10)
+            .padding(.vertical, 4)
+            .padding(.bottom, 6)
         }
         .frame(width: width, alignment: .leading)
+        .musicGlass(15)
         .contentShape(.rect)
     }
 }
@@ -93,25 +96,25 @@ struct ItemCard: View {
             Button { onPlay(song) } label: {
                 CoverCard(artwork: song.artwork, title: song.title, subtitle: subtitle ?? song.artistLine, width: width)
             }
-            .buttonStyle(.plain)
+            .buttonStyle(MusicPress())
             .contextMenu { SongMenuItems(song: song) } preview: { SongPreview(song: song) }
         case .album(let album):
             NavigationLink(value: Route.album(album)) {
                 CoverCard(artwork: album.artwork, title: album.title, subtitle: subtitle ?? album.cardSubtitle, width: width, zoom: .album(album))
             }
-            .buttonStyle(.plain)
+            .buttonStyle(MusicPress())
             .contextMenu { CollectionMenuItems(item: item) } preview: { CollectionPreview(item: item, subtitle: subtitle) }
         case .playlist(let playlist):
             NavigationLink(value: Route.playlist(playlist)) {
                 CoverCard(artwork: playlist.artwork, title: playlist.title, subtitle: subtitle ?? playlist.subtitle, width: width, zoom: .playlist(playlist))
             }
-            .buttonStyle(.plain)
+            .buttonStyle(MusicPress())
             .contextMenu { CollectionMenuItems(item: item) } preview: { CollectionPreview(item: item, subtitle: subtitle) }
         case .artist(let artist):
             NavigationLink(value: Route.artist(artist)) {
                 ArtistCard(artist: artist, width: width * 0.8)
             }
-            .buttonStyle(.plain)
+            .buttonStyle(MusicPress())
             .contextMenu { CollectionMenuItems(item: item) } preview: { CollectionPreview(item: item, subtitle: subtitle) }
         }
     }

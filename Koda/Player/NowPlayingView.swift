@@ -16,7 +16,9 @@ struct NowPlayingView: View {
     @Namespace private var artworkSpace
     @Environment(\.accessibilityReduceMotion) private var reduceMotion
     /// Room for the cover and the lyrics or queue side by side: a Mac window, an iPad in landscape.
-    @State private var isWide = false
+    private var isWide: Bool { size.width >= 760 && size.height >= 540 }
+    private var landscape: Bool { size.width >= 560 && size.height < 540 }
+    private var compact: Bool { size.height < 710 || panel != .artwork }
     /// The album's tall loop is ready to show.
     @State private var hasTallArt = false
     @State private var size: CGSize = .zero
@@ -24,7 +26,7 @@ struct NowPlayingView: View {
     /// With a tall loop the album's art moves in place of the square cover, as Music shows it:
     /// across the top of the one-column player while its cover page is open, and down the whole
     /// cover column of the wide one, beside lyrics or Up Next too.
-    private var showsMotionArt: Bool { hasTallArt && (isWide || panel == .artwork) }
+    private var showsMotionArt: Bool { !reduceMotion && !landscape && hasTallArt && (isWide || panel == .artwork) }
 
     /// The wide player's controls sit over the art's middle while lyrics or Up Next are beside it.
     private var sideArtWidth: CGFloat { SideMotionArt.width(in: size, beside: panel != .artwork) }
@@ -32,19 +34,25 @@ struct NowPlayingView: View {
     var body: some View {
         ZStack {
             MeshBackground(isAnimating: player.wantsToPlay && app.settings.animatesPlayerBackground)
-            if isWide, player.current != nil {
+            if !reduceMotion, isWide, player.current != nil {
                 SideMotionArt(song: player.current, isPlaying: player.wantsToPlay, beside: panel != .artwork) { hasTallArt = $0 }
                     .opacity(showsMotionArt ? 1 : 0)
                     .animation(.smooth(duration: 0.6), value: showsMotionArt)
                     .animation(.smooth(duration: 0.45), value: panel)
             }
-            if !isWide, player.current != nil {
+            if !reduceMotion, !isWide, !landscape, player.current != nil {
                 // Kept while lyrics or the queue are open, paused, so coming back doesn't load it again.
                 FullScreenMotionArt(song: player.current, isPlaying: player.wantsToPlay && panel == .artwork) { hasTallArt = $0 }
                     .opacity(showsMotionArt ? 1 : 0)
                     .animation(.smooth(duration: 0.6), value: showsMotionArt)
             }
-            if isWide { wideLayout } else { tallLayout }
+            if landscape {
+                landscapeLayout
+            } else if isWide {
+                wideLayout
+            } else {
+                tallLayout
+            }
         }
         // Escape closes the player, in either layout, as it closes a full view anywhere on the Mac.
         .background {
@@ -52,7 +60,6 @@ struct NowPlayingView: View {
                 .keyboardShortcut(.cancelAction)
                 .hidden()
         }
-        .onGeometryChange(for: Bool.self) { $0.size.width >= 900 && $0.size.height >= 560 } action: { isWide = $0 }
         .onGeometryChange(for: CGSize.self) { $0.size } action: { size = $0 }
         .foregroundStyle(.white)
         .environment(\.colorScheme, .dark)
@@ -65,6 +72,37 @@ struct NowPlayingView: View {
         .playlistPicker(whenOnTop: true)
         .songSharer(whenOnTop: true)
         .spotifyImporter(whenOnTop: true)
+    }
+
+    /// On short windows the transport stays visible beside the selected panel.
+    private var landscapeLayout: some View {
+        HStack(spacing: 32) {
+            Group {
+                switch panel {
+                case .artwork:
+                    bigArtwork.overlay { if player.current != nil { floatingArtwork } }
+                case .lyrics: LyricsPanel()
+                case .queue: QueuePanel()
+                }
+            }
+            .frame(maxWidth: .infinity, maxHeight: .infinity)
+            VStack(spacing: size.height < 360 ? 0 : 6) {
+                topBar
+                Spacer(minLength: 0)
+                titleRow
+                if case .failed(let message) = player.phase {
+                    FailureBanner(message: message) { player.resume() }
+                }
+                Scrubber()
+                TransportControls()
+                if size.height >= 390 { VolumeSlider().frame(height: 34) }
+                bottomBar
+                Spacer(minLength: 0)
+            }
+            .frame(maxWidth: .infinity)
+        }
+        .padding(.horizontal, 24)
+        .padding(.vertical, 6)
     }
 
     /// The phone's player: one column, the cover giving way to lyrics or the queue.
@@ -91,15 +129,17 @@ struct NowPlayingView: View {
                         .padding(.top, 12)
                 }
                 Scrubber()
-                    .padding(.top, 20)
+                    .padding(.top, compact ? 6 : 18)
                 TransportControls()
-                    .padding(.vertical, 18)
-                VolumeSlider()
-                    .frame(height: 34)
+                    .padding(.vertical, compact ? 4 : 14)
+                if panel == .artwork || size.height >= 790 {
+                    VolumeSlider().frame(height: 34)
+                }
                 bottomBar
-                    .padding(.top, 14)
+                    .padding(.top, compact ? 2 : 12)
             }
             .padding(.horizontal, 24)
+            .frame(maxWidth: 560)
             .padding(.bottom, 8)
             .overlay {
                 if player.current != nil { floatingArtwork }
@@ -114,7 +154,7 @@ struct NowPlayingView: View {
                 .padding(.horizontal, 28)
                 // Above the art, which reaches up behind it.
                 .zIndex(1)
-            HStack(spacing: 64) {
+            HStack(spacing: size.width < 940 ? 32 : 60) {
                 VStack(spacing: 0) {
                     Spacer(minLength: 16)
                     bigArtwork
@@ -139,7 +179,7 @@ struct NowPlayingView: View {
                     if player.current != nil { floatingArtwork }
                 }
                 // Over the art's middle: the art starts at the window's edge, the row 48 points in.
-                .frame(width: showsMotionArt && panel != .artwork ? max(440, sideArtWidth - 48) : nil)
+                .frame(width: showsMotionArt && panel != .artwork ? min(size.width * 0.48, max(320, sideArtWidth - 48)) : nil)
                 if panel != .artwork {
                     Group {
                         if panel == .lyrics { LyricsPanel() } else { QueuePanel() }
@@ -150,7 +190,7 @@ struct NowPlayingView: View {
                 }
             }
             .frame(maxWidth: .infinity)
-            .padding(.horizontal, 48)
+            .padding(.horizontal, size.width < 940 ? 28 : 48)
             .padding(.bottom, 16)
         }
     }
@@ -169,13 +209,12 @@ struct NowPlayingView: View {
                 // A page on the Mac: the toolbar's back button and Esc close it.
                 Color.clear.frame(width: 44, height: 44)
             } else {
-                // Bare symbols, as the transport's are: nothing behind them but a soft circle while held.
                 Button { close() } label: {
                     Image(systemName: "chevron.down")
                         .font(.scaled(.title3).weight(.semibold))
                         .frame(width: 44, height: 44)
                 }
-                .buttonStyle(TransportButtonStyle(diameter: 44))
+                .buttonStyle(MusicPress())
                 .accessibilityLabel("Close")
             }
             Spacer()
@@ -201,7 +240,7 @@ struct NowPlayingView: View {
                         .font(.scaled(.title3).weight(.semibold))
                         .frame(width: 44, height: 44)
                 }
-                .buttonStyle(TransportButtonStyle(diameter: 44))
+                .buttonStyle(MusicPress())
                 .menuIndicator(.hidden)
                 .accessibilityLabel("More")
             } else {
@@ -228,16 +267,16 @@ struct NowPlayingView: View {
 
     private var floatingArtwork: some View {
         let big = isWide || panel == .artwork
-        let radius: CGFloat = big ? 18 : 8
+        let radius: CGFloat = big ? 24 : 12
         // The animated cover plays only at full size, as in Music, not in the lyrics and queue header.
         return MixingCovers(artwork: player.current?.artwork, mixing: player.mixing, cornerRadius: radius,
-                            animated: big && !showsMotionArt ? player.current : nil, isPlaying: player.wantsToPlay)
+                            animated: big && !reduceMotion && !showsMotionArt ? player.current : nil, isPlaying: player.wantsToPlay)
             // While the song loads the cover waits a little small, then settles to full size
             // the moment sound starts. Nothing is drawn over the art itself.
             .clipShape(.rect(cornerRadius: radius, style: .continuous))
             .shadow(color: .black.opacity(big ? (isLoadingSong ? 0.2 : 0.35) : 0.25), radius: big ? 30 : 8, y: big ? 18 : 4)
             // The cover breathes back when paused, like a record lifted off.
-            .scaleEffect(big ? (player.wantsToPlay ? (isLoadingSong ? 0.93 : 1) : 0.84) : 1)
+            .scaleEffect(big && !reduceMotion ? (player.wantsToPlay ? (isLoadingSong ? 0.93 : 1) : 0.88) : 1)
             .animation(.spring(response: 0.5, dampingFraction: 0.7), value: player.wantsToPlay)
             // No bounce: sound arriving is not a gesture with momentum behind it.
             .animation(.smooth(duration: 0.45), value: isLoadingSong)
@@ -250,7 +289,7 @@ struct NowPlayingView: View {
     }
 
     private var titleRow: some View {
-        songLines(title: .title3.bold(), byline: .title3)
+        songLines(title: .title2.bold(), byline: .body)
     }
 
     /// The byline: one artist opens at a tap, several offer a choice.
@@ -276,7 +315,8 @@ struct NowPlayingView: View {
                 }
             }
             .id(player.current?.id)
-            .transition(.opacity)
+            .transition(.asymmetric(insertion: .opacity.combined(with: .offset(y: 8)),
+                                    removal: .opacity.combined(with: .offset(y: -6))))
         }
         .animation(reduceMotion ? nil : .smooth(duration: 0.35), value: player.current?.id)
     }
@@ -289,7 +329,7 @@ struct NowPlayingView: View {
                 .matchedGeometryEffect(id: "artwork", in: artworkSpace)
             songLines(title: .headline, byline: .subheadline)
         }
-        .padding(.vertical, 16)
+        .padding(.vertical, size.height < 710 ? 6 : 12)
     }
 
     /// Lyrics, AirPlay and the queue, as plain symbols like the transport above them, each
@@ -329,7 +369,7 @@ struct NowPlayingView: View {
 
     /// With Reduce Motion the panel changes in place, without the cover travelling across the screen.
     private func setPanel(_ next: Panel) {
-        withAnimation(reduceMotion ? nil : .spring(response: 0.45, dampingFraction: 0.85)) { panel = next }
+        withAnimation(reduceMotion ? nil : .spring(response: 0.52, dampingFraction: 0.79)) { panel = next }
     }
 }
 
@@ -339,17 +379,20 @@ struct MeshBackground: View {
     @Environment(\.accessibilityReduceMotion) private var reduceMotion
 
     var body: some View {
-        TimelineView(.animation(minimumInterval: 1.0 / 15, paused: !isAnimating || reduceMotion)) { context in
+        TimelineView(.animation(minimumInterval: 1.0 / 24, paused: !isAnimating || reduceMotion)) { context in
             let t = context.date.timeIntervalSinceReferenceDate
             MeshGradient(width: 3, height: 3, points: points(t), colors: MusicSurface.mesh)
         }
-        .overlay(Color.black.opacity(0.18))
+        .overlay {
+            LinearGradient(colors: [.black.opacity(0.08), .clear, .black.opacity(0.68)],
+                           startPoint: .top, endPoint: .bottom)
+        }
         .ignoresSafeArea()
     }
 
     private func points(_ t: TimeInterval) -> [SIMD2<Float>] {
         // Only the inner points drift; the corners and edges stay put so the mesh always fills the screen.
-        let a = Float(sin(t * 0.35)) * 0.12, b = Float(cos(t * 0.27)) * 0.12
+        let a = Float(sin(t * 0.46)) * 0.19, b = Float(cos(t * 0.32)) * 0.17
         return [
             [0, 0], [0.5 + a * 0.5, 0], [1, 0],
             [0, 0.5 + b * 0.5], [0.5 + a, 0.5 + b], [1, 0.5 - a * 0.5],
@@ -440,64 +483,26 @@ struct TransportControls: View {
                 // Up to 72 wide: five to a row still fits the narrowest iPhone.
                 .frame(maxWidth: 72, minHeight: 60)
         }
-        .buttonStyle(TransportButtonStyle())
+        .buttonStyle(MusicPress())
         .accessibilityLabel(label)
     }
 }
 
-/// A soft circle behind the symbol while it is held, as Music's transport buttons show.
-private struct TransportButtonStyle: ButtonStyle {
-    var diameter: CGFloat = 64
+/// Keep the full tap target. The active state is visible without a button plate.
+struct PlayerToggleStyle: ButtonStyle {
+    let isOn: Bool
+    @Environment(\.accessibilityReduceMotion) private var reduceMotion
 
     func makeBody(configuration: Configuration) -> some View {
         configuration.label
-            .background {
-                Circle()
-                    .fill(.white.opacity(configuration.isPressed ? 0.14 : 0))
-                    .frame(width: diameter, height: diameter)
+            .foregroundStyle(Color.primary.opacity(isOn ? 1 : 0.68))
+            .overlay(alignment: .bottom) {
+                if isOn { Capsule().fill(.primary).frame(width: 13, height: 2) }
             }
             .contentShape(.rect)
-            .scaleEffect(configuration.isPressed ? 0.9 : 1)
-            .animation(.snappy(duration: 0.2), value: configuration.isPressed)
-    }
-}
-
-/// Every toggle in Now Playing: white with a dark symbol while on, plain or faintly filled
-/// while off. Drawn by Koda rather than with an interactive glass layer, which can take the
-/// touch for itself so the button's action never runs.
-struct PlayerToggleStyle: ButtonStyle {
-    var isOn: Bool
-    /// The fill behind the symbol while off: none for a lone symbol, faint for a row of toggles.
-    var offFill: Double = 0
-
-    func makeBody(configuration: Configuration) -> some View {
-        ToggleBody(label: configuration.label, isOn: isOn, offFill: offFill, pressed: configuration.isPressed)
-    }
-
-    private struct ToggleBody: View {
-        let label: Configuration.Label
-        let isOn: Bool
-        let offFill: Double
-        let pressed: Bool
-        @Environment(\.colorScheme) private var colorScheme
-
-        var body: some View {
-            // Plain colours from the colour scheme, never the `.background` or hierarchical `.primary`
-            // styles: in the Mac's side panel those resolve to the inspector's translucent material,
-            // and the symbols took on whatever was behind the window or faded into it. Now Playing
-            // forces the dark scheme, so it still reads white with a dark symbol while on.
-            let ink = colorScheme == .dark ? Color.white : Color.black
-            let paper = colorScheme == .dark ? Color.black : Color.white
-            label
-                .foregroundStyle(isOn ? paper : ink)
-                .background {
-                    Capsule().fill(ink.opacity(isOn ? (pressed ? 0.85 : 1) : offFill + (pressed ? 0.12 : 0)))
-                }
-                .contentShape(.capsule)
-                .scaleEffect(pressed ? 0.95 : 1)
-                .animation(.snappy(duration: 0.2), value: pressed)
-                .animation(.smooth(duration: 0.25), value: isOn)
-        }
+            .scaleEffect(reduceMotion ? 1 : configuration.isPressed ? 0.86 : isOn ? 1.06 : 1)
+            .animation(reduceMotion ? nil : .spring(response: 0.35, dampingFraction: 0.7), value: isOn)
+            .animation(reduceMotion ? nil : .snappy(duration: 0.18), value: configuration.isPressed)
     }
 }
 

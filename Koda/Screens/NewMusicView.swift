@@ -121,21 +121,21 @@ private struct FeaturedReleases: View {
                         .padding(.trailing, 62)
                         .padding(18)
                         .frame(maxWidth: .infinity, alignment: .leading)
-                        .background(.ultraThinMaterial)
-                        .background(.black.opacity(0.55))
+                        .background(.black.opacity(0.32))
+                        .musicGlass(16)
+                        .padding(8)
                     }
                     .clipShape(shape)
                     .overlay { shape.strokeBorder(MusicSurface.edge, lineWidth: 0.75) }
                     .contentShape(shape)
             }
-            .buttonStyle(.plain)
+            .buttonStyle(MusicPress())
             Button { app.playCollection(.album(album)) } label: {
                 Image(systemName: "play.fill").frame(width: 44, height: 44)
             }
-            .buttonBorderShape(.circle)
-            .buttonStyle(.glass)
+            .buttonStyle(MusicPress())
             .accessibilityLabel("Play \(album.title)")
-            .padding(12)
+            .padding(18)
         }
         .environment(\.colorScheme, .dark)
     }

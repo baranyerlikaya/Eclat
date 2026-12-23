@@ -163,7 +163,7 @@ struct LiveDevicesList: View {
     var body: some View {
         if app.live.peers.isEmpty {
             ContentUnavailableView("No Other Devices On", systemImage: "laptopcomputer.and.iphone",
-                                   description: Text("Your other devices show here while Koda is open on them."))
+                                   description: Text("Your other devices show here while Eclat is open on them."))
         } else {
             ForEach(app.live.peers) { peer in
                 HStack(spacing: 12) {
@@ -385,6 +385,7 @@ struct RemotePlayerSheet: View {
                 ToolbarItem(placement: .topBarTrailing) {
                     Button("Done", systemImage: "xmark") { dismiss() }
                 }
+                .sharedBackgroundVisibility(.hidden)
             }
             .navigationBarTitleDisplayMode(.inline)
         }

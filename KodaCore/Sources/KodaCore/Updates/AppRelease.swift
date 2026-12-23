@@ -87,7 +87,7 @@ public struct AppRelease: Equatable, Sendable {
         }
         self.init(
             version: version,
-            title: raw.name?.isEmpty == false ? raw.name! : "Koda \(version)",
+            title: raw.name?.isEmpty == false ? raw.name! : "Eclat \(version)",
             notes: (raw.body ?? "").replacingOccurrences(of: "\r\n", with: "\n"),
             page: raw.html_url,
             published: raw.published_at.flatMap { ISO8601DateFormatter().date(from: $0) },

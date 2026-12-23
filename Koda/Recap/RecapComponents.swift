@@ -264,7 +264,7 @@ struct RecapPlaysSheet: View {
                         }
                     }
                 } footer: {
-                    Text("Each play counted once heard for 15 seconds. Times beside a play are how long it was heard; plays from before Koda measured that show none.")
+                    Text("Each play counted once heard for 15 seconds. Times beside a play are how long it was heard; plays from before Eclat measured that show none.")
                 }
             }
             .navigationTitle(title)

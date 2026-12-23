@@ -105,7 +105,7 @@ struct ProfileView: View {
                 }
                 .padding(.vertical, 12)
             }
-            .background { ProfileGlow() }
+            .musicCanvas()
             .routeDestinations()
             .navigationTitle("Profile")
             .scrollEdgeEffectStyle(.soft, for: .all)
@@ -115,6 +115,7 @@ struct ProfileView: View {
                 ToolbarItem(placement: .topBarLeading) {
                     Button("Settings", systemImage: "gearshape") { showsSettings = true }
                 }
+                .sharedBackgroundVisibility(.hidden)
                 ToolbarItem(placement: .confirmationAction) {
                     Button("Done", systemImage: "checkmark") { dismiss() }
                 }
@@ -137,7 +138,7 @@ struct ProfileView: View {
                             .font(.scaled(.footnote).weight(.semibold))
                             .foregroundStyle(.primary)
                             .frame(width: 32, height: 32)
-                            .glassEffect(.regular.interactive(), in: .circle)
+                            .shadow(color: .black.opacity(0.45), radius: 3, y: 1)
                     }
                     .shadow(color: .black.opacity(0.2), radius: 16, y: 8)
             }
@@ -218,9 +219,8 @@ struct StatTile: View {
         VStack(alignment: .leading, spacing: 10) {
             Image(systemName: systemImage)
                 .font(.scaled(.subheadline).weight(.semibold))
-                .foregroundStyle(.white)
+                .foregroundStyle(.primary)
                 .frame(width: 30, height: 30)
-                .background { MusicSurface().clipShape(.rect(cornerRadius: 8)) }
             VStack(alignment: .leading, spacing: 2) {
                 Text(value)
                     .font(.scaled(.title3).weight(.bold))
@@ -330,7 +330,7 @@ private struct TopArtistCard: View {
                         Text("\(rank)")
                             .font(.scaled(.caption).weight(.bold).monospacedDigit())
                             .frame(width: 26, height: 26)
-                            .glassEffect(.regular, in: .circle)
+                            .shadow(color: .black.opacity(0.45), radius: 3, y: 1)
                     }
                 VStack(spacing: 1) {
                     Text(artist.name).font(.scaled(.subheadline).weight(.medium)).lineLimit(1)
@@ -342,18 +342,6 @@ private struct TopArtistCard: View {
         }
         .buttonStyle(.plain)
         .disabled(artist.ref?.id == nil)
-    }
-}
-
-/// A soft wash of the accent colour behind the profile header.
-private struct ProfileGlow: View {
-    var body: some View {
-        RadialGradient(colors: [Color.accentColor.opacity(0.35), .clear], center: .top, startRadius: 0, endRadius: 420)
-            .frame(height: 460)
-            .frame(maxHeight: .infinity, alignment: .top)
-            .ignoresSafeArea()
-            .allowsHitTesting(false)
-            .accessibilityHidden(true)
     }
 }
 

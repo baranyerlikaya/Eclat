@@ -63,22 +63,6 @@ final class HomeModel {
     /// Songs played often, but not for a month.
     private(set) var forgotten: [Song] = []
     private(set) var spotlight: Spotlight?
-    /// In season, YouTube Music's Christmas playlists and the top artists' Christmas songs.
-    private(set) var holiday: HolidayMusic.Picks?
-    /// The present's Christmas Mix, from the listener's plays this year; empty until read, or
-    /// when there aren't enough plays to make one.
-    private(set) var christmasMix: [Song] = []
-
-    /// Reads every play off the main thread and makes the present's mix.
-    func loadChristmasMix(library: Library) async {
-        let plays = await library.allPlays()
-        let hidden = library.notInterested
-        let year = FestiveSeason.christmasYear(of: .now)
-        let songs = await Task.detached(priority: .utility) {
-            HolidayGift.songs(from: plays, year: year, hidden: hidden)
-        }.value
-        withAnimation(.smooth) { christmasMix = songs }
-    }
     /// When Home last loaded, so a window coming back to it after a long while can refresh it.
     private(set) var loadedAt: Date?
     /// What's shown came from the last launch's snapshot and hasn't been refreshed yet.
@@ -93,7 +77,6 @@ final class HomeModel {
         var latestReleases: [AlbumSummary]?
         var similar: [SimilarArtists]?
         var spotlight: Spotlight?
-        var holiday: HolidayMusic.Picks?
     }
 
     /// Whose Home this is: each profile's is its own, and so is its snapshot.
@@ -111,7 +94,6 @@ final class HomeModel {
         latestReleases = saved.latestReleases ?? []
         similar = saved.similar ?? []
         spotlight = saved.spotlight
-        holiday = saved.holiday
         isFromSnapshot = true
     }
 
@@ -124,8 +106,7 @@ final class HomeModel {
     /// `signedIn`: the profile has a YouTube Music account, whose own Home then gives Quick picks.
     /// `includesMix`: off when the listener turned Your Mix off, which then isn't made at all.
     /// `motion`: Apple's catalogue, for the Spotlight card; nil with Animated Art off.
-    /// `festive`: in season with Christmas on Home turned on, so the holiday rows are found too.
-    func load(music: YouTubeMusic, library: Library, signedIn: Bool, includesMix: Bool = true, festive: Bool = false,
+    func load(music: YouTubeMusic, library: Library, signedIn: Bool, includesMix: Bool = true,
               motion: MotionArtwork? = nil) async {
         // Worked out here, not in the view's body: the body is drawn again every few seconds
         // while music plays, as listening time is added, and this ranks every song ever played.
@@ -185,11 +166,7 @@ final class HomeModel {
                 group.addTask { await self.buildMix(music: music, taste: taste, picks: pickedArtists, recent: recent, hidden: hidden) }
             }
             group.addTask { await self.loadArtists(music: music, picks: pickedArtists, library: library, hidden: hidden, motion: motion) }
-            if festive {
-                group.addTask { await self.loadHoliday(music: music, hidden: hidden) }
-            }
         }
-        if !festive { holiday = nil }
         // Radios that all failed still leave a card: trending songs, as for someone new.
         if includesMix, mix == nil, let trending = state.value?.trending, !trending.isEmpty {
             mix = Mix(artists: Array(Set(trending.map(Taste.leadArtist))).sorted().prefix(3).map { $0 }, songs: trending, isPersonal: false)
@@ -198,19 +175,8 @@ final class HomeModel {
         if let content = state.value, let loadedAt {
             isFromSnapshot = false
             Snapshot.save(Saved(content: content, mix: mix, artistPhotos: artistPhotos, loadedAt: loadedAt,
-                                latestReleases: latestReleases, similar: similar, spotlight: spotlight, holiday: holiday), snapshotName)
+                                latestReleases: latestReleases, similar: similar, spotlight: spotlight), snapshotName)
         }
-    }
-
-    /// The season's rows, asked once a day: Home loads every half hour, and these don't change.
-    private func loadHoliday(music: YouTubeMusic, hidden: NotInterested) async {
-        let parts = Calendar.current.dateComponents([.year, .month, .day], from: Date())
-        let day = String(format: "%04d-%02d-%02d", parts.year ?? 0, parts.month ?? 0, parts.day ?? 0)
-        if let holiday, holiday.day == day, !holiday.isEmpty { return }
-        let picks = await HolidayMusic.load(music: music, artists: yourArtists, hidden: hidden, day: day)
-        // A failed search keeps yesterday's rows rather than emptying them.
-        guard !picks.isEmpty || holiday == nil else { return }
-        withAnimation(.smooth) { holiday = picks }
     }
 
     /// Your Mix: a radio from each top artist's favourite song, woven together.
@@ -361,8 +327,6 @@ struct HomeView: View {
 
     var body: some View {
         ScrollView {
-            // In season, a garland of lights across the top.
-            FairyLightString()
             Group {
                 switch model.state {
                 case .loading:
@@ -394,18 +358,18 @@ struct HomeView: View {
                 }
             }
             .animation(.smooth, value: model.state.value == nil)
-            // Home's covers hold the season's snow.
-            .environment(\.snowSettles, true)
         }
         .navigationTitle("Home")
         #if os(iOS)
         .toolbar {
             if app.settings.videoModeEnabled {
                 ToolbarItem(placement: .topBarLeading) { ModeToggle() }
+                .sharedBackgroundVisibility(.hidden)
             }
             ToolbarItem(placement: .topBarTrailing) {
                 ProfileToolbarButton { app.isProfilePresented = true }
             }
+            .sharedBackgroundVisibility(.hidden)
         }
         #endif
         .refreshable {
@@ -423,9 +387,6 @@ struct HomeView: View {
         .task {
             if app.settings.showsRecapOnHome, !Platform.isMac { await app.recap.refresh() }
         }
-        .task(id: christmasMixKey) {
-            if christmasMixKey.map({ $0 >= 0 }) == true { await model.loadChristmasMix(library: library) }
-        }
         .recapStories($recapStory)
     }
 
@@ -434,7 +395,6 @@ struct HomeView: View {
         if app.settings.showsMixOnHome {
             if let mix = model.mix {
                 MixHero(mix: mix)
-                    .snowLedge(cornerRadius: 26)
                     .padding(.horizontal, 20)
                     .contextMenu { HideMixButton() }
                     .transition(.scale(scale: 0.96).combined(with: .opacity))
@@ -445,15 +405,8 @@ struct HomeView: View {
             }
         }
 
-        if showsPresent, !model.christmasMix.isEmpty {
-            HolidayPresentCard(songs: model.christmasMix)
-                .snowLedge(cornerRadius: HolidayPresentCard.cornerRadius)
-                .padding(.horizontal, 20)
-        }
-
         if app.settings.showsRecapOnHome, !Platform.isMac, let due = app.recap.homeMoment {
             RecapHomeCard(preview: due) { recapStory = due.period }
-                .snowLedge(cornerRadius: 26)
                 .padding(.horizontal, 20)
                 .transition(.scale(scale: 0.96).combined(with: .opacity))
         }
@@ -465,16 +418,13 @@ struct HomeView: View {
                 player.play(content.quickPicks, startAt: index)
             }
         }
-        if showsHoliday, let holiday = model.holiday {
-            holidayShelves(holiday)
-        }
         if !library.recent.isEmpty {
             ShelfView(title: "Recently played", seeAll: .songs(title: "Recently Played", source: .recent)) {
                 ForEach(Array(library.recent.prefix(12).enumerated()), id: \.element.id) { index, song in
                     Button { player.play(Array(library.recent.prefix(50)), startAt: index) } label: {
                         CoverCard(artwork: song.artwork, title: song.title, subtitle: song.artistLine, width: 140)
                     }
-                    .buttonStyle(.plain)
+                    .buttonStyle(MusicPress())
                     .contextMenu { SongMenuItems(song: song) } preview: { SongPreview(song: song) }
                 }
             }
@@ -504,7 +454,7 @@ struct HomeView: View {
                     if let id = ref.id {
                         let artist = ArtistSummary(id: id, name: ref.name, artwork: model.artistPhotos[id])
                         NavigationLink(value: Route.artist(artist)) { ArtistCard(artist: artist, width: 112) }
-                            .buttonStyle(.plain)
+                            .buttonStyle(MusicPress())
                     }
                 }
             }
@@ -518,7 +468,7 @@ struct HomeView: View {
                     Button { player.play(model.forgotten, startAt: index) } label: {
                         CoverCard(artwork: song.artwork, title: song.title, subtitle: song.artistLine, width: 140)
                     }
-                    .buttonStyle(.plain)
+                    .buttonStyle(MusicPress())
                     .contextMenu { SongMenuItems(song: song) } preview: { SongPreview(song: song) }
                 }
             }
@@ -527,42 +477,6 @@ struct HomeView: View {
             ShelfView(title: "Charts", strapline: "Global and near you") {
                 ForEach(content.charts) { chart in
                     ItemCard(item: .playlist(chart)) { _ in }
-                }
-            }
-        }
-    }
-
-    /// Christmas on Home: in season, on the music side, unless turned off in Settings.
-    private var showsHoliday: Bool {
-        app.settings.festiveMusic && FestiveSeason.isSnowing(on: .now)
-    }
-
-    private var showsPresent: Bool { showsHoliday && FestiveSeason.showsPresent(on: .now) }
-
-    /// Read again as plays arrive until there are enough for a mix; once there is one it stays.
-    private var christmasMixKey: Int? {
-        guard showsPresent else { return nil }
-        return model.christmasMix.isEmpty ? library.playsVersion : -1
-    }
-
-    @ViewBuilder
-    private func holidayShelves(_ holiday: HolidayMusic.Picks) -> some View {
-        let songs = holiday.fromYourArtists
-        if songs.count >= 3 {
-            ShelfView(title: "Christmas from your artists", strapline: "Their holiday songs") {
-                ForEach(Array(songs.enumerated()), id: \.element.id) { index, song in
-                    Button { player.play(songs, startAt: index) } label: {
-                        CoverCard(artwork: song.artwork, title: song.title, subtitle: song.artistLine, width: 140)
-                    }
-                    .buttonStyle(.plain)
-                    .contextMenu { SongMenuItems(song: song) } preview: { SongPreview(song: song) }
-                }
-            }
-        }
-        if !holiday.playlists.isEmpty {
-            ShelfView(title: "Christmas", strapline: "Holiday playlists from YouTube Music") {
-                ForEach(holiday.playlists) { playlist in
-                    ItemCard(item: .playlist(playlist)) { _ in }
                 }
             }
         }
@@ -615,11 +529,10 @@ struct ArtistSpotlight: View {
                     }
                 }
                 .clipShape(.rect(cornerRadius: 22, style: .continuous))
-                .snowLedge(cornerRadius: 22)
                 .zoomSource(.artist(artist), shape: RoundedRectangle(cornerRadius: 22, style: .continuous))
                 .contentShape(.rect)
         }
-        .buttonStyle(.plain)
+        .buttonStyle(MusicPress())
         .onScrollVisibilityChange(threshold: 0.5) { onScreen = $0 }
         .contextMenu { CollectionMenuItems(item: .artist(artist)) } preview: { CollectionPreview(item: .artist(artist)) }
         .accessibilityLabel("\(artist.name), because you play them")
@@ -654,7 +567,8 @@ struct MixHero: View {
     @State private var taps = 0
     @State private var isPressed = false
     @Environment(\.accessibilityReduceMotion) private var reduceMotion
-    @ScaledMetric(relativeTo: .largeTitle) private var coverSize: CGFloat = 100
+    @ScaledMetric(relativeTo: .largeTitle) private var scaledCover: CGFloat = 94
+    private var coverSize: CGFloat { min(scaledCover, 96) }
 
     private static let cornerRadius: CGFloat = 26
     private static let padding: CGFloat = 20
@@ -691,16 +605,16 @@ struct MixHero: View {
                 Text(mix.isPersonal ? "Made for You" : "New Music")
                     .font(.scaled(.caption).weight(.semibold))
                     .textCase(.uppercase)
-                    .foregroundStyle(.white.opacity(0.7))
+                    .foregroundStyle(.secondary)
                 Text(title)
                     .font(.scaled(.largeTitle).bold())
-                    .foregroundStyle(.white)
+                    .foregroundStyle(.primary)
                     .lineLimit(1)
                     .minimumScaleFactor(0.8)
                 HStack(spacing: 16) {
                     Text(caption)
                         .font(.scaled(.subheadline))
-                        .foregroundStyle(.white.opacity(0.75))
+                        .foregroundStyle(.secondary)
                         .lineLimit(2)
                         .frame(maxWidth: .infinity, alignment: .leading)
                     // Room for the play button, which sits over the card rather than inside the link.
@@ -709,9 +623,7 @@ struct MixHero: View {
             }
             .padding(Self.padding)
             .frame(maxWidth: .infinity, alignment: .leading)
-            .background { MusicSurface() }
-            .clipShape(shape)
-            .overlay(shape.strokeBorder(MusicSurface.edge, lineWidth: 0.5))
+            .musicGlass(Self.cornerRadius)
             .contentShape(shape)
         }
         .buttonStyle(PressReporting(isPressed: $isPressed))
@@ -724,16 +636,14 @@ struct MixHero: View {
                     .font(.scaled(.title3).weight(.semibold))
                     .frame(width: Self.playSize, height: Self.playSize)
             }
-            .buttonStyle(.glass)
-            .buttonBorderShape(.circle)
+            .buttonStyle(MusicPress())
             .padding(Self.padding)
             .accessibilityLabel("Play \(title)")
             .sensoryFeedback(.impact(weight: .medium), trigger: taps)
         }
         // The card and its play button press down together, as one object.
-        .scaleEffect(isPressed ? 0.97 : 1)
-        .animation(reduceMotion ? nil : .spring(response: 0.3, dampingFraction: 0.7), value: isPressed)
-        .environment(\.colorScheme, .dark)
+        .scaleEffect(isPressed && !reduceMotion ? 0.96 : 1)
+        .animation(reduceMotion ? nil : .spring(response: 0.46, dampingFraction: 0.73), value: isPressed)
         .accessibilityElement(children: .contain)
     }
 
@@ -758,7 +668,11 @@ struct MixHero: View {
                     // Opaque under the image, so a cover still loading hides the one behind it.
                     ArtworkView(artwork: covers[index], size: coverSize, cornerRadius: 12)
                         .background(Color(white: 0.22), in: shape)
-                        .shadow(color: .black.opacity(0.3), radius: 10, y: 5)
+                        .shadow(color: .black.opacity(0.22), radius: 8, y: 4)
+                        .rotationEffect(.degrees(reduceMotion ? 0 : Double(index - 1) * (isPressed ? 2 : 8)))
+                        .offset(y: reduceMotion || isPressed || index != 1 ? 0 : -5)
+                        .animation(reduceMotion ? nil : .spring(response: 0.42 + Double(index) * 0.05,
+                                                               dampingFraction: 0.7), value: isPressed)
                         .zIndex(Double(-index))
                 }
             }
@@ -834,7 +748,7 @@ struct JumpBackIn: View {
             ShelfView(title: "Jump back in") {
                 ForEach(items) { item in
                     NavigationLink(value: Self.route(item)) { card(item) }
-                        .buttonStyle(.plain)
+                        .buttonStyle(MusicPress())
                 }
             }
         }
@@ -878,7 +792,7 @@ struct JumpBackIn: View {
                         .font(.scaledSystem(size: 13, weight: .bold))
                         .foregroundStyle(.white)
                         .frame(width: 28, height: 28)
-                        .background(.black.opacity(0.45), in: .circle)
+                        .shadow(color: .black.opacity(0.8), radius: 3, y: 1)
                         .padding(8)
                 }
         case .userPlaylist(let p):
@@ -903,7 +817,7 @@ struct JumpBackIn: View {
                             .font(.scaledSystem(size: 13, weight: .bold))
                             .foregroundStyle(.white)
                             .frame(width: 28, height: 28)
-                            .background(.black.opacity(0.45), in: .circle)
+                            .shadow(color: .black.opacity(0.8), radius: 3, y: 1)
                             .padding(8)
                     }
             }

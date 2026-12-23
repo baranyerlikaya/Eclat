@@ -52,6 +52,7 @@ struct RadioView: View {
                 ToolbarItem(placement: .topBarTrailing) {
                     ProfileToolbarButton { app.isProfilePresented = true }
                 }
+                .sharedBackgroundVisibility(.hidden)
             }
             #endif
         }
@@ -91,13 +92,6 @@ struct RadioView: View {
 
     private var topStations: some View {
         LazyVGrid(columns: [GridItem(.adaptive(minimum: 150, maximum: 240), spacing: 16, alignment: .top)], alignment: .leading, spacing: 20) {
-            if app.settings.festiveMusic, FestiveSeason.isSnowing(on: .now), let holiday = app.home.holiday, !holiday.isEmpty {
-                StationCard(id: "christmas", title: "Christmas Station", subtitle: "Your artists and the classics", stations: stations) {
-                    ChristmasStationCover(size: $0)
-                } seeds: { [app, holiday] in
-                    await Stations.christmasSongs(holiday, music: app.music)
-                }
-            }
             if hasYourStation {
                 StationCard(id: "you", title: "Your Station", subtitle: "Everything you play", stations: stations) {
                     PlaylistMosaic(songs: yourSeeds, size: $0)
@@ -169,7 +163,7 @@ struct RadioView: View {
                             MoodTile(title: genre)
                                 .overlay(alignment: .topTrailing) { StationBadge(isStarting: stations.starting == "genre-\(genre)").padding(10) }
                         }
-                        .buttonStyle(.plain)
+                        .buttonStyle(MusicPress())
                         .accessibilityLabel("\(genre) Station")
                     }
                 }
@@ -220,16 +214,6 @@ final class Stations {
         }
     }
 
-    /// Two of the listener's artists' Christmas songs and the rest from one of YouTube Music's
-    /// holiday playlists, so the station is theirs and the classics both.
-    nonisolated static func christmasSongs(_ picks: HolidayMusic.Picks, music: YouTubeMusic) async -> [Song] {
-        var seeds = Array(picks.fromYourArtists.shuffled().prefix(2))
-        if let playlist = picks.playlists.randomElement(), let page = try? await music.playlist(playlist.id) {
-            seeds += page.songs.shuffled().prefix(max(0, 4 - seeds.count))
-        }
-        return seeds
-    }
-
     nonisolated static func genreSongs(_ genre: String, music: YouTubeMusic) async -> [Song] {
         let songs = (try? await music.search("\(genre) songs", filter: .songs).songs) ?? []
         return Array(songs.prefix(8).shuffled().prefix(4))
@@ -255,11 +239,15 @@ private struct StationCard<Cover: View>: View {
                     .clipShape(.rect(cornerRadius: 14, style: .continuous))
                     .overlay(alignment: .bottomLeading) { StationBadge(isStarting: stations.starting == id).padding(10) }
                 Text(title).font(.scaled(.headline)).lineLimit(1)
+                    .padding(.horizontal, 10)
                 Text(subtitle).font(.scaled(.subheadline)).foregroundStyle(.secondary).lineLimit(1)
+                    .padding(.horizontal, 10)
+                    .padding(.bottom, 12)
             }
+            .musicGlass(16)
             .contentShape(.rect)
         }
-        .buttonStyle(.plain)
+        .buttonStyle(MusicPress())
         .accessibilityElement(children: .combine)
         .accessibilityHint("Plays the station")
     }
@@ -280,7 +268,7 @@ private struct StationBadge: View {
             }
         }
         .frame(width: 30, height: 30)
-        .background(.black.opacity(0.45), in: .circle)
+        .shadow(color: .black.opacity(0.8), radius: 3, y: 1)
     }
 }
 
@@ -310,7 +298,7 @@ private struct ArtistStationButton: View {
             .frame(width: 104)
             .contentShape(.rect)
         }
-        .buttonStyle(.plain)
+        .buttonStyle(MusicPress())
         .accessibilityLabel("\(artist.name) Station")
     }
 }
@@ -343,29 +331,5 @@ private struct ArtistCollage: View {
         } else {
             Color.clear.frame(width: side, height: side)
         }
-    }
-}
-
-/// The Christmas station's cover: pine-green paper, a string of lights across it and a large
-/// snowflake.
-private struct ChristmasStationCover: View {
-    let size: CGFloat
-
-    var body: some View {
-        ZStack {
-            WrappingPaper(colors: PresentDrawing.pine)
-            Image(systemName: "snowflake")
-                .font(.system(size: size * 0.34, weight: .light))
-                .foregroundStyle(.white.opacity(0.92))
-                .shadow(color: .white.opacity(0.4), radius: 8)
-                .offset(y: size * 0.08)
-            Canvas { context, canvasSize in
-                LightsPainter(isDark: true, time: 0, pattern: .resting, colors: [])
-                    .drawGarland(in: canvasSize, context: &context)
-            }
-            .frame(height: size * 0.3)
-            .frame(maxHeight: .infinity, alignment: .top)
-        }
-        .frame(width: size, height: size)
     }
 }

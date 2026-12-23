@@ -8,7 +8,6 @@ struct ArtistView: View {
     @Environment(Player.self) private var player
     @Environment(Library.self) private var library
     @State private var state: LoadState<ArtistPage> = .loading
-    @State private var palette = PaletteModel(monochrome: true)
     @State private var pull: CGFloat = 0
     @State private var aboutExpanded = false
     /// Apple Music's artist, once matched: moving portrait, biography, colours, newest release.
@@ -16,8 +15,6 @@ struct ArtistView: View {
     @State private var listening: ArtistListening?
     /// The loop rests while the portrait is scrolled out of sight.
     @State private var portraitOnScreen = true
-    /// Whether Apple's moving portrait is what shows, so the colours behind it come from it.
-    @State private var loopShowing = false
 
     /// Most of the width, as Music gives an album's cover, and none of it under the toolbar.
     private let portraitSize: CGFloat = 264
@@ -43,20 +40,14 @@ struct ArtistView: View {
         }
         .ignoresSafeArea(edges: .top)
         .navigationTitle(name)
-        .task { await palette.load(summary.artwork) }
         .task { if apple == nil { apple = await app.motionArtwork.knownArtist(summary.id) } }
         .task { if state.value == nil { await load() } }
         .task(id: summary.id) { listening = ArtistListening(artistID: summary.id, library: library) }
     }
 
-    /// The Mac's artist header. YouTube's banner is a wide image with the portrait pillarboxed
-    /// inside, which shows its bars across a wide window; so the Mac draws the artist's own
-    /// photo twice instead: blurred into a field of their colours that fills any width and
-    /// fades into the page, and sharp, round, beside their name and what to play.
     private func macHero(name: String) -> some View {
         let portrait = state.value?.artist.artwork ?? summary.artwork
         return ZStack(alignment: .bottomLeading) {
-            MacArtistAmbience(artwork: portrait, tint: palette.palette.mesh[4])
             HStack(alignment: .bottom, spacing: 28) {
                 ArtistPortrait(artwork: portrait, motion: apple?.motion, isPlaying: portraitOnScreen, size: 196)
                     .onScrollVisibilityChange(threshold: 0.05) { portraitOnScreen = $0 }
@@ -212,6 +203,7 @@ struct ArtistView: View {
                     library.toggleSave(state.value?.artist ?? summary)
                 }
             }
+            .sharedBackgroundVisibility(.hidden)
             ToolbarItem(placement: .topBarTrailing) {
                 Menu("More", systemImage: "ellipsis") {
                     PinMenuItem(pin: .artist(summary))
@@ -221,20 +213,13 @@ struct ArtistView: View {
                     SendToDeviceMenu(item: CloudSendItem(artist: state.value?.artist ?? summary))
                 }
             }
+            .sharedBackgroundVisibility(.hidden)
         }
         #endif
-        // The colours behind the portrait are the portrait's own: YouTube's photo, or Apple's
-        // moving one once that is what shows.
-        .task(id: ambienceArtwork?.url) { await palette.load(ambienceArtwork) }
         // Known from an earlier visit, the moving portrait is there from the first frame.
         .task { if apple == nil { apple = await app.motionArtwork.knownArtist(summary.id) } }
         .task { if state.value == nil { await load() } }
         .task(id: summary.id) { listening = ArtistListening(artistID: summary.id, library: library) }
-    }
-
-    private var ambienceArtwork: Artwork? {
-        let photo = state.value?.artist.artwork ?? summary.artwork
-        return loopShowing ? apple?.still(.square, pixels: 200) ?? photo : photo
     }
 
     /// "238M monthly audience · 40.2M subscribers".
@@ -253,7 +238,7 @@ struct ArtistView: View {
         let topSongs = state.value?.topSongs ?? []
         return VStack(spacing: 0) {
             ArtistPortrait(artwork: state.value?.artist.artwork ?? summary.artwork, motion: apple?.motion,
-                           isPlaying: portraitOnScreen, size: portraitSize) { loopShowing = $0 }
+                           isPlaying: portraitOnScreen, size: portraitSize)
                 .scaleEffect(1 + min(pull, 240) / 900, anchor: .bottom)
                 .onScrollVisibilityChange(threshold: 0.05) { portraitOnScreen = $0 }
                 .padding(.top, 12)
@@ -292,7 +277,6 @@ struct ArtistView: View {
                 .padding(.top, 18)
         }
         .frame(maxWidth: .infinity)
-        .background { ArtistAmbience(palette: palette.palette) }
     }
 
     @ViewBuilder
@@ -381,8 +365,6 @@ struct ArtistView: View {
         do {
             let page = try await app.music.artist(summary.id)
             state = .loaded(page)
-            // The iPhone's colours follow whichever portrait shows (`ambienceArtwork`).
-            if Platform.isMac { await palette.load(page.artist.artwork ?? page.banner) }
             let found = await app.appleArtist(page.artist, page: page)
             if found != apple { withAnimation(.smooth) { apple = found } }
         } catch {
@@ -454,7 +436,7 @@ private struct ArtistListeningCard: View {
                 }
             }
             .padding(16)
-            .background(.quaternary.opacity(0.6), in: .rect(cornerRadius: 18, style: .continuous))
+            .musicGlass()
         }
     }
 
@@ -497,7 +479,7 @@ private struct LatestReleaseCard: View {
                     .foregroundStyle(.tertiary)
             }
             .padding(12)
-            .background(.quaternary.opacity(0.6), in: .rect(cornerRadius: 18, style: .continuous))
+            .musicGlass()
             .contentShape(.rect)
         }
         .buttonStyle(.plain)
@@ -576,7 +558,7 @@ private struct ArtistAboutCard: View {
                 }
                 .padding(16)
                 .frame(maxWidth: .infinity, alignment: .leading)
-                .background(.quaternary.opacity(0.6), in: .rect(cornerRadius: 18, style: .continuous))
+                .musicGlass()
                 .contentShape(.rect)
             }
             .buttonStyle(.plain)
@@ -715,83 +697,5 @@ private struct AudienceLine: View {
                 try? await Task.sleep(for: .milliseconds(150))
                 withAnimation(.smooth(duration: 0.9)) { shown = text }
             }
-    }
-}
-
-/// The colours behind the top of an artist's page: the portrait's own 3×3 colours as a mesh,
-/// reaching up under the bars and past a pull, and fading into the page under the buttons
-/// so the page has no edge anywhere.
-private struct ArtistAmbience: View {
-    let palette: Palette
-    @Environment(\.colorScheme) private var colorScheme
-
-    /// How far the colours reach above the page: the bars, and a pull.
-    private static let above: CGFloat = 420
-    /// And below the buttons, for a fade long enough not to read as a line.
-    private static let below: CGFloat = 140
-
-    /// The palette is deepened for white text, which suits dark mode; under light mode's dark
-    /// text the same hues go pale, or the wash reads as a dull grey.
-    private var colors: [Color] {
-        guard colorScheme == .light else { return palette.mesh }
-        return palette.mesh.map { color in
-            guard let hsb = color.hsb else { return color }
-            return Color(hue: hsb.hue, saturation: min(hsb.saturation, 0.45) * 0.6, brightness: 0.97)
-        }
-    }
-
-    var body: some View {
-        MeshGradient(width: 3, height: 3, points: [
-            [0, 0], [0.5, 0], [1, 0],
-            [0, 0.5], [0.5, 0.5], [1, 0.5],
-            [0, 1], [0.5, 1], [1, 1],
-        ], colors: colors)
-        .opacity(colorScheme == .dark ? 0.85 : 1)
-        .mask {
-            VStack(spacing: 0) {
-                Color.black.frame(height: Self.above)
-                LinearGradient(stops: [
-                    .init(color: .black, location: 0),
-                    .init(color: .black, location: 0.38),
-                    .init(color: .black.opacity(0.55), location: 0.66),
-                    .init(color: .black.opacity(0.18), location: 0.85),
-                    .init(color: .clear, location: 1),
-                ], startPoint: .top, endPoint: .bottom)
-            }
-        }
-        .padding(.top, -Self.above)
-        .padding(.bottom, -Self.below)
-        .animation(.easeInOut(duration: 0.8), value: palette)
-        .allowsHitTesting(false)
-        .accessibilityHidden(true)
-    }
-}
-
-/// An artist's photo as a field of their colours: enlarged and blurred far past its edges so
-/// it fills any width without bars, softened, and faded into the page at the bottom.
-private struct MacArtistAmbience: View {
-    let artwork: Artwork?
-    let tint: Color
-    @Environment(\.colorScheme) private var colorScheme
-
-    var body: some View {
-        GeometryReader { geometry in
-            ZStack {
-                tint.opacity(0.5)
-                ArtworkView(artwork: artwork, size: 160, cornerRadius: 0, fillsFrame: true)
-                    .frame(width: geometry.size.width * 1.2, height: geometry.size.height * 1.6)
-                    .blur(radius: 70, opaque: true)
-                    .saturation(1.3)
-                    .opacity(colorScheme == .dark ? 0.75 : 0.6)
-                    .frame(width: geometry.size.width, height: geometry.size.height)
-                    .clipped()
-            }
-            .mask(LinearGradient(stops: [.init(color: .black, location: 0), .init(color: .black, location: 0.55),
-                                         .init(color: .clear, location: 1)],
-                                 startPoint: .top, endPoint: .bottom))
-        }
-        .ignoresSafeArea(edges: .top)
-        .allowsHitTesting(false)
-        .accessibilityHidden(true)
     }
 }

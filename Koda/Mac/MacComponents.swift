@@ -91,8 +91,8 @@ struct MacCoverCard<Cover: View>: View {
     var circle = false
     var onPlay: (() -> Void)?
     @ViewBuilder var cover: () -> Cover
+    @Environment(\.accessibilityReduceMotion) private var reduceCardMotion
     @State private var hovering = false
-    @Environment(\.snowSettles) private var snowSettles
 
     var body: some View {
         VStack(alignment: circle ? .center : .leading, spacing: 8) {
@@ -104,19 +104,17 @@ struct MacCoverCard<Cover: View>: View {
                         Button(action: onPlay) {
                             Image(systemName: "play.fill")
                                 .font(.scaledSystem(size: 15, weight: .bold))
+                                .foregroundStyle(.white)
+                                .shadow(color: .black, radius: 4)
                                 .frame(width: 34, height: 34)
                         }
-                        .buttonStyle(.glassProminent)
-                        .buttonBorderShape(.circle)
+                        .buttonStyle(MusicPress())
                         .padding(10)
                         .transition(.scale(scale: 0.6, anchor: .bottomTrailing).combined(with: .opacity))
                         .help("Play")
                     }
                 }
-                // Lifted under the pointer, the cover leaves its snow behind (it fades); it
-                // settles again once the pointer moves on.
-                .snowLedge(cornerRadius: 10, when: snowSettles && !circle && !hovering)
-                .scaleEffect(hovering ? 1.02 : 1)
+                .scaleEffect(hovering && !reduceCardMotion ? 1.018 : 1)
             VStack(alignment: circle ? .center : .leading, spacing: 1) {
                 Text(title)
                     .font(.scaled(.callout).weight(.medium))
@@ -130,11 +128,16 @@ struct MacCoverCard<Cover: View>: View {
                 }
             }
             .frame(maxWidth: .infinity, alignment: circle ? .center : .leading)
+            .padding(.horizontal, circle ? 0 : 10)
+            .padding(.bottom, circle ? 0 : 10)
         }
         .frame(width: width)
+        .background {
+            if !circle { Color.clear.musicGlass(14) }
+        }
         .contentShape(.rect)
         .onHover { over in
-            withAnimation(.spring(response: 0.3, dampingFraction: 1)) { hovering = over }
+            withAnimation(reduceCardMotion ? nil : .spring(response: 0.38, dampingFraction: 0.76)) { hovering = over }
         }
     }
 }
@@ -265,8 +268,7 @@ struct MacShelf<Content: View>: View {
                 .font(.scaledSystem(size: 12, weight: .bold))
                 .frame(width: 26, height: 26)
         }
-        .buttonStyle(.glass)
-        .buttonBorderShape(.circle)
+        .buttonStyle(MusicPress())
         .disabled(!enabled)
         .help(help)
     }
@@ -474,15 +476,14 @@ struct MacPlayButtons: View {
     }
 }
 
-/// A round glass button for a header's secondary actions: add, download, more.
+/// A bare symbol for a header's secondary actions.
 struct MacIconButtonStyle: PrimitiveButtonStyle {
     func makeBody(configuration: Configuration) -> some View {
         Button(configuration)
             .labelStyle(.iconOnly)
             .font(.scaled(.body).weight(.semibold))
             .controlSize(.large)
-            .buttonStyle(.glass)
-            .buttonBorderShape(.circle)
+            .buttonStyle(MusicPress())
     }
 }
 
@@ -767,33 +768,19 @@ struct MacSongTile: View {
     }
 }
 
-/// The cover of a list Koda makes itself (Liked Songs, Recently Played, Downloads), in the
-/// manner of Music's Favourite Songs: one large symbol in its colour on a soft wash of the same
-/// colour, near white in light mode and deep in dark. The symbol is filled light to deep and
-/// casts a faint glow of its own colour; a hairline of light catches the top edge, as glass does.
 struct MacSymbolCover: View {
     let systemImage: String
     var size: CGFloat = 232
 
     var body: some View {
-        let shape = RoundedRectangle(cornerRadius: size * 0.08, style: .continuous)
-        MusicSurface()
-            .clipShape(shape)
-            .overlay {
-                Image(systemName: systemImage)
-                    .font(.system(size: size * 0.4, weight: .semibold))
-                    .foregroundStyle(.white)
-                    .shadow(color: .black.opacity(0.35), radius: size * 0.05, y: size * 0.025)
-            }
-            .overlay { shape.strokeBorder(MusicSurface.edge, lineWidth: 1) }
+        Image(systemName: systemImage)
+            .font(.system(size: size * 0.48, weight: .medium))
+            .foregroundStyle(.primary)
             .frame(width: size, height: size)
             .accessibilityHidden(true)
     }
 }
 
-/// The Mac's ••• menu. Catalyst draws a SwiftUI `Menu` as a pull-down button, a pill with a
-/// chevron, unless the menu is a plain button; so the label here is drawn by Koda, a glass
-/// circle in headers and bare dots in rows, and Catalyst adds nothing around it.
 struct MacMoreMenu<Items: View>: View {
     var size: CGFloat = 38
     var isGlass = true
@@ -808,13 +795,7 @@ struct MacMoreMenu<Items: View>: View {
                 .font(.scaledSystem(size: isGlass ? 15 : 13, weight: .semibold))
                 .foregroundStyle(isGlass ? Color.primary : Color.secondary)
                 .frame(width: size, height: size)
-                .background {
-                    if isGlass {
-                        Circle().fill(.clear).glassEffect(.regular, in: .circle)
-                    } else {
-                        Circle().fill(.primary.opacity(hovering ? 0.08 : 0))
-                    }
-                }
+                .opacity(hovering ? 0.65 : 1)
                 .contentShape(.circle)
         }
         .menuStyle(.button)

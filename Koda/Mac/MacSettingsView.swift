@@ -21,7 +21,7 @@ enum MacSettingsPane: String, CaseIterable, Identifiable {
         case .privacy: "Privacy"
         case .storage: "Storage"
         case .backup: "Backup"
-        case .about: "About Koda"
+        case .about: "About Eclat"
         }
     }
 
@@ -41,21 +41,6 @@ enum MacSettingsPane: String, CaseIterable, Identifiable {
         }
     }
 
-    var tint: Color {
-        switch self {
-        case .profile: .accentColor
-        case .cloud: .cyan
-        case .playback: .indigo
-        case .lyrics: .purple
-        case .appearance: .blue
-        case .lastFM: .red
-        case .discord: Color(red: 0.345, green: 0.396, blue: 0.949)
-        case .privacy: .teal
-        case .storage: .gray
-        case .backup: .green
-        case .about: .secondary
-        }
-    }
 }
 
 /// Koda's Settings on the Mac: its own window, a sidebar of panes as System Settings has, and
@@ -118,7 +103,7 @@ struct MacSettingsView: View {
             ScrollView {
                 VStack(alignment: .leading, spacing: 22) {
                     HStack(spacing: 12) {
-                        MacSettingsTile(systemImage: pane.systemImage, tint: pane.tint, size: 32)
+                        MacSettingsTile(systemImage: pane.systemImage, size: 32)
                         Text(pane.title).font(.scaled(.title2).bold())
                     }
                     content
@@ -164,15 +149,13 @@ struct MacSettingsView: View {
 /// A pane's symbol on a small coloured square, as System Settings draws them.
 struct MacSettingsTile: View {
     let systemImage: String
-    let tint: Color
     var size: CGFloat = 22
 
     var body: some View {
         Image(systemName: systemImage)
-            .font(.scaledSystem(size: size * 0.52, weight: .semibold))
-            .foregroundStyle(.white)
+            .font(.scaledSystem(size: size * 0.72, weight: .semibold))
+            .foregroundStyle(.primary)
             .frame(width: size, height: size)
-            .background(tint.gradient, in: .rect(cornerRadius: size * 0.24, style: .continuous))
     }
 }
 
@@ -183,7 +166,7 @@ private struct MacSettingsSidebarRow: View {
 
     var body: some View {
         HStack(spacing: 9) {
-            MacSettingsTile(systemImage: pane.systemImage, tint: pane.tint)
+            MacSettingsTile(systemImage: pane.systemImage)
             Text(pane.title)
                 .font(.scaledSystem(size: 13, weight: isSelected ? .semibold : .regular))
                 .lineLimit(1)
@@ -351,7 +334,7 @@ private struct MacProfilePane: View {
             .padding(12)
             MacSettingsRow(title: "Picture") {
                 Picker("Picture", selection: Binding(get: { profile.picture }, set: { picture in app.roster.update(id) { $0.picture = picture } })) {
-                    Text("Koda Face").tag(KodaProfile.Picture.drawn)
+                    Text("Eclat Face").tag(KodaProfile.Picture.drawn)
                     Text("Photo").tag(KodaProfile.Picture.photo)
                     if profile.accountPhoto != nil { Text("Google").tag(KodaProfile.Picture.account) }
                 }
@@ -570,8 +553,8 @@ private struct MacPlaybackPane: View {
                 .fixedSize()
             }
         }
-        MacSettingsGroup(title: "Volume", footer: "A Mac app can't set the system volume, so this is Koda's own level, under the system's. ⌘↑ and ⌘↓ change it too.") {
-            MacSettingsRow(title: "Koda's volume") {
+        MacSettingsGroup(title: "Volume", footer: "A Mac app can't set the system volume, so this is Eclat's own level, under the system's. ⌘↑ and ⌘↓ change it too.") {
+            MacSettingsRow(title: "Eclat's volume") {
                 HStack(spacing: 8) {
                     Image(systemName: "speaker.fill").foregroundStyle(.secondary)
                     Slider(value: Binding(get: { Double(player.volume) }, set: { player.volume = Float($0) }), in: 0...1)
@@ -599,7 +582,7 @@ private struct MacLyricsPane: View {
         @Bindable var settings = app.settings
         let order = settings.lyricsSourceOrder
         MacSettingsGroup(title: "Sources",
-                         footer: "Koda asks every source at once. Word-by-word lyrics win; among equals, the higher source wins. At least one stays on.") {
+                         footer: "Eclat asks every source at once. Word-by-word lyrics win; among equals, the higher source wins. At least one stays on.") {
             ForEach(Array(order.enumerated()), id: \.element) { index, source in
                 MacSettingsRow(title: source.title, detail: source.detail) {
                     HStack(spacing: 4) {
@@ -637,7 +620,7 @@ private struct MacLyricsPane: View {
             MacSettingsToggle(title: "Backing vocals", detail: "Shown smaller, under their line.", isOn: $settings.showsBackingVocals)
             MacSettingsToggle(title: "Duet sides", detail: "The second singer's lines sit on the right.", isOn: $settings.duetSides)
         }
-        MacSettingsGroup(footer: "Lyrics found earlier are kept until Koda quits. This forgets them, so the next song asks the sources again.") {
+        MacSettingsGroup(footer: "Lyrics found earlier are kept until Eclat quits. This forgets them, so the next song asks the sources again.") {
             MacSettingsRow(title: "Look up lyrics again") {
                 Button("Forget Found Lyrics") { Task { await app.lyrics.clearCache() } }
             }
@@ -670,7 +653,7 @@ private struct MacAppearancePane: View {
             }
             #if os(macOS)
             MacSettingsRow(title: "Interface size",
-                           detail: "How large Koda's text is. View → Zoom In and Zoom Out (⌘+ and ⌘−) change it too. The sidebar follows the Sidebar icon size in System Settings → Appearance.") {
+                           detail: "How large Eclat's text is. View → Zoom In and Zoom Out (⌘+ and ⌘−) change it too. The sidebar follows the Sidebar icon size in System Settings → Appearance.") {
                 InterfaceSizeSlider()
             }
             #endif
@@ -684,19 +667,6 @@ private struct MacAppearancePane: View {
                 }
                 .labelsHidden()
                 .fixedSize()
-            }
-        }
-        if FestiveSeason.isSnowing(on: .now) {
-            MacSettingsGroup(title: "Christmas") {
-                MacSettingsToggle(title: "Snow",
-                                  detail: "Snow falls until 6 January and settles on Home's covers and the player bar; a quick sweep of the pointer stirs it and brushes it off. It rests with Reduce Motion or Low Power Mode on, and never falls over a video.",
-                                  isOn: $settings.festiveSnow)
-                MacSettingsToggle(title: "Fairy lights",
-                                  detail: "A garland across Home and a row of lights along the player bar, in the playing song's colours, flashing on its beat once Koda has the whole song.",
-                                  isOn: $settings.festiveLights)
-                MacSettingsToggle(title: "Christmas on Home",
-                                  detail: "YouTube Music's holiday playlists, your artists' Christmas songs, a Christmas station on Radio, and a present that opens on Christmas Eve.",
-                                  isOn: $settings.festiveMusic)
             }
         }
         MacSettingsGroup(title: "Home") {
@@ -777,7 +747,7 @@ private struct MacDiscordPane: View {
     private var detail: String? {
         guard app.settings.savesListeningHistory else { return "Nothing is shared while listening history is off." }
         return switch app.discord?.status ?? .off {
-        case .unavailable: "Koda keeps looking, and shows the song once Discord opens."
+        case .unavailable: "Eclat keeps looking, and shows the song once Discord opens."
         case .refused: "Discord didn't accept this song's details."
         default: nil
         }
@@ -928,14 +898,14 @@ private struct MacBackupPane: View {
         }
         .fileExporter(isPresented: Binding(get: { exportDocument != nil }, set: { if !$0 { exportDocument = nil } }),
                       document: exportDocument, contentType: .json,
-                      defaultFilename: "Koda Library \(Date().formatted(.iso8601.year().month().day()))") { result in
+                      defaultFilename: "Eclat Library \(Date().formatted(.iso8601.year().month().day()))") { result in
             if case .success = result { outcome = "Your library is backed up." }
         }
         .fileImporter(isPresented: $importing, allowedContentTypes: [.json]) { result in
             guard case .success(let url) = result else { return }
             let scoped = url.startAccessingSecurityScopedResource()
             defer { if scoped { url.stopAccessingSecurityScopedResource() } }
-            if let data = try? Data(contentsOf: url) { pendingRestore = data } else { outcome = "Koda couldn't read that file." }
+            if let data = try? Data(contentsOf: url) { pendingRestore = data } else { outcome = "Eclat couldn't read that file." }
         }
         .confirmationDialog("Replace your library with this backup?",
                             isPresented: Binding(get: { pendingRestore != nil }, set: { if !$0 { pendingRestore = nil } }),
@@ -963,7 +933,7 @@ private struct MacAboutPane: View {
 
     var body: some View {
         @Bindable var updates = app.updates
-        MacSettingsGroup(title: "Updates", footer: "Koda looks for a new release on GitHub once a day and asks before installing it.") {
+        MacSettingsGroup(title: "Updates", footer: "Eclat looks for a new release on GitHub once a day and asks before installing it.") {
             MacSettingsToggle(title: "Check for updates automatically", isOn: $updates.checksAutomatically)
             #if os(macOS)
             MacSettingsRow(title: "Check now", detail: lastChecked) {
@@ -971,13 +941,13 @@ private struct MacAboutPane: View {
             }
             #endif
         }
-        MacSettingsGroup(footer: "Koda is an unofficial client and isn't affiliated with YouTube or Google. Lyrics come from YouLyPlus, BetterLyrics and LRCLIB. App icon by sameerasw (github.com/sameerasw).") {
+        MacSettingsGroup(footer: "Eclat is an unofficial client and isn't affiliated with YouTube or Google. Lyrics come from YouLyPlus, BetterLyrics and LRCLIB.") {
             MacSettingsRow(title: "Version") {
                 Text(Bundle.main.object(forInfoDictionaryKey: "CFBundleShortVersionString") as? String ?? "1.0")
                     .foregroundStyle(.secondary)
             }
-            MacSettingsRow(title: "Koda on GitHub") {
-                Link("Open", destination: URL(string: "https://github.com/Ivorisnoob/iKoda")!)
+            MacSettingsRow(title: "Eclat on GitHub") {
+                Link("Open", destination: URL(string: "https://github.com/baranyerlikaya/Eclat")!)
             }
             MacSettingsRow(title: "Koda for Android") {
                 Link("Open", destination: URL(string: "https://github.com/Ivorisnoob/Koda")!)

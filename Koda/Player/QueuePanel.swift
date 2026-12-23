@@ -172,7 +172,7 @@ struct QueuePanel: View {
                 .frame(maxWidth: .infinity, minHeight: 40)
                 .contentTransition(.symbolEffect(.replace))
         }
-        .buttonStyle(PlayerToggleStyle(isOn: isOn, offFill: 0.12))
+        .buttonStyle(PlayerToggleStyle(isOn: isOn))
         .sensoryFeedback(.selection, trigger: isOn)
         .accessibilityLabel(title)
         .accessibilityValue(isOn ? "On" : "Off")

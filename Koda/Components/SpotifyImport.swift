@@ -60,7 +60,7 @@ final class SpotifyImportModel {
                 await match(app: app)
             }
         } catch SpotifyError.notSpotify {
-            phase = .failed("Koda can open Spotify links to songs, albums and playlists.")
+            phase = .failed("Eclat can open Spotify links to songs, albums and playlists.")
         } catch {
             phase = .failed("Spotify's page for this link didn't load. Check the connection and try again.")
         }
@@ -239,8 +239,8 @@ struct SpotifyImportSheet: View {
                 spotifyHeader(title: track.title, subtitle: track.artistLine, artwork: nil)
             } footer: {
                 Text(nearest.isEmpty
-                     ? "Koda couldn't find this song on YouTube Music."
-                     : "Koda couldn't find this exact recording on YouTube Music. These are the nearest results.")
+                     ? "Eclat couldn't find this song on YouTube Music."
+                     : "Eclat couldn't find this exact recording on YouTube Music. These are the nearest results.")
             }
             if !nearest.isEmpty {
                 Section("On YouTube Music") {
@@ -328,7 +328,7 @@ private struct CutPlaylistNotice: View {
             VStack(alignment: .leading, spacing: 2) {
                 Text(total.map { "Only \(shown) of \($0) Songs" } ?? "Only the First \(shown) Songs")
                     .font(.scaled(.headline))
-                Text("Spotify didn't give Koda the rest of this playlist, so those songs won't be added. Opening the link again later may help.")
+                Text("Spotify didn't give Eclat the rest of this playlist, so those songs won't be added. Opening the link again later may help.")
                     .font(.scaled(.subheadline))
                     .foregroundStyle(.secondary)
             }

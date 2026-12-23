@@ -19,17 +19,18 @@ struct UpdateNoticeView: View {
                         Image("KodaIcon")
                             .resizable()
                             .frame(width: 72, height: 72)
+                            .clipShape(.rect(cornerRadius: 16, style: .continuous))
                             .accessibilityHidden(true)
                         VStack(alignment: .leading, spacing: 3) {
                             Text(release.title)
                                 .font(.scaled(.title2).weight(.bold))
-                            Text("You have Koda \(app.updates.current)")
+                            Text("You have Eclat \(app.updates.current)")
                                 .font(.scaled(.subheadline))
                                 .foregroundStyle(.secondary)
                         }
                     }
                     Label {
-                        Text("Download **Koda.ipa** from the release page, then install it from AltStore over this copy. Your library, settings and sign-in stay.")
+                        Text("Download **Eclat.ipa** from the release page, then install it from AltStore over this copy. Your library, settings and sign-in stay.")
                     } icon: {
                         Image(systemName: "arrow.down.app")
                     }

@@ -39,9 +39,9 @@ struct NowPlayingProvider: TimelineProvider {
 private extension NowPlayingSnapshot {
     /// The widget gallery's stand-in, before anything has played.
     static let preview = NowPlayingSnapshot(
-        song: WidgetSong(id: "preview", title: "Your Song", artist: "Koda"), isPlaying: true, position: 72,
+        song: WidgetSong(id: "preview", title: "Your Song", artist: "Eclat"), isPlaying: true, position: 72,
         date: .now, duration: 214, colors: nil,
-        upNext: [WidgetSong(id: "1", title: "Up Next", artist: "Koda"), WidgetSong(id: "2", title: "And After", artist: "Koda")])
+        upNext: [WidgetSong(id: "1", title: "Up Next", artist: "Eclat"), WidgetSong(id: "2", title: "And After", artist: "Eclat")])
 }
 
 struct NowPlayingWidget: Widget {
@@ -50,7 +50,7 @@ struct NowPlayingWidget: Widget {
             NowPlayingWidgetView(entry: entry)
         }
         .configurationDisplayName("Now Playing")
-        .description("The song playing in Koda, on its cover's colours, with play, pause and skip.")
+        .description("The song playing in Eclat, on its cover's colours, with play, pause and skip.")
         .supportedFamilies(Self.families)
         .contentMarginsDisabled()
     }

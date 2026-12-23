@@ -51,7 +51,7 @@ struct LastFMSettingsView: View {
             Button("Disconnect and Forget Keys", role: .destructive) { lastFM.disconnect() }
         } message: {
             Text(lastFM.queued.isEmpty
-                 ? "Koda forgets your account and API keys on this iPhone. Your Last.fm history stays on Last.fm."
+                 ? "Eclat forgets your account and API keys on this iPhone. Your Last.fm history stays on Last.fm."
                  : "\(lastFM.queued.count) plays haven't been sent yet and will be lost. Your Last.fm history stays on Last.fm.")
         }
     }
@@ -113,7 +113,7 @@ struct LastFMSettingsView: View {
         Section {
             Button("Disconnect…", role: .destructive) { confirmsDisconnect = true }
         } footer: {
-            Text("Signed in as \(lastFM.user). Koda keeps your API keys and session in this iPhone's Keychain only; they aren't in backups.")
+            Text("Signed in as \(lastFM.user). Eclat keeps your API keys and session in this iPhone's Keychain only; they aren't in backups.")
         }
     }
 
@@ -125,11 +125,10 @@ struct LastFMSettingsView: View {
             VStack(alignment: .leading, spacing: 10) {
                 Image(systemName: "dot.radiowaves.left.and.right")
                     .font(.scaledSystem(size: 30, weight: .semibold))
-                    .foregroundStyle(.white)
+                    .foregroundStyle(.primary)
                     .frame(width: 56, height: 56)
-                    .background(Color.red.gradient, in: .rect(cornerRadius: 14, style: .continuous))
                 Text("Scrobble to Last.fm").font(.scaled(.title3).bold())
-                Text("Keep a record of what you play in Koda on your Last.fm profile. Koda never sees your password: you sign in on Last.fm's own page.")
+                Text("Keep a record of what you play in Eclat on your Last.fm profile. Eclat never sees your password: you sign in on Last.fm's own page.")
                     .font(.scaled(.subheadline))
                     .foregroundStyle(.secondary)
             }
@@ -138,8 +137,8 @@ struct LastFMSettingsView: View {
 
         if lastFM.isSigningIn {
             Section {
-                Label("Waiting for you to approve Koda on Last.fm", systemImage: "hourglass")
-                Button("I've Approved Koda") { Task { try? await lastFM.finishSignIn() } }
+                Label("Waiting for you to approve Eclat on Last.fm", systemImage: "hourglass")
+                Button("I've Approved Eclat") { Task { try? await lastFM.finishSignIn() } }
                     .disabled(lastFM.isBusy)
                 Button("Open Last.fm Again") { signIn(restart: true) }
                     .disabled(lastFM.isBusy)
@@ -155,7 +154,7 @@ struct LastFMSettingsView: View {
             } header: {
                 Text("1. Your API Account")
             } footer: {
-                Text("It's free. Any name and description will do, and leave Callback URL empty. Each person uses their own, so no keys ship with Koda.")
+                Text("It's free. Any name and description will do, and leave Callback URL empty. Each person uses their own, so no keys ship with Eclat.")
             }
 
             Section {
@@ -190,7 +189,7 @@ struct LastFMSettingsView: View {
                 }
                 .disabled(!canConnect || lastFM.isBusy)
             } footer: {
-                Text("Last.fm opens for you to approve Koda. Close it when you're done and Koda finishes connecting.")
+                Text("Last.fm opens for you to approve Eclat. Close it when you're done and Eclat finishes connecting.")
             }
         }
     }

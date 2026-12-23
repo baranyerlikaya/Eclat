@@ -41,10 +41,12 @@ struct VideoHomeView: View {
         .toolbar {
             if feed.kind == .home, app.settings.videoModeEnabled {
                 ToolbarItem(placement: .topBarLeading) { ModeToggle() }
+                .sharedBackgroundVisibility(.hidden)
             }
             ToolbarItem(placement: .topBarTrailing) {
                 ProfileToolbarButton { app.isProfilePresented = true }
             }
+            .sharedBackgroundVisibility(.hidden)
         }
         #endif
     }

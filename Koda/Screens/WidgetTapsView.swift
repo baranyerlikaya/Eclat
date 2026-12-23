@@ -12,7 +12,7 @@ struct WidgetTapsView: View {
         Form {
             if !hasFolder {
                 Section {
-                    Text("This copy of Koda shares no folder with its widgets, so taps can't be traced or handed over.")
+                    Text("This copy of Eclat shares no folder with its widgets, so taps can't be traced or handed over.")
                 }
             } else if entries.isEmpty {
                 Section {
@@ -27,7 +27,7 @@ struct WidgetTapsView: View {
                         }
                     }
                 } footer: {
-                    Text("Seen by the widget means iOS ran the widget's copy of the button. Run by the app means the tap reached Koda, as it should. A tap only the widget saw is handed to Koda while it's running.")
+                    Text("Seen by the widget means iOS ran the widget's copy of the button. Run by the app means the tap reached Eclat, as it should. A tap only the widget saw is handed to Eclat while it's running.")
                 }
                 Section {
                     ShareLink(item: report) {

@@ -26,7 +26,7 @@ struct RecentlyPlayedProvider: TimelineProvider {
 extension ListeningSnapshot {
     /// The widget gallery's stand-in, before anything has played.
     static let preview = ListeningSnapshot(
-        recent: (1...6).map { WidgetSong(id: "preview-\($0)", title: "Song \($0)", artist: "Koda") },
+        recent: (1...6).map { WidgetSong(id: "preview-\($0)", title: "Song \($0)", artist: "Eclat") },
         recentColors: nil, days: [WidgetDay.key(.now): 47 * 60], streak: 5, streakEnds: WidgetDay.key(.now),
         topArtist: "Your Top Artist", topArtistPlays: 23)
 }
@@ -119,7 +119,7 @@ struct RecentlyPlayedView: View {
                 .padding(.bottom, 4)
             Text("Nothing Yet")
                 .font(.headline.weight(.bold))
-            Text("Songs you play in Koda show up here.")
+            Text("Songs you play in Eclat show up here.")
                 .font(.caption)
                 .foregroundStyle(.white.opacity(0.75))
         }

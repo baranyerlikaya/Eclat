@@ -111,10 +111,12 @@ struct LibraryView: View {
                     }
                 }
             }
+            .sharedBackgroundVisibility(.hidden)
             ToolbarSpacer(.fixed, placement: .topBarTrailing)
             ToolbarItem(placement: .topBarTrailing) {
                 ProfileToolbarButton { showsProfile = true }
             }
+            .sharedBackgroundVisibility(.hidden)
         }
         #endif
         .sheet(isPresented: $showsProfile) { ProfileView().appEnvironment(app) }
@@ -327,21 +329,19 @@ private struct NewPlaylistTile: View {
             naming = true
         } label: {
             VStack(alignment: .leading, spacing: 6) {
-                RoundedRectangle(cornerRadius: 10, style: .continuous)
-                    .fill(.quaternary)
+                Image(systemName: "plus")
+                    .font(.scaledSystem(size: 34, weight: .medium))
+                    .foregroundStyle(.primary)
                     .frame(width: 140, height: 140)
-                    .overlay {
-                        Image(systemName: "plus")
-                            .font(.scaledSystem(size: 34, weight: .medium))
-                            .foregroundStyle(Color.accentColor)
-                    }
                 Text("New Playlist").font(.scaled(.subheadline).weight(.medium))
-                Text(" ").font(.scaled(.footnote))
+                    .padding(.leading, 10)
+                Text(" ").font(.scaled(.footnote)).padding(.bottom, 10)
             }
             .frame(width: 140, alignment: .leading)
+            .musicGlass(15)
             .contentShape(.rect)
         }
-        .buttonStyle(.plain)
+        .buttonStyle(MusicPress())
         .sensoryFeedback(.success, trigger: created)
         .alert("New Playlist", isPresented: $naming) {
             TextField("Name", text: $draftName)

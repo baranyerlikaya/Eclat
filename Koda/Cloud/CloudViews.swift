@@ -16,42 +16,26 @@ enum CloudStatus: Equatable {
         }
     }
 
-    var badgeTint: Color {
-        switch self {
-        case .attention: .orange
-        default: .green
-        }
-    }
 }
 
-/// Koda Cloud's mark: a cloud on a cyan tile, as Settings draws its icons, with a small badge
-/// for the account's state that changes in place.
 struct CloudMark: View {
     var status: CloudStatus = .off
     var size: CGFloat = 64
     @Environment(\.accessibilityReduceMotion) private var reduceMotion
 
     var body: some View {
-        RoundedRectangle(cornerRadius: size * 0.27, style: .continuous)
-            .fill(LinearGradient(colors: [Color(red: 0.36, green: 0.78, blue: 0.98), Color(red: 0.12, green: 0.52, blue: 0.95)],
-                                 startPoint: .top, endPoint: .bottom))
+        Image(systemName: "cloud.fill")
+            .font(.system(size: size * 0.62, weight: .semibold))
+            .foregroundStyle(.primary)
             .frame(width: size, height: size)
-            .overlay {
-                Image(systemName: "cloud.fill")
-                    .font(.system(size: size * 0.46, weight: .semibold))
-                    .foregroundStyle(.white)
-                    .offset(y: size * 0.02)
-            }
             .overlay(alignment: .bottomTrailing) {
                 if let badge = status.badge {
                     Image(systemName: badge)
                         .font(.system(size: size * 0.2, weight: .bold))
-                        .foregroundStyle(.white)
+                        .foregroundStyle(.primary)
                         .contentTransition(.symbolEffect(.replace))
                         .symbolEffect(.rotate, options: .repeat(.continuous), isActive: status == .syncing && !reduceMotion)
                         .frame(width: size * 0.38, height: size * 0.38)
-                        .background(status.badgeTint, in: .circle)
-                        .overlay(Circle().strokeBorder(.background, lineWidth: size * 0.045))
                         .offset(x: size * 0.1, y: size * 0.1)
                         .transition(.scale.combined(with: .opacity))
                 }

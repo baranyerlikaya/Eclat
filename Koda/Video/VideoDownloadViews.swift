@@ -155,7 +155,7 @@ struct VideoDownloadSheet: View {
         } catch MusicError.unplayable(let reason) {
             failure = reason ?? "YouTube won't give this video."
         } catch {
-            failure = "Koda couldn't reach YouTube. Check the connection and try again."
+            failure = "Eclat couldn't reach YouTube. Check the connection and try again."
         }
     }
 
@@ -286,7 +286,7 @@ struct VideoDownloadsView: View {
         .alert("Couldn't Save to Photos", isPresented: $photosRefused) {
             Button("OK", role: .cancel) {}
         } message: {
-            Text("Allow Koda to add to Photos in Settings → Privacy & Security → Photos.")
+            Text("Allow Eclat to add to Photos in Settings → Privacy & Security → Photos.")
         }
         .confirmationDialog("Remove all downloaded videos?", isPresented: $confirmsRemoveAll, titleVisibility: .visible) {
             Button("Remove All Downloads", role: .destructive) { downloads.removeAll() }

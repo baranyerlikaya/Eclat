@@ -64,9 +64,6 @@ struct MacRootView: View {
 
     var body: some View {
         dialogs(nowPlayingLayer(routing(searching(splitView))))
-            // In season, snow over the music side, settling on Home's covers and the player bar.
-            // Never over a video, and not behind Now Playing's lyrics.
-            .overlay { SnowfallOverlay(isWanted: showsSnow) }
             #if os(macOS)
             // Space plays and pauses here, as in Music (issue #26); a video's page keeps it.
             .playsOnSpaceBar(yieldsToVideoPage: true)
@@ -150,12 +147,6 @@ struct MacRootView: View {
                     .transition(.move(edge: .bottom).combined(with: .opacity))
             }
         }
-    }
-
-    private var showsSnow: Bool {
-        let videos = model.videos
-        let videoShows = videos.current != nil && (videos.isPlaying || videos.isOnItsPage)
-        return !(section ?? .home).isVideo && !showsNowPlaying && !showsVideoBar && !videoShows
     }
 
     private var showsVideoBar: Bool {
@@ -252,7 +243,7 @@ struct MacRootView: View {
             path.wrappedValue.append(route)
         }
         .onOpenURL { url in
-            if !model.open(url) { model.linkError = "Koda can open links to YouTube and YouTube Music (songs, videos, albums, playlists, artists and channels) and Spotify (songs, albums and playlists)." }
+            if !model.open(url) { model.linkError = "Eclat can open links to YouTube and YouTube Music (songs, videos, albums, playlists, artists and channels) and Spotify (songs, albums and playlists)." }
         }
     }
 
@@ -829,7 +820,6 @@ private struct MacSidebarGlance: View {
                         .font(.scaledSystem(size: 13, weight: .semibold))
                         .foregroundStyle(Color.accentColor)
                         .frame(width: 28, height: 28)
-                        .background(Color.accentColor.opacity(0.15), in: .rect(cornerRadius: 7, style: .continuous))
                     VStack(alignment: .leading, spacing: 1) {
                         Text("\(library.listening(on: Date()).listeningText) today")
                             .font(.scaledSystem(size: 12, weight: .semibold))

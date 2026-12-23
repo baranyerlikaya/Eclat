@@ -716,7 +716,7 @@ final class VideoPlayback {
         switch error {
         case .unplayable(let reason): reason ?? "This video isn't available."
         case .network: "Couldn't connect. Check your connection and try again."
-        case .botCheck: "YouTube is asking Koda to wait a moment. Try again shortly."
+        case .botCheck: "YouTube is asking Eclat to wait a moment. Try again shortly."
         default: "This video couldn't be played."
         }
     }

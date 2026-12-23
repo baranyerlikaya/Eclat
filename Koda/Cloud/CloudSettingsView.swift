@@ -412,8 +412,8 @@ private struct DeviceRow: View {
 
     private var kind: String {
         switch device.platform ?? (device.isThisDevice ? CloudService.platform : nil) {
-        case "ios": "Koda for iPhone"
-        case "macos": "Koda for Mac"
+        case "ios": "Eclat for iPhone"
+        case "macos": "Eclat for Mac"
         case "android": "Koda for Android"
         case "windows": "Koda for Windows"
         default: "Not named yet"
@@ -622,7 +622,7 @@ struct RecoveryWordsView: View {
                             .foregroundStyle(.tint)
                         Text("Your Recovery Words")
                             .font(.title2.bold())
-                        Text("If you lose every device, these 24 words are the only way back into your account. Write them down and keep them somewhere safe. Koda won't show them again, and no one can recover them for you.")
+                        Text("If you lose every device, these 24 words are the only way back into your account. Write them down and keep them somewhere safe. Eclat won't show them again, and no one can recover them for you.")
                             .font(.subheadline)
                             .foregroundStyle(.secondary)
                             .multilineTextAlignment(.center)
@@ -799,8 +799,7 @@ private struct ScanCodeView: View {
                     .font(.body.weight(.semibold))
                     .frame(width: 44, height: 44)
             }
-            .buttonStyle(.glass)
-            .buttonBorderShape(.circle)
+            .buttonStyle(MusicPress())
             .padding()
             .accessibilityLabel("Cancel")
         }

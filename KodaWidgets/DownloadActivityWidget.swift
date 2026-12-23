@@ -75,7 +75,7 @@ struct DownloadActivityWidget: Widget {
 
     private static func detail(_ state: DownloadActivityAttributes.ContentState, isStale: Bool) -> String {
         if state.isDone { return "Ready to play offline" }
-        if isStale { return "Open Koda to carry on" }
+        if isStale { return "Open Eclat to carry on" }
         return state.current ?? "Waiting for a connection"
     }
 }

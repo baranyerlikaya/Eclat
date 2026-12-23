@@ -37,7 +37,7 @@ struct AppReleaseTests {
         let plain = #"{"tag_name":"v9.0","html_url":"https://github.com/a/b"}"#
         #expect(AppRelease(gitHub: Data(pre.utf8)) == nil)
         #expect(AppRelease(gitHub: Data(draft.utf8)) == nil)
-        #expect(AppRelease(gitHub: Data(plain.utf8))?.title == "Koda 9.0")
+        #expect(AppRelease(gitHub: Data(plain.utf8))?.title == "Eclat 9.0")
     }
 
     @Test func checksOnceADay() {

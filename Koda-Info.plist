@@ -14,17 +14,17 @@
 		</dict>
 	</array>
 	<key>NSPhotoLibraryAddUsageDescription</key>
-	<string>Koda adds the videos you download to Photos when Save Downloads to Photos is on.</string>
+	<string>Eclat adds the videos you download to Photos when Save Downloads to Photos is on.</string>
 	<key>NSCameraUsageDescription</key>
-	<string>Koda uses the camera to scan the code another of your devices shows when you add this one to Koda Cloud.</string>
+	<string>Eclat uses the camera to scan the code another of your devices shows when you add this one to Koda Cloud.</string>
 	<key>NSMicrophoneUsageDescription</key>
-	<string>Koda listens only while you search by voice.</string>
+	<string>Eclat listens only while you search by voice.</string>
 	<key>NSSpeechRecognitionUsageDescription</key>
-	<string>Koda turns what you say into a search. On iPhones that support it, this happens on the device.</string>
+	<string>Eclat turns what you say into a search. On iPhones that support it, this happens on the device.</string>
 	<key>NSPhotoLibraryAddUsageDescription</key>
-	<string>Koda saves lyric cards you choose to save to your photos.</string>
+	<string>Eclat saves lyric cards you choose to save to your photos.</string>
 	<key>NSPhotoLibraryUsageDescription</key>
-	<string>Koda uses a photo you pick as your profile picture. It stays on this iPhone.</string>
+	<string>Eclat uses a photo you pick as your profile picture. It stays on this iPhone.</string>
 	<key>NSSupportsLiveActivities</key>
 	<true/>
 	<key>UIBackgroundModes</key>

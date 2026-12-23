@@ -30,14 +30,6 @@ struct RootView: View {
     @State private var opensSplashRecap = false
     @Environment(\.scenePhase) private var scenePhase
 
-    private var showsSnow: Bool {
-        let videos = model.videos
-        let videoShows = videos.current != nil && (videos.isPlaying || videos.isOnItsPage)
-        // Now Playing covers the window, which only pauses the snow, so the drifts are still
-        // there when it closes.
-        return model.settings.mode == .music && !showsVideoBar && !videoShows
-    }
-
     private var showsVideoBar: Bool {
         let videos = model.videos
         return videos.current != nil && !videos.isOnItsPage && (model.settings.mode == .video || videos.isPlaying)
@@ -135,6 +127,9 @@ struct RootView: View {
                 }
             }
         }
+        // iPad opens in the sidebar. Compact widths retain the native bottom bar.
+        .tabViewStyle(.sidebarAdaptable)
+        .defaultAdaptableTabBarPlacement(.sidebar)
         // Each mode opens on its own Home.
         .onChange(of: model.settings.mode) { _, mode in
             if model.selectedTab.mode != mode { model.selectedTab = mode == .music ? .home : .videos }
@@ -160,9 +155,6 @@ struct RootView: View {
                     .matchedTransitionSource(id: "player", in: playerTransition)
             }
         })
-        // In season, snow over the music side, settling on Home's cards and the mini player.
-        // Never over a video; a full-screen cover such as Now Playing pauses it.
-        .overlay { SnowfallOverlay(isWanted: showsSnow, isPaused: showsNowPlaying || recapStory != nil || model.onboarding != nil) }
         .sheet(item: $remoteSheet) { sheet in
             RemotePlayerSheet(peerID: sheet.id).appEnvironment(model)
         }
@@ -202,16 +194,6 @@ struct RootView: View {
             try? await Task.sleep(for: .seconds(1.5))
             await model.recap.refresh()
         }
-        #if os(iOS)
-        // The Christmas icon goes on by itself once a season (and comes off after it), a moment
-        // after the app is in front and never over the welcome, since iOS confirms it with an alert.
-        .task(id: FestiveIconCheck(phase: scenePhase, onboarding: model.onboarding != nil)) {
-            guard scenePhase == .active, model.onboarding == nil else { return }
-            try? await Task.sleep(for: .seconds(2.5))
-            guard !Task.isCancelled else { return }
-            await FestiveIconAuto.check(settings: model.settings)
-        }
-        #endif
         .fullScreenCover(item: $model.onboarding) { start in
             OnboardingView(start: start, music: model.music, library: model.library).appEnvironment(model)
         }
@@ -234,7 +216,7 @@ struct RootView: View {
             videoSearchPath = []
         }
         .onOpenURL { url in
-            if !model.open(url) { model.linkError = "Koda can open links to YouTube and YouTube Music (songs, videos, albums, playlists, artists and channels) and Spotify (songs, albums and playlists)." }
+            if !model.open(url) { model.linkError = "Eclat can open links to YouTube and YouTube Music (songs, videos, albums, playlists, artists and channels) and Spotify (songs, albums and playlists)." }
         }
         // A command to another device (or something sent to one) that didn't get there; the
         // remote player's sheet shows it itself while it is up.
@@ -285,12 +267,6 @@ private struct MiniPlayerAccessory<Accessory: View>: ViewModifier {
     }
 }
 #endif
-
-/// When to look at the Christmas icon again: coming back to the app, or the welcome closing.
-private struct FestiveIconCheck: Equatable {
-    var phase: ScenePhase
-    var onboarding: Bool
-}
 
 /// When to read the plays for the Recap splash again: coming back to the app, or another profile.
 private struct RecapSplashCheck: Equatable {

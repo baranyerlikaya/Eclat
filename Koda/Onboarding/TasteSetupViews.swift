@@ -347,8 +347,8 @@ struct TasteDeckPage: View {
                     .accessibilityHidden(true)
             }
             DeckCardView(card: card, state: preview.playingID == card.id ? (preview.isLoading ? .loading : .playing) : .waiting)
-                .overlay(alignment: .topLeading) { stamp("checkmark", .green).opacity(Double(max(0, drag.width) / Self.threshold)) }
-                .overlay(alignment: .topTrailing) { stamp("xmark", .red).opacity(Double(max(0, -drag.width) / Self.threshold)) }
+                .overlay(alignment: .topLeading) { stamp("checkmark").opacity(Double(max(0, drag.width) / Self.threshold)) }
+                .overlay(alignment: .topTrailing) { stamp("xmark").opacity(Double(max(0, -drag.width) / Self.threshold)) }
                 .offset(drag)
                 .rotationEffect(.degrees(reduceMotion ? 0 : Double(drag.width / 22)), anchor: .bottom)
                 .gesture(
@@ -377,17 +377,17 @@ struct TasteDeckPage: View {
     private var controls: some View {
         HStack(spacing: 28) {
             DeckButton(systemImage: "xmark", label: "Skip", tint: .secondary) { answer(.skip) }
-            DeckButton(systemImage: "heart.fill", label: "Love", tint: .pink, large: true) { answer(.love) }
-            DeckButton(systemImage: "checkmark", label: "Keep", tint: .green) { answer(.keep) }
+            DeckButton(systemImage: "heart.fill", label: "Love", tint: .primary, large: true) { answer(.love) }
+            DeckButton(systemImage: "checkmark", label: "Keep", tint: .primary) { answer(.keep) }
         }
     }
 
-    private func stamp(_ systemImage: String, _ color: Color) -> some View {
+    private func stamp(_ systemImage: String) -> some View {
         Image(systemName: systemImage)
             .font(.scaledSystem(size: 30, weight: .bold))
             .foregroundStyle(.white)
             .frame(width: 60, height: 60)
-            .background(color, in: .circle)
+            .shadow(color: .black.opacity(0.8), radius: 4)
             .padding(18)
             .accessibilityHidden(true)
     }
@@ -434,7 +434,7 @@ private struct DeckCardView: View {
                     .font(.scaled(.title3).weight(.semibold))
                     .foregroundStyle(.white)
                     .frame(width: 44, height: 44)
-                    .glassEffect(.regular, in: .circle)
+                    .shadow(color: .black.opacity(0.45), radius: 3, y: 1)
                     .padding(12)
                     .opacity(state == .waiting ? 0 : 1)
                 }
@@ -473,8 +473,7 @@ private struct DeckButton: View {
                 .foregroundStyle(tint)
                 .frame(width: large ? 72 : 60, height: large ? 72 : 60)
         }
-        .buttonStyle(.glass)
-        .buttonBorderShape(.circle)
+        .buttonStyle(MusicPress())
         .accessibilityLabel(label)
     }
 }

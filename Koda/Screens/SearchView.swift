@@ -142,6 +142,7 @@ struct SearchView: View {
                     listening = true
                 }
             }
+            .sharedBackgroundVisibility(.hidden)
         }
         #endif
         .sheet(isPresented: $listening, onDismiss: {
@@ -259,15 +260,13 @@ struct MoodTile: View {
     var body: some View {
         Text(title)
             .font(.scaled(.headline))
-            .foregroundStyle(.white)
+            .foregroundStyle(.primary)
             .multilineTextAlignment(.leading)
             .lineLimit(2)
             .padding(14)
             .padding(.trailing, holdsCovers ? 40 : 0)
             .frame(maxWidth: .infinity, minHeight: 96, alignment: .topLeading)
-            .background {
-                MusicSurface()
-            }
+            .musicGlass(14)
             .overlay(alignment: .bottomTrailing) {
                 if !covers.isEmpty {
                     ZStack {
@@ -498,7 +497,7 @@ private struct TopResultCard: View {
             Spacer()
         }
         .padding(14)
-        .background(.quaternary.opacity(0.6), in: .rect(cornerRadius: 18, style: .continuous))
+        .musicGlass()
         .contentShape(.rect)
     }
 

@@ -114,7 +114,7 @@ extension KodaApp {
     /// One window is the whole app on the Mac (a second would play over the first): a Window
     /// scene, which the Window menu lists as Koda and brings back once closed, as Music's is.
     private var mainWindow: some Scene {
-        Window("Koda", id: "main") { mainContent }
+        Window("Eclat", id: "main") { mainContent }
     }
     #else
     private var mainWindow: some Scene {

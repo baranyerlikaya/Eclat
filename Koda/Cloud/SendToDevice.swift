@@ -24,7 +24,7 @@ struct SendToDeviceMenu: View {
                         Button("Open There", systemImage: "arrow.up.forward.app") { send("open_item", to: device.id, name: name) }
                     } label: {
                         Label(name, systemImage: CloudLive.symbol(platform: device.platform))
-                        Text(isOnline ? "On Now" : canWait ? "Gets It When Koda Opens There" : "Not On Now")
+                        Text(isOnline ? "On Now" : canWait ? "Gets It When Eclat Opens There" : "Not On Now")
                     }
                     .disabled(!isOnline && !canWait)
                 }

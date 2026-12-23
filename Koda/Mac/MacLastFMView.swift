@@ -58,7 +58,7 @@ private struct MacLastFMConnected: View {
             Button("Disconnect and Forget Keys", role: .destructive) { lastFM.disconnect() }
         } message: {
             Text(lastFM.queued.isEmpty
-                 ? "Koda forgets your account and API keys on this Mac. Your Last.fm history stays on Last.fm."
+                 ? "Eclat forgets your account and API keys on this Mac. Your Last.fm history stays on Last.fm."
                  : "\(lastFM.queued.count) plays haven't been sent yet and will be lost. Your Last.fm history stays on Last.fm.")
         }
     }
@@ -143,7 +143,7 @@ private struct MacLastFMConnected: View {
                             subtitle: lastFM.refreshedAt.map { "Updated \($0.formatted(.relative(presentation: .named)))" })
             if days.isEmpty {
                 ContentUnavailableView("Nothing Scrobbled Yet", systemImage: "music.note.list",
-                                       description: Text("Songs you play in Koda appear here once they count."))
+                                       description: Text("Songs you play in Eclat appear here once they count."))
                     .frame(maxWidth: .infinity, minHeight: 240)
             }
             ForEach(days, id: \.title) { day in
@@ -193,12 +193,11 @@ private struct MacLastFMConnect: View {
             HStack(spacing: 16) {
                 Image(systemName: "dot.radiowaves.left.and.right")
                     .font(.scaledSystem(size: 28, weight: .semibold))
-                    .foregroundStyle(.white)
+                    .foregroundStyle(.primary)
                     .frame(width: 60, height: 60)
-                    .background(Color.red.gradient, in: .rect(cornerRadius: 15, style: .continuous))
                 VStack(alignment: .leading, spacing: 3) {
                     Text("Scrobble to Last.fm").font(.scaled(.title2).bold())
-                    Text("Keep a record of what you play in Koda on your Last.fm profile. Koda never sees your password: you approve it on Last.fm's own page.")
+                    Text("Keep a record of what you play in Eclat on your Last.fm profile. Eclat never sees your password: you approve it on Last.fm's own page.")
                         .font(.scaled(.callout))
                         .foregroundStyle(.secondary)
                 }
@@ -208,7 +207,7 @@ private struct MacLastFMConnect: View {
                 waiting
             } else {
                 step(1, "Create your API account",
-                     "It's free. Any name and description will do; leave Callback URL empty. Each person uses their own, so no keys ship with Koda.") {
+                     "It's free. Any name and description will do; leave Callback URL empty. Each person uses their own, so no keys ship with Eclat.") {
                     Link(destination: LastFMUI.createAccountURL) {
                         Label("Create API Account", systemImage: "arrow.up.right.square")
                     }
@@ -231,7 +230,7 @@ private struct MacLastFMConnect: View {
                     .autocorrectionDisabled()
                     .frame(maxWidth: 440)
                 }
-                step(3, "Approve Koda", "Last.fm opens in a window. Approve Koda there and close it; Koda finishes connecting by itself.") {
+                step(3, "Approve Eclat", "Last.fm opens in a window. Approve Eclat there and close it; Eclat finishes connecting by itself.") {
                     HStack(spacing: 10) {
                         Button(action: connect) {
                             Label("Connect to Last.fm", systemImage: "link")
@@ -264,13 +263,13 @@ private struct MacLastFMConnect: View {
 
     private var waiting: some View {
         VStack(alignment: .leading, spacing: 12) {
-            Label("Waiting for you to approve Koda on Last.fm", systemImage: "hourglass")
+            Label("Waiting for you to approve Eclat on Last.fm", systemImage: "hourglass")
                 .font(.scaled(.headline))
             Text("The approval page is good for an hour.")
                 .font(.scaled(.callout))
                 .foregroundStyle(.secondary)
             HStack(spacing: 10) {
-                Button("I've Approved Koda") { Task { try? await lastFM.finishSignIn() } }
+                Button("I've Approved Eclat") { Task { try? await lastFM.finishSignIn() } }
                     .buttonStyle(.glassProminent)
                 Button("Open Last.fm Again") { open(restart: true) }
                     .buttonStyle(.glass)
@@ -286,9 +285,8 @@ private struct MacLastFMConnect: View {
         HStack(alignment: .top, spacing: 14) {
             Text("\(number)")
                 .font(.scaled(.callout).weight(.bold).monospacedDigit())
-                .foregroundStyle(.white)
+                .foregroundStyle(.primary)
                 .frame(width: 26, height: 26)
-                .background { MusicSurface().clipShape(.circle) }
             VStack(alignment: .leading, spacing: 8) {
                 VStack(alignment: .leading, spacing: 2) {
                     Text(title).font(.scaled(.headline))

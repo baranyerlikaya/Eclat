@@ -36,11 +36,11 @@ final class VoiceSearch {
             SFSpeechRecognizer.requestAuthorization { continuation.resume(returning: $0) }
         }
         guard speech == .authorized else {
-            phase = .blocked("Koda needs Speech Recognition to search by voice. You can allow it in Settings.")
+            phase = .blocked("Eclat needs Speech Recognition to search by voice. You can allow it in Settings.")
             return
         }
         guard await AVAudioApplication.requestRecordPermission() else {
-            phase = .blocked("Koda needs the microphone to search by voice. You can allow it in Settings.")
+            phase = .blocked("Eclat needs the microphone to search by voice. You can allow it in Settings.")
             return
         }
         guard let recognizer = SFSpeechRecognizer(locale: .current) ?? SFSpeechRecognizer(locale: Locale(identifier: "en-US")),
@@ -75,7 +75,7 @@ final class VoiceSearch {
             })
             phase = .listening
         } catch {
-            phase = .failed("Koda couldn't start listening.")
+            phase = .failed("Eclat couldn't start listening.")
             stopAudio()
         }
     }
@@ -105,7 +105,7 @@ final class VoiceSearch {
             return
         }
         if failed {
-            phase = .failed("Koda didn't catch that. Try again.")
+            phase = .failed("Eclat didn't catch that. Try again.")
             cancel()
             return
         }
@@ -191,7 +191,7 @@ struct VoiceSearchSheet: View {
                     .font(.scaledSystem(size: 34, weight: .semibold))
                     .foregroundStyle(isListening ? Color.accentColor : .secondary)
                     .frame(width: 92, height: 92)
-                    .glassEffect(.regular.interactive(), in: .circle)
+                    .shadow(color: .black.opacity(0.45), radius: 3, y: 1)
                     .contentTransition(.symbolEffect(.replace))
                     .onTapGesture { if isListening { voice.finish() } }
                     .accessibilityLabel(isListening ? "Finish speaking" : "Microphone")
@@ -230,8 +230,7 @@ struct VoiceSearchSheet: View {
                 dismiss()
             }
             .labelStyle(.iconOnly)
-            .buttonStyle(.glass)
-            .buttonBorderShape(.circle)
+            .buttonStyle(MusicPress())
             .padding(16)
         }
         .presentationDetents([.height(380)])

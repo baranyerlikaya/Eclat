@@ -12,6 +12,7 @@ struct MiniPlayer: View {
     @Environment(Player.self) private var player
     @Environment(\.tabViewBottomAccessoryPlacement) private var placement
 
+    @Environment(\.accessibilityReduceMotion) private var reduceMotion
     private var isInline: Bool { placement == .inline }
 
     /// How far the song has been dragged sideways; past `skipDistance` it skips.
@@ -37,6 +38,8 @@ struct MiniPlayer: View {
                 .frame(maxWidth: .infinity, alignment: .leading)
                 .contentTransition(.opacity)
             }
+            .animation(reduceMotion ? nil : .smooth(duration: 0.28), value: player.current?.id)
+            .scaleEffect(reduceMotion ? 1 : 1 - min(abs(dragX) / 1600, 0.045))
             .offset(x: dragX)
             .opacity(1 - min(abs(dragX) / 160, 0.6))
             .contentShape(.rect)
@@ -53,16 +56,13 @@ struct MiniPlayer: View {
                         .frame(width: 44, height: 44)
                         .contentShape(.rect)
                 }
-                .buttonStyle(.plain)
+                .buttonStyle(MusicPress())
                 .disabled(player.current == nil)
                 .accessibilityLabel("Next")
             }
         }
         .padding(.leading, 6)
         .padding(.trailing, 8)
-        // The tab bar draws its glass a little outside the player's own content, so the snow
-        // settles on that, the container it sits in.
-        .snowLedge(capsule: true, fillsContainer: true, lights: true)
         .contentShape(.rect)
         .onTapGesture {
             guard player.current != nil else { return }
@@ -131,7 +131,7 @@ struct PlayPauseButton: View {
             .animation(.spring(response: 0.35, dampingFraction: 0.75), value: player.isBuffering)
             .contentShape(.rect)
         }
-        .buttonStyle(.plain)
+        .buttonStyle(MusicPress())
         .disabled(player.current == nil)
         .sensoryFeedback(.impact(weight: .medium), trigger: taps)
         .accessibilityLabel(player.wantsToPlay ? "Pause" : "Play")
