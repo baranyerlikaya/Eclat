@@ -14,6 +14,7 @@ public struct ResolvedStream: Sendable, Equatable {
     public var expiresAt: Date?
     /// The lighter format Data Saver picked: never kept as the song's file, which should be the best one.
     public var isDataSaver = false
+    var isOpus = false
     var sourceBitrate: Int? = nil
 
     func isFresh(at now: Date = Date()) -> Bool {
@@ -42,6 +43,7 @@ actor StreamResolver {
     private struct Choices {
         var best: ResolvedStream
         var light: ResolvedStream
+        var opus: ResolvedStream?
 
         func pick(_ quality: StreamQuality) -> ResolvedStream { quality == .high ? best : light }
     }
@@ -57,15 +59,24 @@ actor StreamResolver {
     }
 
     func resolve(_ videoId: String, quality: StreamQuality = .high) async throws -> ResolvedStream {
-        if let cached = cache[videoId], cached.best.isFresh() { return cached.pick(quality) }
-        if let running = inFlight[videoId] { return try await running.value.pick(quality) }
+        try await choices(for: videoId).pick(quality)
+    }
+
+    private func choices(for videoId: String) async throws -> Choices {
+        if let cached = cache[videoId], cached.best.isFresh() { return cached }
+        if let running = inFlight[videoId] { return try await running.value }
         let task = Task { try await self.fetch(videoId) }
         inFlight[videoId] = task
         defer { inFlight[videoId] = nil }
         let choices = try await task.value
         cache[videoId] = choices
         if cache.count > 200 { cache = cache.filter { $0.value.best.isFresh() } }
-        return choices.pick(quality)
+        return choices
+    }
+
+    func opus(_ videoId: String) async throws -> ResolvedStream {
+        guard let stream = try await choices(for: videoId).opus, stream.isFresh() else { throw OpusContainer.Failure.unsupported }
+        return stream
     }
 
     // MARK: Video
@@ -180,7 +191,8 @@ actor StreamResolver {
         guard let stream = Self.pickAudio(root, videoId: videoId) else {
             throw MusicError.unplayable("No playable audio")
         }
-        let choices = Choices(best: stream, light: Self.pickAudio(root, videoId: videoId, quality: .dataSaver) ?? stream)
+        let choices = Choices(best: stream, light: Self.pickAudio(root, videoId: videoId, quality: .dataSaver) ?? stream,
+                              opus: Self.pickAudio(root, videoId: videoId, opus: true))
         if await identity.isVetted(token) { return .stream(choices) }
         switch await servesLastByte(stream) {
         case .some(false): return .refused
@@ -245,15 +257,22 @@ actor StreamResolver {
     }
 
     /// The best AAC/M4A audio-only format of the original soundtrack, or with Data Saver the
-    /// lightest. AVPlayer cannot play the Opus/WebM formats, so they are never candidates.
-    static func pickAudio(_ root: JSON, videoId: String, quality: StreamQuality = .high) -> ResolvedStream? {
+    /// lightest. WebM is only used for an explicit comparison after repackaging.
+    static func pickAudio(_ root: JSON, videoId: String, quality: StreamQuality = .high, opus: Bool = false) -> ResolvedStream? {
         let formats = root["streamingData"]["adaptiveFormats"].array.filter {
             let mime = $0["mimeType"].string ?? ""
-            return mime.hasPrefix("audio/mp4") && $0["url"].nonEmpty != nil
+            guard let url = $0["url"].nonEmpty else { return false }
+            if opus {
+                guard URL(string: url)?.scheme == "https" else { return false }
+                return mime.hasPrefix("audio/webm") && mime.contains("opus")
+                    && $0["audioChannels"].int == 2 && $0["audioSampleRate"].string == "48000"
+            }
+            return mime.hasPrefix("audio/mp4")
         }
         // A dubbed video carries several audio tracks; keep the default one.
         let originals = formats.filter { $0["audioTrack"]["audioIsDefault"].bool == true }
         let candidates = originals.isEmpty ? formats.filter { !$0["audioTrack"].exists } : originals
+        if opus && candidates.isEmpty { return nil }
         let pool = candidates.isEmpty ? formats : candidates
         // Preserve stereo when a mono rendition advertises a higher peak rate.
         // Keep unknown channel layouts eligible and never switch soundtracks.
@@ -282,6 +301,7 @@ actor StreamResolver {
             loudnessDb: best["loudnessDb"].double,
             expiresAt: expire,
             isDataSaver: quality == .dataSaver,
+            isOpus: opus,
             sourceBitrate: rate(best) > 0 ? rate(best) : nil)
     }
 

@@ -346,6 +346,7 @@ public final class Player {
     /// view is told only when the part it shows is different.
     private func publishQueue() {
         let song = queue.current?.song
+        if current?.id != song?.id { clearComparison() }
         if current != song { current = song }
         if isShuffled != queue.isShuffled { isShuffled = queue.isShuffled }
         if repeatMode != queue.repeatMode { repeatMode = queue.repeatMode }
@@ -801,11 +802,64 @@ public final class Player {
         return currentStream.url == LocalMaster.source(in: LocalMaster.directory(storage, id: current.id))
     }
 
+    private var comparison: ResolvedStream?
+    public private(set) var preparingOpus = false
+    public var comparingOpus: Bool { comparison != nil }
+
+    private func clearComparison() {
+        if let url = comparison?.url { try? FileManager.default.removeItem(at: url) }
+        comparison = nil
+    }
+
+    public func switchSource() async throws {
+        guard let item = queue.current, phase == .ready, !preparingOpus else { return }
+        if comparingOpus {
+            clearComparison()
+            loadCurrent(at: position())
+            return
+        }
+        guard streamQuality == .high, !hasLocalMaster else { throw OpusContainer.Failure.unsupported }
+        let token = generation
+        preparingOpus = true
+        defer { preparingOpus = false }
+        var stream = try await music.opusSource(for: item.song.id)
+        guard let size = stream.contentLength, (1...33_554_432).contains(size) else {
+            throw OpusContainer.Failure.unsupported
+        }
+        var request = URLRequest(url: stream.url, timeoutInterval: 30)
+        request.allowsConstrainedNetworkAccess = false
+        request.setValue(stream.userAgent, forHTTPHeaderField: "User-Agent")
+        let (download, response) = try await URLSession.shared.download(for: request)
+        defer { try? FileManager.default.removeItem(at: download) }
+        guard (response as? HTTPURLResponse)?.statusCode == 200 else { throw OpusContainer.Failure.unsupported }
+        let url = FileManager.default.temporaryDirectory.appending(path: UUID().uuidString + ".caf")
+        defer { if comparison?.url != url { try? FileManager.default.removeItem(at: url) } }
+        try await Task.detached(priority: .userInitiated) {
+            let data = try Data(contentsOf: download, options: .mappedIfSafe)
+            guard data.count == size else { throw OpusContainer.Failure.unsupported }
+            try OpusContainer.caf(data).write(to: url)
+        }.value
+        let asset = AVURLAsset(url: url)
+        guard try await asset.load(.isPlayable) else { throw OpusContainer.Failure.unsupported }
+        let length = try await asset.load(.duration).seconds
+        guard length.isFinite, length > 0, abs(length - (stream.duration ?? length)) < 0.25 else {
+            throw OpusContainer.Failure.unsupported
+        }
+        guard generation == token, queue.current?.id == item.id, phase == .ready,
+              streamQuality == .high, !hasLocalMaster else { return }
+        stream.url = url
+        stream.duration = length
+        stream.loudnessDb = currentStream?.loudnessDb ?? stream.loudnessDb
+        comparison = stream
+        loadCurrent(at: position())
+    }
+
     public var sourceDescription: String {
         guard let stream = currentStream, stream.videoId == current?.id, phase == .ready else { return "—" }
         if stream.itag == -1 { return "Local lossless · " + stream.url.pathExtension.uppercased() }
+        if stream.isOpus { return stream.sourceBitrate.map { "Opus · \($0 / 1000) kbps" } ?? "Opus" }
         if stream.url.isFileURL { return "Cached audio" }
-        if let rate = stream.sourceBitrate { return "Stream · \(rate / 1000) kbps" }
+        if let rate = stream.sourceBitrate { return "AAC · \(rate / 1000) kbps" }
         return "Stream"
     }
 
@@ -836,6 +890,7 @@ public final class Player {
         defer { try? FileManager.default.removeItem(at: staged) }
         guard queue.current?.song.id == id, LocalMaster.source(in: folder) == nil else { throw LocalMaster.Failure.changed }
         try FileManager.default.moveItem(at: staged, to: folder.appending(path: "source." + staged.pathExtension))
+        clearComparison()
         unavailableMasters.remove(id)
         masterRevision += 1
         loadCurrent(at: position())
@@ -858,6 +913,7 @@ public final class Player {
             return ResolvedStream(videoId: song.id, url: url, userAgent: "", itag: -1,
                                   contentLength: nil, duration: seconds, loudnessDb: nil, expiresAt: nil)
         }
+        if let comparison, comparison.videoId == song.id { return comparison }
         if let file = audioStore?.completeStream(song.id) { return file }
         return try await music.stream(for: song.id, quality: streamQuality)
     }
@@ -866,7 +922,7 @@ public final class Player {
         let stream = streamRewriter?(original) ?? original
         let asset: AVURLAsset
         // A Data Saver stream isn't kept: the song's file should be the best it can be.
-        if stream.itag == -1 {
+        if stream.itag == -1 || stream.isOpus {
             asset = AVURLAsset(url: stream.url)
         } else if !stream.url.isFileURL, cachesWhileStreaming, !stream.isDataSaver, streamRewriter == nil, let audioStore,
            let loader = CachingLoader(stream: stream, song: song, store: audioStore) {
@@ -1668,6 +1724,11 @@ public final class Player {
     /// the same spot with a fresh one, and skip the song if it fails again.
     private func recover(_ id: UUID, at seconds: TimeInterval) {
         guard let current = queue.current, current.id == id else { return }
+        if currentStream?.isOpus == true, comparison?.videoId == current.song.id {
+            clearComparison()
+            loadCurrent(at: seconds)
+            return
+        }
         if currentStream?.itag == -1, currentStream?.videoId == current.song.id,
            unavailableMasters.insert(current.song.id).inserted {
             loadCurrent(at: seconds)

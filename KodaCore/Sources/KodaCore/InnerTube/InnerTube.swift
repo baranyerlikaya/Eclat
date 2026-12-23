@@ -366,6 +366,10 @@ public final class YouTubeMusic: Sendable {
         try await streams.resolve(videoId, quality: quality)
     }
 
+    func opusSource(for id: String) async throws -> ResolvedStream {
+        try await streams.opus(id)
+    }
+
     /// Forget a stream googlevideo refused mid-play, so the next resolve starts fresh.
     public func streamFailed(_ videoId: String) async {
         await streams.invalidate(videoId, refusedIdentity: true)

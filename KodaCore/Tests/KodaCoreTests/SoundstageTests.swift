@@ -3,6 +3,16 @@ import Testing
 @testable import KodaCore
 
 struct SoundstageTests {
+    @Test func naturalLeavesHardPansAlone() {
+        var stage = Soundstage(rate: 48000)
+        var bleed: Float = 0
+        for i in 0..<48000 {
+            let pair = stage.frame(Float(sin(Double(i))) * 0.7, 0, enabled: true)
+            bleed = max(bleed, abs(pair.1))
+        }
+        #expect(bleed < 0.0001)
+    }
+
     @Test func monoAndBypass() {
         var stage = Soundstage(rate: 48000)
         for i in 0..<4800 {

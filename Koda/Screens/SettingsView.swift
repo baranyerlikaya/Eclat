@@ -763,6 +763,10 @@ private struct UpdateCheckRow: View {
 }
 
 private struct MasterSourceView: View {
+    @State private var looking = false
+    @State private var albumOptions: [Song] = []
+    @State private var searchedID: String?
+
     @Environment(Player.self) private var player
     @State private var picking = false
     @State private var selectedID = ""
@@ -778,6 +782,54 @@ private struct MasterSourceView: View {
                     LabeledContent("Source", value: player.sourceDescription)
                 } footer: {
                     Text("Source quality describes the recording. Bluetooth and the output device can change what reaches your ears.")
+                }
+                Section {
+                    if !player.hasLocalMaster {
+                        Button(player.comparingOpus ? "Return to regular audio" : "Try Opus for this song") {
+                            Task {
+                                do { try await player.switchSource() }
+                                catch { failure = error.localizedDescription }
+                            }
+                        }
+                        .disabled(player.preparingOpus || importing || player.phase != .ready)
+                        if player.preparingOpus { ProgressView("Checking Opus…") }
+                    }
+                    Button("Find album versions") {
+                        looking = true
+                        searchedID = nil
+                        albumOptions = []
+                        Task {
+                            defer { looking = false }
+                            do {
+                                let results = try await player.music.search(song.title + " " + song.artistLine, filter: .songs)
+                                guard player.current?.id == song.id else { return }
+                                var seen = Set([song.id])
+                                albumOptions = Array(results.songs.filter {
+                                    !$0.isVideo && $0.album != nil && seen.insert($0.id).inserted
+                                }.prefix(5))
+                                searchedID = song.id
+                            } catch { failure = error.localizedDescription }
+                        }
+                    }.disabled(looking)
+                    if looking { ProgressView() }
+                    if searchedID == song.id {
+                        if albumOptions.isEmpty { Text("No other album versions found.") }
+                        ForEach(albumOptions) { option in
+                            Button {
+                                guard player.current?.id == song.id else { return }
+                                player.playNext([option])
+                                player.next()
+                            } label: {
+                                VStack(alignment: .leading) {
+                                    Text(option.title)
+                                    Text(option.artistLine + " · " + (option.album?.title ?? ""))
+                                        .font(.caption).foregroundStyle(.secondary)
+                                }
+                            }
+                        }
+                    }
+                } footer: {
+                    Text("Opus temporarily downloads one alternate stream in High quality. It may sound different. Album matches are suggestions. Tap one to play it now.")
                 }
                 Section {
                     if importing {
