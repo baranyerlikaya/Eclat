@@ -46,6 +46,7 @@ actor StreamResolver {
         var best: ResolvedStream
         var light: ResolvedStream
         var opus: ResolvedStream?
+        var hasOpus: Bool
 
         func pick(_ quality: StreamQuality) -> ResolvedStream { quality == .high ? best : light }
     }
@@ -77,7 +78,11 @@ actor StreamResolver {
     }
 
     func opus(_ videoId: String) async throws -> ResolvedStream {
-        guard let stream = try await choices(for: videoId).opus, stream.isFresh() else { throw OpusContainer.Failure.unsupported }
+        let response = try await choices(for: videoId)
+        guard let stream = response.opus else {
+            throw response.hasOpus ? OpusContainer.Failure.filtered : OpusContainer.Failure.missing
+        }
+        guard stream.isFresh() else { throw OpusContainer.Failure.expired }
         return stream
     }
 
@@ -194,7 +199,10 @@ actor StreamResolver {
             throw MusicError.unplayable("No playable audio")
         }
         let choices = Choices(best: stream, light: Self.pickAudio(root, videoId: videoId, quality: .dataSaver) ?? stream,
-                              opus: Self.pickAudio(root, videoId: videoId, opus: true))
+                              opus: Self.pickAudio(root, videoId: videoId, opus: true),
+                              hasOpus: root["streamingData"]["adaptiveFormats"].array.contains {
+                                  $0["mimeType"].string?.lowercased().contains("opus") == true
+                              })
         if await identity.isVetted(token) { return .stream(choices) }
         switch await servesLastByte(stream) {
         case .some(false): return .refused
@@ -262,7 +270,7 @@ actor StreamResolver {
     /// lightest. WebM is only used for an explicit comparison after repackaging.
     static func pickAudio(_ root: JSON, videoId: String, quality: StreamQuality = .high, opus: Bool = false) -> ResolvedStream? {
         let formats = root["streamingData"]["adaptiveFormats"].array.filter {
-            let mime = $0["mimeType"].string ?? ""
+            let mime = $0["mimeType"].string?.lowercased() ?? ""
             guard let url = $0["url"].nonEmpty else { return false }
             if opus {
                 guard URL(string: url)?.scheme == "https" else { return false }
@@ -298,7 +306,7 @@ actor StreamResolver {
             url: url,
             userAgent: Clients.VisionOS.userAgent,
             itag: best["itag"].int ?? 0,
-            contentLength: best["contentLength"].string.flatMap { Int64($0) },
+            contentLength: best["contentLength"].int.map { Int64($0) },
             duration: durationMs.map { $0 / 1000 } ?? root["videoDetails"]["lengthSeconds"].double,
             loudnessDb: best["loudnessDb"].double,
             expiresAt: expire,

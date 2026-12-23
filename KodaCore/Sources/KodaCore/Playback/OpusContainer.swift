@@ -6,7 +6,35 @@ import Foundation
 enum OpusContainer {
     enum Failure: LocalizedError {
         case unsupported
-        var errorDescription: String? { "No compatible stereo Opus version is available for this track." }
+        case missing, filtered, expired, size, http(Int), incomplete(Int, Int), range, packet, header, playback, duration
+        var errorDescription: String? {
+            switch self {
+            case .missing: "YouTube returned no Opus stream."
+            case .filtered: "Opus listed but no direct 48 kHz stereo stream for this soundtrack."
+            case .expired: "Opus URL expired."
+            case .size: "Opus file size unknown or over 32 MiB."
+            case .http(let code): "Opus download failed (HTTP \(code))."
+            case .incomplete(let got, let total): "Incomplete Opus download (\(got) of \(total) bytes)."
+            case .range: "Opus server returned an unexpected byte range."
+            case .packet: "Unsupported WebM packet layout."
+            case .header: "Unsupported Opus track header."
+            case .unsupported: "Could not read the downloaded WebM container."
+            case .playback: "This device could not open the Opus audio."
+            case .duration: "Decoded Opus duration differs from the recording."
+            }
+        }
+    }
+
+    static func validate(status: Int, contentRange: String?, offset: Int, count: Int, total: Int) throws {
+        guard status == 200 || status == 206 else { throw Failure.http(status) }
+        guard count > 0, count <= total - offset else { throw Failure.incomplete(offset + count, total) }
+        if status == 200 {
+            guard offset == 0, count == total else { throw Failure.incomplete(count, total) }
+        } else {
+            guard contentRange?.lowercased() == "bytes \(offset)-\(offset + count - 1)/\(total)" else {
+                throw Failure.range
+            }
+        }
     }
 
     static func caf(_ bytes: Data) throws -> Data {
@@ -33,7 +61,12 @@ enum OpusContainer {
             var pos = range.lowerBound
             while pos < range.upperBound {
                 let id = try integer(&pos, end: range.upperBound, id: true)
-                let size = try integer(&pos, end: range.upperBound)
+                let sizeStart = pos
+                var size = try integer(&pos, end: range.upperBound)
+                // An unknown-size Segment can extend to EOF in a complete WebM.
+                if id == 0x18538067, size == (1 << (7 * (pos - sizeStart))) - 1 {
+                    size = range.upperBound - pos
+                }
                 guard size <= range.upperBound - pos else { throw Failure.unsupported }
                 try visit(id, pos..<(pos + size))
                 pos += size
@@ -45,13 +78,13 @@ enum OpusContainer {
             var pos = range.lowerBound
             let number = try integer(&pos, end: range.upperBound)
             guard number == track, pos + 3 < range.upperBound, input[pos+2] & 0x0e == 0,
-                  padding == 0, count < 45000 else { throw Failure.unsupported }
+                  padding == 0, count < 45000 else { throw Failure.packet }
             pos += 3
             let toc = input[pos], size = range.upperBound - pos
             // One 20 ms frame, per RFC 6716 section 3.1.
             let config = Int(toc >> 3)
             guard toc & 3 == 0, [1,5,9,13,15,19,23,27,31].contains(config),
-                  size <= 1276 else { throw Failure.unsupported }
+                  size <= 1276 else { throw Failure.packet }
             if size >= 128 { sizes.append(UInt8(128 | (size >> 7))) }
             sizes.append(UInt8(size & 127))
             payload.append(contentsOf: input[pos..<range.upperBound])
@@ -76,13 +109,13 @@ enum OpusContainer {
                                 let h = input[value], i = value.lowerBound
                                 guard h.count == 19, h.prefix(8).elementsEqual("OpusHead".utf8),
                                       h[i+8] == 1, h[i+9] == 2, h.suffix(3).allSatisfy({ $0 == 0 })
-                                else { throw Failure.unsupported }
+                                else { throw Failure.header }
                                 priming = Int(h[i+10]) + 256 * Int(h[i+11])
                                 header = true
                             default: break
                             }
                         }
-                        guard codec, header, track != nil else { throw Failure.unsupported }
+                        guard codec, header, track != nil else { throw Failure.header }
                     }
                 case 0x1f43b675:
                     try elements(body) { tag, block in

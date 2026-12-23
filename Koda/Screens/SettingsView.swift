@@ -801,7 +801,7 @@ private struct MasterSourceView: View {
                             Button(player.comparingOpus ? "Use regular audio for this song" : "Try Opus now") {
                                 player.switchSource()
                             }.disabled(importing || player.phase != .ready)
-                            if let message = player.opusMessage {
+                            if let message = player.opusStatus {
                                 Text(message).font(.caption).foregroundStyle(.secondary)
                             }
                         }

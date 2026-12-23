@@ -937,7 +937,10 @@ public final class Player {
             switch result {
             case .success(var stream):
                 guard !automatic || (self.canAutoOpus && self.mixing == nil && self.scheduledStart == nil
-                    && (self.duration <= 0 || self.duration - self.position() > 15)) else { return }
+                    && (self.duration <= 0 || self.duration - self.position() > 15)) else {
+                    self.opusMessage = "Opus ready. Automatic switch skipped during a transition or network change."
+                    return
+                }
                 stream.loudnessDb = self.currentStream?.loudnessDb ?? stream.loudnessDb
                 self.comparison = stream
                 self.loadCurrent(at: self.position())
@@ -945,6 +948,16 @@ public final class Player {
                 self.opusMessage = Self.opusReason(error)
             }
         }
+    }
+
+    public var opusStatus: String? {
+        if let opusMessage { return opusMessage }
+        guard !preparingOpus, !comparingOpus, !hasLocalMaster else { return nil }
+        if !automaticOpus { return "Automatic Opus is off." }
+        if NetworkPath.shared.online == false { return "Offline · Opus needs a connection." }
+        if streamQuality != .high { return "Opus requires High quality and Low Data Mode off." }
+        if NetworkPath.shared.isExpensive && !cellularOpus { return "Automatic Opus is off for cellular and hotspots." }
+        return nil
     }
 
     private static func opusReason(_ error: Error) -> String {
@@ -955,43 +968,104 @@ public final class Player {
     }
 
     private nonisolated static func prepareOpus(_ music: YouTubeMusic, id: String, allowExpensive: Bool) async -> Result<ResolvedStream, Error> {
+        let stage = OSAllocatedUnfairLock(initialState: "source lookup")
         do {
             let stream = try await OpusDeadline.run(for: .seconds(12)) {
-                try await fetchOpus(music, id: id, allowExpensive: allowExpensive)
+                try await fetchOpus(music, id: id, allowExpensive: allowExpensive, stage: stage)
             }
             return .success(stream)
-        } catch { return .failure(error) }
+        } catch {
+            let step = stage.withLock { $0 }
+            let reason = error is OpusDeadline.Failure ? "Timed out after 12 s." : error.localizedDescription
+            return .failure(NSError(domain: "Eclat.Opus", code: 1, userInfo: [
+                NSLocalizedDescriptionKey: "Opus \(step) · \(reason)"
+            ]))
+        }
     }
 
-    private nonisolated static func fetchOpus(_ music: YouTubeMusic, id: String, allowExpensive: Bool) async throws -> ResolvedStream {
+    private nonisolated static func fetchOpus(_ music: YouTubeMusic, id: String, allowExpensive: Bool,
+                                              stage: OSAllocatedUnfairLock<String>) async throws -> ResolvedStream {
         var stream = try await music.opusSource(for: id)
         try Task.checkCancellation()
         guard let size = stream.contentLength, size > 0, size <= 33_554_432 else {
-            throw OpusContainer.Failure.unsupported
+            throw OpusContainer.Failure.size
         }
         var request = URLRequest(url: stream.url, timeoutInterval: 10)
         request.allowsConstrainedNetworkAccess = false
         request.allowsExpensiveNetworkAccess = allowExpensive
         request.setValue(stream.userAgent, forHTTPHeaderField: "User-Agent")
-        let (download, response) = try await URLSession.shared.download(for: request)
-        defer { try? FileManager.default.removeItem(at: download) }
-        guard (response as? HTTPURLResponse)?.statusCode == 200 else { throw OpusContainer.Failure.unsupported }
-        let file = OpusFile()
-        let data = try Data(contentsOf: download, options: .mappedIfSafe)
-        guard data.count == size else { throw OpusContainer.Failure.unsupported }
+        let total = Int(size)
+        var data = Data()
+        data.reserveCapacity(total)
+        while data.count < total {
+            try Task.checkCancellation()
+            let offset = data.count
+            stage.withLock { $0 = "download (\(offset * 100 / total)%)" }
+            request.setValue("bytes=\(offset)-\(total - 1)", forHTTPHeaderField: "Range")
+            let (part, response) = try await URLSession.shared.data(for: request)
+            guard let http = response as? HTTPURLResponse else { throw URLError(.badServerResponse) }
+            try OpusContainer.validate(status: http.statusCode, contentRange: http.value(forHTTPHeaderField: "Content-Range"),
+                                       offset: offset, count: part.count, total: total)
+            data.append(part)
+        }
         try Task.checkCancellation()
+        stage.withLock { $0 = "WebM conversion" }
+        var file = OpusFile()
         try OpusContainer.caf(data).write(to: file.url)
         try Task.checkCancellation()
-        let asset = AVURLAsset(url: file.url)
-        guard try await asset.load(.isPlayable) else { throw OpusContainer.Failure.unsupported }
-        let length = try await asset.load(.duration).seconds
-        guard length.isFinite, length > 0, abs(length - (stream.duration ?? length)) < 0.25 else {
-            throw OpusContainer.Failure.unsupported
+        stage.withLock { $0 = "device playback check" }
+        let length: Double
+        do {
+            length = try await playableDuration(file)
+        } catch {
+            try Task.checkCancellation()
+            stage.withLock { $0 = "native audio decoding" }
+            let decoded = OpusFile()
+            try decodeOpus(file, to: decoded)
+            try Task.checkCancellation()
+            file = decoded
+            stage.withLock { $0 = "PCM playback check" }
+            length = try await playableDuration(file)
+        }
+        guard abs(length - (stream.duration ?? length)) < 0.25 else {
+            throw OpusContainer.Failure.duration
         }
         stream.url = file.url
         stream.opusFile = file
         stream.duration = length
         return stream
+    }
+
+    private nonisolated static func playableDuration(_ file: OpusFile) async throws -> Double {
+        try await OpusDeadline.run(for: .seconds(2)) {
+            let asset = AVURLAsset(url: file.url)
+            guard try await asset.load(.isPlayable) else { throw OpusContainer.Failure.playback }
+            let seconds = try await asset.load(.duration).seconds
+            guard seconds.isFinite, seconds > 0 else { throw OpusContainer.Failure.duration }
+            return seconds
+        }
+    }
+
+    // Some devices can decode Opus through Core Audio but cannot play its CAF directly.
+    private nonisolated static func decodeOpus(_ input: OpusFile, to output: OpusFile) throws {
+        let reader = try AVAudioFile(forReading: input.url)
+        let format = reader.processingFormat
+        guard format.channelCount == 2, format.sampleRate == 48000,
+              let buffer = AVAudioPCMBuffer(pcmFormat: format, frameCapacity: 8192)
+        else { throw OpusContainer.Failure.playback }
+        guard let disk = AVAudioFormat(commonFormat: .pcmFormatFloat32, sampleRate: 48000,
+                                       channels: 2, interleaved: true) else { throw OpusContainer.Failure.playback }
+        let writer = try AVAudioFile(forWriting: output.url, settings: disk.settings)
+        var frames: Int64 = 0
+        while true {
+            try Task.checkCancellation()
+            try reader.read(into: buffer, frameCount: buffer.frameCapacity)
+            if buffer.frameLength == 0 { break }
+            frames += Int64(buffer.frameLength)
+            guard frames <= 48_000 * 900 else { throw OpusContainer.Failure.duration }
+            try writer.write(from: buffer)
+        }
+        guard frames > 0 else { throw OpusContainer.Failure.playback }
     }
 
     public var sourceDescription: String {

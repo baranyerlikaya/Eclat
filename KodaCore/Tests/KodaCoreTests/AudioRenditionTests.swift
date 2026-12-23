@@ -3,6 +3,19 @@ import Testing
 @testable import KodaCore
 
 struct AudioRenditionTests {
+    @Test func stereoOpusWithNumericMetadata() throws {
+        let root = try JSON(data: Data("""
+        {"streamingData":{"adaptiveFormats":[
+          {"mimeType":"audio/webm; codecs=opus","url":"https://example.com/a","itag":250,"audioChannels":2,"audioSampleRate":48000,"bitrate":64000},
+          {"mimeType":"audio/webm; codecs=opus","url":"https://example.com/b","itag":251,"audioChannels":2,"audioSampleRate":48000,"averageBitrate":131596,"contentLength":3342889}
+        ]}}
+        """.utf8))
+        let stream = StreamResolver.pickAudio(root, videoId: "test", opus: true)
+        #expect(stream?.itag == 251)
+        #expect(stream?.contentLength == 3342889)
+        #expect(stream?.sourceBitrate == 131596)
+    }
+
     @Test func opusRequiresExplicitSelection() throws {
         let root = try JSON(data: Data("""
         {"streamingData":{"adaptiveFormats":[
