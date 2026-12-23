@@ -12,7 +12,6 @@ struct ArtworkView: View {
     var circle = false
     /// Fill whatever frame it is given instead of `size`, which then only sets the pixels loaded.
     var fillsFrame = false
-    var dissolvesChanges = false
 
     @Environment(\.displayScale) private var scale
     @Environment(\.colorScheme) private var colorScheme
@@ -42,7 +41,6 @@ struct ArtworkView: View {
                         // A video's thumbnail is 4:3 with the 16:9 picture letterboxed inside: enlarged
                         // to the picture's height, the bars fall outside the square instead of edging it.
                         .scaleEffect(isLetterboxed(image) ? 4.0 / 3.0 : 1)
-                        .id(dissolvesChanges ? ObjectIdentifier(image) : nil)
                         .transition(.opacity)
                 }
             }
@@ -60,24 +58,13 @@ struct ArtworkView: View {
                 return
             }
             if let hit = ImagePipeline.shared.cached(url, pixels: pixels) {
-                display(hit, cached: true)
+                image = hit
                 return
             }
             let loaded = await ImagePipeline.shared.image(url, pixels: pixels)
-            guard !Task.isCancelled else { return }
-            display(loaded, cached: false)
+            withAnimation(.easeOut(duration: 0.2)) { image = loaded }
         }
         .accessibilityHidden(true)
-    }
-
-    private func display(_ next: PlatformImage?, cached: Bool) {
-        if dissolvesChanges, image != nil, next != nil {
-            withAnimation(.easeInOut(duration: 0.45)) { image = next }
-        } else if cached {
-            image = next
-        } else {
-            withAnimation(.easeOut(duration: 0.2)) { image = next }
-        }
     }
 
     /// YouTube's video thumbnails (i.ytimg.com) come 4:3, with black bars above and below the picture.
