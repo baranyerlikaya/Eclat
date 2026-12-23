@@ -239,7 +239,7 @@ public final class Player {
     /// The occurrence each loaded AVPlayerItem plays.
     private var occurrences: [ObjectIdentifier: UUID] = [:]
     /// Items put behind the current one; becoming current means a song changed at its start.
-    private var preloaded: Set<ObjectIdentifier> = []
+    private var preloaded: [ObjectIdentifier: ResolvedStream] = [:]
     /// The item AVFoundation played last, to tell a song that finished from one it dropped.
     private var lastAVItem: AVPlayerItem?
     private var itemStatusObservation: NSKeyValueObservation?
@@ -394,7 +394,7 @@ public final class Player {
             discardStandby()
             avPlayer.removeAllItems()
             occurrences = [:]
-            preloaded = []
+            preloaded = [:]
             lastAVItem = nil
             isBuffering = false
             duration = song.duration ?? 0
@@ -580,7 +580,7 @@ public final class Player {
         discardStandby()
         avPlayer.removeAllItems()
         occurrences = [:]
-        preloaded = []
+        preloaded = [:]
         lastAVItem = nil
         queue.clear()
         wantsToPlay = false
@@ -612,7 +612,7 @@ public final class Player {
         heardRate = 1
         avPlayer.removeAllItems()
         occurrences = [:]
-        preloaded = []
+        preloaded = [:]
         lastAVItem = nil
         queue.trimHistory(keeping: Self.historyLimit)
         guard let item = queue.current else {
@@ -729,7 +729,7 @@ public final class Player {
                   let playing = avPlayer.currentItem, occurrences[ObjectIdentifier(playing)] == currentId,
                   avPlayer.items().count == 1, standby == nil, usesStandby == onStandby, autoMix == withMix else { return }
             occurrences[ObjectIdentifier(item)] = wanted.id
-            preloaded.insert(ObjectIdentifier(item))
+            preloaded[ObjectIdentifier(item)] = stream
             trace("preloaded \(wanted.song.title)\(onStandby ? " on standby" : "")")
             if onStandby {
                 // Paused, it still buffers, so it can start the moment the fade does.
@@ -759,7 +759,7 @@ public final class Player {
     private func removeFromQueuePlayer(_ items: some Sequence<AVPlayerItem>) {
         for stale in items {
             occurrences[ObjectIdentifier(stale)] = nil
-            preloaded.remove(ObjectIdentifier(stale))
+            preloaded.removeValue(forKey: ObjectIdentifier(stale))
             avPlayer.remove(stale)
         }
     }
@@ -767,13 +767,81 @@ public final class Player {
     private func discardStandby() {
         guard let standby else { return }
         occurrences[ObjectIdentifier(standby.item)] = nil
-        preloaded.remove(ObjectIdentifier(standby.item))
+        preloaded.removeValue(forKey: ObjectIdentifier(standby.item))
         standby.player.removeAllItems()
         self.standby = nil
     }
 
+    private var unavailableMasters: Set<String> = []
+    private var masterRevision = 0
+
+    public var hasLocalMaster: Bool {
+        _ = masterRevision
+        guard let storage, let current else { return false }
+        return LocalMaster.source(in: LocalMaster.directory(storage, id: current.id)) != nil
+    }
+
+    public var playingLocalMaster: Bool {
+        guard let current, let storage, let currentStream, phase == .ready else { return false }
+        return currentStream.url == LocalMaster.source(in: LocalMaster.directory(storage, id: current.id))
+    }
+
+    public var sourceDescription: String {
+        guard let stream = currentStream, stream.videoId == current?.id, phase == .ready else { return "—" }
+        if stream.itag == -1 { return "Local lossless · " + stream.url.pathExtension.uppercased() }
+        if stream.url.isFileURL { return "Cached audio" }
+        if let rate = stream.sourceBitrate { return "Stream · \(rate / 1000) kbps" }
+        return "Stream"
+    }
+
+    public func applyOriginalSound() {
+        let needsReload = usesChannels || usesStandby || currentStream?.isDataSaver == true
+        transitions = .off
+        equalizer = .off
+        unmeteredQuality = .high
+        meteredQuality = .high
+        normalizesVolume = false
+        if needsReload || phase == .loading {
+            if queue.current != nil { loadCurrent(at: position()) }
+        } else if phase == .ready {
+            nextGeneration += 1
+            removeFromQueuePlayer(avPlayer.items().dropFirst())
+            prepareNext()
+        }
+    }
+
+    public func importMaster(_ url: URL, for id: String) async throws {
+        guard let storage, let song = queue.current?.song, song.id == id else { throw LocalMaster.Failure.changed }
+        let folder = LocalMaster.directory(storage, id: id)
+        let expected = duration > 0 ? duration : song.duration
+        let staged = try await Task.detached(priority: .userInitiated) {
+            try await LocalMaster.stage(url, in: folder, expected: expected)
+        }.value
+        defer { try? FileManager.default.removeItem(at: staged) }
+        guard queue.current?.song.id == id, LocalMaster.source(in: folder) == nil else { throw LocalMaster.Failure.changed }
+        try FileManager.default.moveItem(at: staged, to: folder.appending(path: "source." + staged.pathExtension))
+        unavailableMasters.remove(id)
+        masterRevision += 1
+        loadCurrent(at: position())
+    }
+
+    public func removeMaster() throws {
+        guard let storage, let id = queue.current?.song.id,
+              let url = LocalMaster.source(in: LocalMaster.directory(storage, id: id)) else { return }
+        try FileManager.default.removeItem(at: url)
+        unavailableMasters.remove(id)
+        masterRevision += 1
+        loadCurrent(at: position())
+    }
+
     /// The song's audio: its file when the phone holds all of it, else a stream from YouTube.
     private func audio(for song: Song) async throws -> ResolvedStream {
+        if let storage, !unavailableMasters.contains(song.id),
+           let url = LocalMaster.source(in: LocalMaster.directory(storage, id: song.id)),
+           let seconds = await Task.detached(operation: { try? LocalMaster.inspect(url, expected: nil) }).value {
+            return ResolvedStream(videoId: song.id, url: url, userAgent: "", itag: -1,
+                                  contentLength: nil, duration: seconds, loudnessDb: nil, expiresAt: nil)
+        }
         if let file = audioStore?.completeStream(song.id) { return file }
         return try await music.stream(for: song.id, quality: streamQuality)
     }
@@ -782,7 +850,9 @@ public final class Player {
         let stream = streamRewriter?(original) ?? original
         let asset: AVURLAsset
         // A Data Saver stream isn't kept: the song's file should be the best it can be.
-        if !stream.url.isFileURL, cachesWhileStreaming, !stream.isDataSaver, streamRewriter == nil, let audioStore,
+        if stream.itag == -1 {
+            asset = AVURLAsset(url: stream.url)
+        } else if !stream.url.isFileURL, cachesWhileStreaming, !stream.isDataSaver, streamRewriter == nil, let audioStore,
            let loader = CachingLoader(stream: stream, song: song, store: audioStore) {
             asset = loader.makeAsset()
         } else {
@@ -793,7 +863,7 @@ public final class Player {
         // and plays silence for the second half instead of ending. [verified
         // October 2026: 403.1 s reported for a 201.6 s track] YouTube's own
         // duration is exact, so the item is told where it ends.
-        if let duration = stream.duration, duration > 0 {
+        if stream.itag != -1, let duration = stream.duration, duration > 0 {
             item.forwardPlaybackEndTime = CMTime(seconds: duration, preferredTimescale: 1000)
         }
         item.preferredForwardBufferDuration = 30
@@ -904,7 +974,7 @@ public final class Player {
         detach(old)
         for item in old.items() {
             occurrences[ObjectIdentifier(item)] = nil
-            preloaded.remove(ObjectIdentifier(item))
+            preloaded.removeValue(forKey: ObjectIdentifier(item))
         }
         lastAVItem = nil
         itemStatusObservation = nil
@@ -1314,7 +1384,8 @@ public final class Player {
     private func currentItemChanged(_ item: ObjectIdentifier?) {
         guard let item, let id = occurrences[item] else { return }
         // Its first time reading can still be the previous item's, so a preloaded song starts its clock at zero.
-        let startsFresh = preloaded.remove(item) != nil
+        let incoming = preloaded.removeValue(forKey: item)
+        let startsFresh = incoming != nil
         // A preloaded copy of the song already current is repeat one coming round again:
         // a new play for history, stats and Last.fm, though the queue stays where it is.
         let loops = startsFresh && queue.current?.id == id
@@ -1353,16 +1424,13 @@ public final class Player {
             retried.remove(id)
             queue.trimHistory(keeping: Self.historyLimit)
             if let song = queue.current?.song { duration = song.duration ?? duration }
-            Task {
-                if let song = queue.current?.song, let stream = try? await audio(for: song) {
-                    if let total = stream.duration { duration = total }
-                    applyLoudness(stream)
-                    updateNowPlaying()
-                }
-            }
             persistQueue()
         }
-        if startsFresh {
+        if let incoming {
+            // Use the rendition actually enqueued, even after a network or quality change.
+            currentStream = incoming
+            if let total = incoming.duration { duration = total }
+            applyLoudness(incoming)
             timeAnchor = TimeAnchor(position: 0, date: Date(), rate: Double(avPlayer.rate))
         } else {
             // Our own load of the current song; it may be seeking to a resume position.
@@ -1584,6 +1652,11 @@ public final class Player {
     /// the same spot with a fresh one, and skip the song if it fails again.
     private func recover(_ id: UUID, at seconds: TimeInterval) {
         guard let current = queue.current, current.id == id else { return }
+        if currentStream?.itag == -1, currentStream?.videoId == current.song.id,
+           unavailableMasters.insert(current.song.id).inserted {
+            loadCurrent(at: seconds)
+            return
+        }
         // Silence whatever AVQueuePlayer moved on to while this one reloads.
         avPlayer.pause()
         guard retried.insert(id).inserted else {
