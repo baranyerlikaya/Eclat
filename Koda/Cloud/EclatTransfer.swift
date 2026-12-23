@@ -1,6 +1,5 @@
 import CryptoKit
 import Security
-import Synchronization
 import KodaCore
 import SwiftUI
 import UniformTypeIdentifiers
@@ -270,14 +269,7 @@ nonisolated private struct FolderPair: Codable, Sendable {
                 try FileManager.default.startDownloadingUbiquitousItem(at: peer)
                 throw CocoaError(.fileReadUnknown)
             }
-            var problem: NSError?
-            let result = Mutex<Result<Data, Error>?>(nil)
-            NSFileCoordinator().coordinate(readingItemAt: peer, options: [], error: &problem) { url in
-                result.withLock { $0 = Result { try TransferLibrary.read(url) } }
-            }
-            if let problem { throw problem }
-            guard let outcome = result.withLock({ $0 }) else { throw CocoaError(.fileReadUnknown) }
-            let data = try outcome.get()
+            let data = try CoordinatedFile.read(peer) { try TransferLibrary.read($0) }
             token = Data(SHA256.hash(data: data)).base64EncodedString()
             if token != seen {
                 let bytes = try AES.GCM.open(AES.GCM.SealedBox(combined: data), using: key,
@@ -295,21 +287,7 @@ nonisolated private struct FolderPair: Codable, Sendable {
             let bytes = try JSONEncoder().encode(snapshot)
             guard let sealed = try AES.GCM.seal(bytes, using: key, authenticating: Data(name(creator).utf8)).combined,
                   sealed.count <= TransferFile.limit else { throw CocoaError(.fileWriteOutOfSpace) }
-            try Task.checkCancellation()
-            let destination = folder.appendingPathComponent(name(creator))
-            var problem: NSError?
-            let result = Mutex<Result<Void, Error>?>(nil)
-            NSFileCoordinator().coordinate(writingItemAt: destination, options: .forReplacing, error: &problem) { url in
-                result.withLock { slot in
-                    slot = Result {
-                        try Task.checkCancellation()
-                        try sealed.write(to: url, options: .atomic)
-                    }
-                }
-            }
-            if let problem { throw problem }
-            guard let outcome = result.withLock({ $0 }) else { throw CocoaError(.fileWriteUnknown) }
-            try outcome.get()
+            try CoordinatedFile.write(sealed, to: folder.appendingPathComponent(name(creator)))
         }
         return (incoming, token)
     }
