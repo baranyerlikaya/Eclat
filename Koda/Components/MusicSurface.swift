@@ -58,7 +58,7 @@ private struct MusicArrival: ViewModifier {
         let horizontal = axis == .horizontal
         content.scrollTransition(.interactive, axis: axis) { view, phase in
             let amount = quiet ? 0.0 : phase.value
-            view.scaleEffect(1 - 0.055 * abs(amount))
+            return view.scaleEffect(1 - 0.055 * abs(amount))
                 .offset(x: horizontal ? -amount * 10 : 0, y: horizontal ? 0 : -amount * 12)
                 .opacity(1 - 0.21 * abs(amount))
         }

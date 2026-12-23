@@ -8,12 +8,30 @@ if ! command -v xcodebuild >/dev/null; then
 fi
 xcodebuild -version
 mkdir -p build
+log="$PWD/build/xcodebuild.log"
+summary="$PWD/build/build-errors.txt"
+rm -f "$summary"
+echo "Eclat revision: $(git rev-parse --short HEAD 2>/dev/null || echo 'source archive')"
 work="$(mktemp -d "$PWD/build/ipa.XXXXXXXX")"
 trap 'rm -rf "$work"' EXIT
 # Cloud sync is optional. This build uses the app's native Swift targets only.
-xcodebuild -project Koda.xcodeproj -scheme Koda -configuration Release \
+if xcodebuild -project Koda.xcodeproj -scheme Koda -configuration Release \
     -destination 'generic/platform=iOS' -derivedDataPath "$work/DerivedData" \
-    CODE_SIGNING_ALLOWED=NO CODE_SIGNING_REQUIRED=NO CODE_SIGN_IDENTITY="" build
+    CODE_SIGNING_ALLOWED=NO CODE_SIGNING_REQUIRED=NO CODE_SIGN_IDENTITY="" build 2>&1 | tee "$log"; then
+    :
+else
+    status=$?
+    # Preserve the pipeline status. An empty grep result must not hide xcodebuild's exit code.
+    {
+        echo "Xcode build failed (exit $status). First diagnostics:"
+        if grep -E -i -m 8 '(^|[[:space:]])(fatal )?error:|undefined symbols|ld: |command .* failed with' "$log"; then
+            echo "Full output: build/xcodebuild.log"
+        else
+            tail -n 40 "$log"
+        fi
+    } | tee "$summary" >&2
+    exit "$status"
+fi
 mkdir "$work/Payload"
 app="$work/Payload/Koda.app"
 cp -R "$work/DerivedData/Build/Products/Release-iphoneos/Koda.app" "$app"

@@ -10,3 +10,5 @@ workflows:
         script: bash Packaging/build-ipa.sh
     artifacts:
       - build/Eclat.ipa
+      - build/build-errors.txt
+      - build/xcodebuild.log
