@@ -2,7 +2,7 @@ name: Build
 
 on:
   push:
-    branches: [main, beta]
+    branches: [main, beta, design/monochrome-music]
   pull_request:
   workflow_dispatch:
 
@@ -101,6 +101,7 @@ jobs:
   # the queue's whole 15 minutes for a machine while the iPhone job had one. It still builds both
   # architectures, and the deployment target, not the runner, sets the oldest macOS the app runs on.
   mac:
+    if: github.ref != 'refs/heads/design/monochrome-music'
     runs-on: macos-latest
     timeout-minutes: 45
     steps:
