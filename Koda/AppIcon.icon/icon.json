@@ -1,13 +1,13 @@
 {
   "fill": {
-    "solid": "extended-srgb:0.07451,0.07451,0.07451,1.00000"
+    "solid": "extended-srgb:0.96471,0.98824,1.00000,1.00000"
   },
   "groups": [
     {
       "layers": [
         {
           "image-name": "Rim.svg",
-          "name": "Inset rim"
+          "name": "Ice gradient and inset rim"
         }
       ],
       "shadow": {

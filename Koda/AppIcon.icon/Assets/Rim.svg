@@ -1,11 +1,17 @@
 <svg xmlns="http://www.w3.org/2000/svg" width="1024" height="1024" viewBox="0 0 1024 1024">
   <defs>
+    <linearGradient id="ice" x1="0" y1="0" x2="0" y2="1">
+      <stop stop-color="#fdfefe"/>
+      <stop offset=".35" stop-color="#fafdfd"/>
+      <stop offset="1" stop-color="#e2f6ff"/>
+    </linearGradient>
     <linearGradient id="rim" x1="0" y1="0" x2="0" y2="1">
-      <stop stop-color="#383e48"/>
-      <stop offset=".46" stop-color="#272b31"/>
-      <stop offset="1" stop-color="#303640"/>
+      <stop stop-color="#eff1f2"/>
+      <stop offset=".46" stop-color="#dfeaf0"/>
+      <stop offset="1" stop-color="#bbd1dc"/>
     </linearGradient>
   </defs>
-  <path fill="none" stroke="#101114" stroke-width="10" d="M340 56H684C890 56 968 134 968 340V684C968 890 890 968 684 968H340C134 968 56 890 56 684V340C56 134 134 56 340 56Z"/>
-  <path fill="none" stroke="url(#rim)" stroke-width="5" d="M340 59H684C888 59 965 136 965 340V684C965 888 888 965 684 965H340C136 965 59 888 59 684V340C59 136 136 59 340 59Z"/>
+  <rect width="1024" height="1024" fill="url(#ice)"/>
+  <path fill="none" stroke="#ffffff" stroke-width="10" d="M340 56H684C890 56 968 134 968 340V684C968 890 890 968 684 968H340C134 968 56 890 56 684V340C56 134 134 56 340 56Z"/>
+  <path fill="none" stroke="url(#rim)" stroke-width="8" d="M340 59H684C888 59 965 136 965 340V684C965 888 888 965 684 965H340C136 965 59 888 59 684V340C59 136 136 59 340 59Z"/>
 </svg>
