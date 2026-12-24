@@ -1,8 +1,24 @@
 {
   "fill": {
-    "automatic-gradient": "extended-srgb:0.94000,0.97500,1.00000,1.00000"
+    "solid": "extended-srgb:0.07451,0.07451,0.07451,1.00000"
   },
   "groups": [
+    {
+      "layers": [
+        {
+          "image-name": "Rim.svg",
+          "name": "Inset rim"
+        }
+      ],
+      "shadow": {
+        "kind": "layer-color",
+        "opacity": 0
+      },
+      "translucency": {
+        "enabled": false,
+        "value": 0
+      }
+    },
     {
       "layers": [
         {
@@ -12,7 +28,10 @@
       ],
       "position": {
         "scale": 1.1,
-        "translation-in-points": [0, 0]
+        "translation-in-points": [
+          0,
+          0
+        ]
       },
       "shadow": {
         "kind": "layer-color",
