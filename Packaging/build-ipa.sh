@@ -7,6 +7,10 @@ if ! command -v xcodebuild >/dev/null; then
     exit 1
 fi
 xcodebuild -version
+if ! xcrun -sdk iphoneos metal --version >/dev/null 2>&1; then
+    echo "Metal Toolchain missing; downloading component..."
+    xcodebuild -downloadComponent MetalToolchain
+fi
 mkdir -p build
 log="$PWD/build/xcodebuild.log"
 summary="$PWD/build/build-errors.txt"
