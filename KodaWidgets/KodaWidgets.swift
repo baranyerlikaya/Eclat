@@ -26,25 +26,18 @@ struct KodaWidgets: WidgetBundle {
 
 // MARK: - Quick Play
 
-struct QuickPlayEntry: TimelineEntry {
-    let date: Date
-}
-
-struct QuickPlayProvider: TimelineProvider {
-    func placeholder(in context: Context) -> QuickPlayEntry { QuickPlayEntry(date: .now) }
-    func getSnapshot(in context: Context, completion: @escaping (QuickPlayEntry) -> Void) { completion(QuickPlayEntry(date: .now)) }
-    func getTimeline(in context: Context, completion: @escaping (Timeline<QuickPlayEntry>) -> Void) {
-        completion(Timeline(entries: [QuickPlayEntry(date: .now)], policy: .never))
-    }
-}
-
 struct QuickPlayWidget: Widget {
     var body: some WidgetConfiguration {
-        StaticConfiguration(kind: "QuickPlay", provider: QuickPlayProvider()) { _ in
-            QuickPlayView()
+        StaticConfiguration(kind: NowPlayingSnapshot.quickKind, provider: NowPlayingProvider()) { entry in
+            if entry.snapshot != nil {
+                NowPlayingWidgetView(entry: entry)
+            } else {
+                QuickPlayView()
+            }
         }
         .configurationDisplayName("Quick Play")
-        .description("Shuffle your personal picks, or play and pause, without opening Eclat.")
+        .description("Control the current song or shuffle personal picks when the queue is empty.")
+        .contentMarginsDisabled()
         .supportedFamilies(Self.families)
     }
 
@@ -62,12 +55,12 @@ struct QuickPlayView: View {
 
     var body: some View {
         switch family {
-        case .systemMedium: medium
+        case .systemMedium: medium.padding(14)
         #if os(iOS)
         case .accessoryCircular: circular
         case .accessoryRectangular: rectangular
         #endif
-        default: small
+        default: small.padding(14)
         }
     }
 

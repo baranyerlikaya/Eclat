@@ -120,6 +120,48 @@ struct DiscoveryCard: View {
     }
 }
 
+/// Reads the media clock directly. Buffering and pause leave the glow in place.
+private struct PreviewPosition: View {
+    let player: AVPlayer
+    let duration: Double
+    let jump: Int
+    let running: Bool
+    @Environment(\.accessibilityReduceMotion) private var reduced
+
+    var body: some View {
+        TimelineView(.animation(minimumInterval: 1.0 / 30, paused: !running)) { _ in
+            let time = player.currentTime().seconds
+            let progress = duration > 0 && time.isFinite ? min(1, max(0, time / duration)) : 0
+            GeometryReader { proxy in
+                let width = max(0, proxy.size.width - 8) * CGFloat(progress)
+                ZStack(alignment: .leading) {
+                    Capsule().fill(.white.opacity(0.22)).frame(height: 4)
+                    Capsule().fill(.white.opacity(0.88)).frame(width: width + 4, height: 4)
+                    Circle().fill(.white).frame(width: 8, height: 8)
+                        .shadow(color: .white.opacity(0.8), radius: 4)
+                        .keyframeAnimator(initialValue: 0.0, trigger: jump) { dot, amount in
+                            dot.overlay {
+                                Circle().fill(.white.opacity(reduced ? 0 : amount * 0.78))
+                                    .scaleEffect(3.2).blur(radius: 6)
+                            }
+                        } keyframes: { _ in
+                            LinearKeyframe(1.0, duration: 0.09)
+                            CubicKeyframe(0.0, duration: 0.36)
+                        }
+                        .offset(x: width)
+                }
+                .frame(maxHeight: .infinity)
+                .animation(reduced ? nil : .smooth(duration: 0.18), value: progress)
+            }
+            .accessibilityElement(children: .ignore)
+            .accessibilityLabel("Song position")
+            .accessibilityValue(Text(progress, format: .percent.precision(.fractionLength(0))))
+        }
+        .frame(height: 20)
+        .allowsHitTesting(false)
+    }
+}
+
 /// A separate, single-item player keeps excerpts out of the listening queue and history.
 private struct DiscoverySession: View {
     let songs: [Song]
@@ -131,7 +173,9 @@ private struct DiscoverySession: View {
     @State private var current: Song?
     @State private var remaining: [Song] = []
     @State private var audio = AVPlayer()
-    @State private var section = 0
+    @State private var excerptIndex = 0
+    @State private var duration = 0.0
+    @State private var jump = 0
     @State private var message = ""
     @State private var failed = false
     @State private var started = false
@@ -155,18 +199,14 @@ private struct DiscoverySession: View {
                             .transition(reduced ? .opacity : .scale(scale: 0.94).combined(with: .opacity))
                         Text(song.title).font(.title2.bold())
                         Text(song.artistLine).foregroundStyle(.secondary)
-                        HStack(spacing: 5) {
-                            ForEach(0..<3, id: \.self) { index in
-                                Capsule().fill(.white.opacity(index == section ? 1 : 0.24))
-                                    .frame(width: index == section ? 34 : 14, height: 4)
-                            }
+                        PreviewPosition(player: audio, duration: duration, jump: jump,
+                                        running: !paused && !failed && phase == .active)
+                            .frame(maxWidth: 320)
+                        if !message.isEmpty {
+                            Text(message).font(.subheadline).foregroundStyle(.secondary)
                         }
-                        .animation(reduced ? nil : .snappy(duration: 0.2), value: section)
-                        .accessibilityHidden(true)
-                        Text(paused && !failed ? "Paused" : message)
-                            .font(.subheadline).foregroundStyle(.secondary)
                         Button(failed ? "Retry" : paused ? "Resume" : "Pause") {
-                            stop()
+                            if failed { stop() } else { audio.pause() }
                             paused = failed ? false : !paused
                             revision += 1
                         }
@@ -218,11 +258,11 @@ private struct DiscoverySession: View {
             await preview(song)
         }
         .onChange(of: phase) { _, value in
-            if value != .active { paused = true; stop(); revision += 1 }
+            if value != .active { paused = true; audio.pause(); revision += 1 }
             else if current == nil, !remaining.isEmpty { advance() }
         }
         .onChange(of: app.player.wantsToPlay) { _, playing in
-            if playing { paused = true; stop(); revision += 1 }
+            if playing { paused = true; audio.pause(); revision += 1 }
         }
         .onChange(of: app.roster.activeID) { _, _ in stop(); dismiss() }
         .onDisappear { stop() }
@@ -250,7 +290,8 @@ private struct DiscoverySession: View {
         stop()
         paused = false
         failed = false
-        section = 0
+        excerptIndex = 0
+        duration = 0
         remaining = app.discoveryTaste.ranked(remaining)
         let next = remaining.isEmpty ? nil : remaining.removeFirst()
         if let next { viewed.insert(next.id) }
@@ -263,41 +304,73 @@ private struct DiscoverySession: View {
         audio.replaceCurrentItem(with: nil)
     }
 
+    private func prepare(_ song: Song) async throws {
+        message = "Preparing preview…"
+        let stream: ResolvedStream
+        if let file = app.downloads.store.previewStream(song.id) { stream = file }
+        else { stream = try await app.music.stream(for: song.id) }
+        try Task.checkCancellation()
+        let asset = AVURLAsset(url: stream.url, options: stream.url.isFileURL ? nil : [AVURLAssetHTTPUserAgentKey: stream.userAgent])
+        let measured = try await asset.load(.duration).seconds
+        let length = measured.isFinite && measured > 0 ? measured : (stream.duration ?? song.duration ?? 0)
+        try Task.checkCancellation()
+        let ranges = DiscoveryTaste.excerpts(duration: length)
+        guard !ranges.isEmpty else { throw MusicError.network }
+        let item = AVPlayerItem(asset: asset)
+        if let track = try await asset.loadTracks(withMediaType: .audio).first {
+            // AVFoundation applies the ramps on the audio clock, independent of render rate.
+            let mix = AVMutableAudioMix()
+            let params = AVMutableAudioMixInputParameters(track: track)
+            for range in ranges.sorted(by: { $0.lowerBound < $1.lowerBound }) {
+                let fade = min(0.12, (range.upperBound - range.lowerBound) / 3)
+                let start = CMTime(seconds: range.lowerBound, preferredTimescale: 600)
+                let end = CMTime(seconds: range.upperBound, preferredTimescale: 600)
+                let ramp = CMTime(seconds: fade, preferredTimescale: 600)
+                params.setVolumeRamp(fromStartVolume: 0, toEndVolume: 1, timeRange: CMTimeRange(start: start, duration: ramp))
+                params.setVolumeRamp(fromStartVolume: 1, toEndVolume: 0, timeRange: CMTimeRange(start: CMTimeSubtract(end, ramp), duration: ramp))
+            }
+            mix.inputParameters = [params]
+            item.audioMix = mix
+        }
+        try Task.checkCancellation()
+        duration = length
+        audio.replaceCurrentItem(with: item)
+    }
+
     private func preview(_ song: Song) async {
         do {
             failed = false
-            message = "Preparing preview…"
-            let stream: ResolvedStream
-            if let file = app.downloads.store.previewStream(song.id) { stream = file }
-            else { stream = try await app.music.stream(for: song.id) }
+            var resume = audio.currentItem != nil
+            if !resume { try await prepare(song) }
             try Task.checkCancellation()
-            let asset = AVURLAsset(url: stream.url, options: stream.url.isFileURL ? nil : [AVURLAssetHTTPUserAgentKey: stream.userAgent])
-            let measured = try await asset.load(.duration).seconds
-            let duration = stream.duration ?? song.duration ?? measured
-            try Task.checkCancellation()
-            guard duration.isFinite, duration > 0, duration < 86400 else { throw MusicError.network }
-            let item = AVPlayerItem(asset: asset)
-            audio.replaceCurrentItem(with: item)
-            var round = 0
+            guard let item = audio.currentItem else { return }
+            let ranges = DiscoveryTaste.excerpts(duration: duration)
+            guard !ranges.isEmpty else { throw MusicError.network }
             while !Task.isCancelled {
-                let range = DiscoveryTaste.excerpt(duration: duration, round: round)
+                let range = ranges[excerptIndex % ranges.count]
                 let start = CMTime(seconds: range.lowerBound, preferredTimescale: 600)
                 item.forwardPlaybackEndTime = CMTime(seconds: range.upperBound, preferredTimescale: 600)
-                let part = ["opening", "middle", "final section"][round % 3]
-                guard await audio.seek(to: start, toleranceBefore: .zero, toleranceAfter: .zero) else { throw MusicError.network }
-                try Task.checkCancellation()
-                guard audio.currentItem === item else { return }
-                section = round % 3
-                message = part.capitalized
-                audio.play()
-                for _ in 0..<200 {
-                    try await Task.sleep(for: .milliseconds(100))
+                if !resume || !range.contains(audio.currentTime().seconds) {
+                    guard await audio.seek(to: start, toleranceBefore: .zero, toleranceAfter: .zero) else { throw MusicError.network }
+                    try Task.checkCancellation()
+                    guard audio.currentItem === item else { return }
+                    jump += 1
+                }
+                resume = false
+                message = ""
+                audio.playImmediately(atRate: 1)
+                for tick in 0..<800 {
+                    try await Task.sleep(for: .milliseconds(25))
+                    guard audio.currentItem === item else { return }
+                    if tick == 12 && audio.rate == 0 && audio.currentTime().seconds < range.upperBound - 0.1 {
+                        audio.play()
+                    }
                     guard item.status != .failed else { throw MusicError.network }
-                    if audio.currentTime().seconds >= range.upperBound - 0.06 { break }
+                    if audio.currentTime().seconds >= range.upperBound - 0.008 { break }
                 }
                 audio.pause()
                 guard audio.currentTime().seconds >= range.upperBound - 0.2 else { throw MusicError.network }
-                round += 1
+                excerptIndex = (excerptIndex + 1) % ranges.count
             }
         } catch {
             guard !Task.isCancelled else { return }

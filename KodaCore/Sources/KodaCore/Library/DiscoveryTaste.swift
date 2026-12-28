@@ -39,11 +39,23 @@ public struct DiscoveryTaste: Codable, Equatable, Sendable {
             .sorted { score($0) > score($1) }
     }
 
-    public static func excerpt(duration: Double, round: Int) -> Range<Double> {
-        let length = duration.isFinite ? max(0, duration) : 0
-        let start = max(0, length - 5) * [0.15, 0.48, 0.76][max(0, round) % 3]
-        return start..<min(length, start + 5)
+    /// Listen to five seconds, skip ten. Shift subsequent passes to cover the gaps.
+    /// Each position belongs to exactly one excerpt before the cycle repeats.
+    public static func excerpts(duration: Double) -> [Range<Double>] {
+        guard duration.isFinite, duration > 0, duration < 86400 else { return [] }
+        var passes = Array(repeating: [Range<Double>](), count: 3)
+        var start = 0.0
+        var index = 0
+        while start < duration {
+            // Absorb a subsecond tail instead of playing it as an isolated click.
+            let end = duration - start < 6 ? duration : start + 5
+            passes[index % 3].append(start..<end)
+            start = end
+            index += 1
+        }
+        return passes.flatMap { $0 }
     }
+
 }
 
 /// Only sync the intent to keep a song. Removing a mark never deletes audio on a peer.

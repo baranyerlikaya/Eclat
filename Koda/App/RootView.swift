@@ -243,8 +243,7 @@ struct RootView: View {
             NowPlayingView(presentation: .dock)
                 .appEnvironment(model)
                 .environment(\.closeNowPlaying, { showsNowPlaying = false })
-                .clipShape(.rect(cornerRadius: 30, style: .continuous))
-                .padding(8)
+                .frame(maxWidth: .infinity, maxHeight: .infinity)
                 .inspectorColumnWidth(min: 320, ideal: min(456, max(328, windowWidth * 0.34)), max: 480)
         }
     }

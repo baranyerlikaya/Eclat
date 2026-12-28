@@ -124,22 +124,31 @@ final class WidgetBridge {
         nowWork?.cancel()
         nowWork = Task {
             var snapshot = snapshot
-            let songs = [song] + upcoming
-            if songs.contains(where: { covers[$0.id] == nil }) || palettes[song.id] == nil {
-                // What's known goes out at once; the covers follow.
-                await WidgetWriter.shared.write(Self.nowKinds) { [snapshot] in NowPlayingSnapshot.save(snapshot) }
-                for each in songs {
-                    guard !Task.isCancelled else { return }
-                    _ = await cover(for: each)
-                }
+            // Never hold up the current cover for any of the four queued downloads.
+            await WidgetWriter.shared.write(Self.nowKinds) { [snapshot] in NowPlayingSnapshot.save(snapshot) }
+            guard !Task.isCancelled else { return }
+            if snapshot.song.cover == nil || snapshot.colors == nil {
+                _ = await cover(for: song)
                 guard !Task.isCancelled else { return }
                 snapshot.song.cover = covers[song.id]
-                snapshot.upNext = upcoming.map(widgetSong)
                 snapshot.colors = palette(for: song.id)
-                nowWritten = snapshot
+                if nowWritten != snapshot {
+                    nowWritten = snapshot
+                    await WidgetWriter.shared.write(Self.nowKinds) { [snapshot] in NowPlayingSnapshot.save(snapshot) }
+                }
+            }
+            for each in upcoming where covers[each.id] == nil {
+                guard !Task.isCancelled else { return }
+                _ = await cover(for: each)
             }
             guard !Task.isCancelled else { return }
-            await WidgetWriter.shared.write(Self.nowKinds) { [snapshot] in NowPlayingSnapshot.save(snapshot) }
+            snapshot.upNext = upcoming.map(widgetSong)
+            if nowWritten != snapshot {
+                nowWritten = snapshot
+                await WidgetWriter.shared.write([NowPlayingSnapshot.widgetKind, NowPlayingSnapshot.queueKind]) {
+                    [snapshot] in NowPlayingSnapshot.save(snapshot)
+                }
+            }
             prune()
         }
     }
@@ -292,7 +301,7 @@ final class WidgetBridge {
 
     // MARK: Writing
 
-    private static let nowKinds = [NowPlayingSnapshot.widgetKind, NowPlayingSnapshot.queueKind]
+    private static let nowKinds = [NowPlayingSnapshot.widgetKind, NowPlayingSnapshot.quickKind, NowPlayingSnapshot.queueKind]
     private static let listeningKinds = [ListeningSnapshot.recentKind, ListeningSnapshot.listeningKind,
                                          ListeningSnapshot.replayKind, ListeningSnapshot.streakKind, ListeningSnapshot.artistKind]
 }

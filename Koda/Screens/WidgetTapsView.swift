@@ -8,7 +8,8 @@ struct WidgetTapsView: View {
     @State private var entries: [WidgetTaps.Entry] = []
     @Environment(AppModel.self) private var app
     @State private var hasFolder = SharedContainer.directory != nil
-    @State private var published: Date?
+    @State private var snapshot: NowPlayingSnapshot?
+    @State private var receipt: PlaybackRead?
     @State private var requested = false
 
     var body: some View {
@@ -19,8 +20,22 @@ struct WidgetTapsView: View {
                     requested = true
                     hasFolder = SharedContainer.directory != nil
                 }
-                if let published {
+                if let snapshot {
+                    LabeledContent("Published song", value: snapshot.song.title)
+                    let published = snapshot.date
                     LabeledContent("Last playback update", value: published.formatted(date: .abbreviated, time: .standard))
+                }
+                if let receipt {
+                    LabeledContent("Widget read", value: receipt.readAt.formatted(date: .abbreviated, time: .standard))
+                    if let snapshot {
+                        Text(receipt.snapshotDate == snapshot.date && receipt.songID == snapshot.song.id
+                             ? "The provider read the current playback update."
+                             : "Waiting for the provider to read the latest update.")
+                            .font(.footnote)
+                    }
+                } else if hasFolder {
+                    Text("No playback read confirmed yet. Add Now Playing or Quick Play to your Home Screen.")
+                        .font(.footnote)
                 }
                 if requested && hasFolder { Text("Refresh requested. iOS schedules the update.").font(.footnote) }
             }
@@ -59,7 +74,8 @@ struct WidgetTapsView: View {
         .task {
             while !Task.isCancelled {
                 hasFolder = SharedContainer.directory != nil
-                published = NowPlayingSnapshot.load()?.date
+                snapshot = NowPlayingSnapshot.load()
+                receipt = PlaybackRead.load()
                 entries = WidgetTaps.trace()
                 try? await Task.sleep(for: .seconds(2))
             }

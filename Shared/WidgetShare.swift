@@ -20,6 +20,24 @@ import SwiftUI
 nonisolated enum SharedContainer {
     static let group = "group.ivors.Koda"
 
+    // Some installers only put the renamed group on the containing app.
+    // Use the same order in both processes and let iOS verify membership.
+    static func candidates(host: [String], local: [String]) -> [String] {
+        var seen = Set<String>()
+        return (host + local + [group]).filter { name in
+            let matches = name == group || name.hasPrefix(group + ".")
+            let sole = (host.isEmpty ? local : host) == [name] && name.hasPrefix("group.")
+            return (matches || sole) && seen.insert(name).inserted
+        }
+    }
+
+    private static func groups(in bundle: Bundle) -> [String] {
+        let value = bundle.object(forInfoDictionaryKey: "ALTAppGroups")
+        if let list = value as? [String] { return list }
+        if let mapped = (value as? [String: String])?[group] { return [mapped] }
+        return []
+    }
+
     static var directory: URL? {
         #if os(macOS)
         guard let home = getpwuid(getuid())?.pointee.pw_dir else { return nil }
@@ -29,8 +47,10 @@ nonisolated enum SharedContainer {
         try? FileManager.default.createDirectory(at: folder, withIntermediateDirectories: true)
         return folder
         #else
-        let renamed = Bundle.main.object(forInfoDictionaryKey: "ALTAppGroups") as? [String] ?? []
-        for name in renamed.filter({ $0.hasPrefix(group) }) + [group] {
+        let main = Bundle.main
+        let parent = main.bundleURL.deletingLastPathComponent().deletingLastPathComponent()
+        let host = main.bundleURL.pathExtension == "appex" ? Bundle(url: parent) : main
+        for name in candidates(host: host.map { groups(in: $0) } ?? [], local: groups(in: main)) {
             guard let container = FileManager.default.containerURL(forSecurityApplicationGroupIdentifier: name) else { continue }
             let folder = container.appending(path: "Widgets")
             do {
@@ -108,6 +128,7 @@ nonisolated struct NowPlayingSnapshot: Codable, Equatable, Sendable {
 
     static let widgetKind = "NowPlaying"
     static let queueKind = "UpNext"
+    static let quickKind = "QuickPlay"
     static let fileName = "now-playing.json"
 
     /// Where the song is at `moment`, going by when this was written.
@@ -119,6 +140,21 @@ nonisolated struct NowPlayingSnapshot: Codable, Equatable, Sendable {
     static func load() -> NowPlayingSnapshot? { SharedContainer.load(Self.self, from: fileName) }
     /// Nil clears it: nothing is playing.
     static func save(_ snapshot: NowPlayingSnapshot?) { SharedContainer.save(snapshot, to: fileName) }
+}
+
+/// Provider acknowledgement, distinct from the app's own successful write.
+nonisolated struct PlaybackRead: Codable, Equatable, Sendable {
+    let songID: String?
+    let snapshotDate: Date?
+    let readAt: Date
+    static let fileName = "playback-read.json"
+
+    static func load() -> Self? { SharedContainer.load(Self.self, from: fileName) }
+    static func record(_ snapshot: NowPlayingSnapshot?) {
+        #if os(iOS)
+        SharedContainer.save(Self(songID: snapshot?.song.id, snapshotDate: snapshot?.date, readAt: .now), to: fileName)
+        #endif
+    }
 }
 
 /// The listener's recent songs and listening, for the Recently Played and Listening widgets.

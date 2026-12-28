@@ -13,7 +13,7 @@ struct Highlights: WidgetBundle {
 
 struct UpNextWidget: Widget {
     var body: some WidgetConfiguration {
-        StaticConfiguration(kind: NowPlayingSnapshot.queueKind, provider: NowPlayingProvider()) { entry in
+        StaticConfiguration(kind: NowPlayingSnapshot.queueKind, provider: NowPlayingProvider(recordsPlaybackRead: false)) { entry in
             VStack(alignment: .leading, spacing: 8) {
                 WidgetEyebrow(title: "Up Next", systemImage: "text.line.first.and.arrowtriangle.forward")
                 if let songs = entry.snapshot?.upNext, !songs.isEmpty {

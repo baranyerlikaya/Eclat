@@ -54,7 +54,8 @@ struct NowPlayingView: View {
         ZStack {
             MeshBackground(palette: paletteModel.palette, subdued: hasSquareArt || showsMotionArt,
                            reading: panel != .artwork,
-                           sideVideo: showsMotionArt && isWide && panel != .artwork)
+                           sideVideo: showsMotionArt && isWide && panel != .artwork,
+                           fillsDock: presentation == .dock)
                 .task(id: player.current?.artwork) { await paletteModel.load(player.current?.artwork) }
             if !reduceMotion, isWide, player.current != nil {
                 SideMotionArt(song: player.current, isPlaying: player.wantsToPlay,
@@ -187,11 +188,11 @@ struct NowPlayingView: View {
                 if size.height >= 600 { VolumeSlider().frame(height: 34) }
                 bottomBar
             }
-            .padding(14)
-            .glassEffect(.regular, in: .rect(cornerRadius: 26))
+            .padding(.top, compact ? 2 : 8)
+            .padding(.bottom, compact ? 4 : 12)
         }
-        .padding(.horizontal, 16)
-        .padding(.bottom, 16)
+        .padding(.horizontal, min(28, max(18, size.width * 0.058)))
+        .padding(.bottom, 12)
         .overlay { if player.current != nil { floatingArtwork } }
     }
 
@@ -576,6 +577,7 @@ struct MeshBackground: View {
     let subdued: Bool
     let reading: Bool
     let sideVideo: Bool
+    var fillsDock = false
     @Environment(\.accessibilityReduceMotion) private var reduceMotion
     @Environment(\.lightClock) private var clock
     @Environment(\.playerLowPower) private var lowPower
@@ -617,11 +619,20 @@ struct MeshBackground: View {
                                        startRadius: 0, endRadius: 560)
                     }
             }
-            LinearGradient(colors: [.black.opacity(0.18), .clear, .black.opacity(0.58)],
-                           startPoint: .top, endPoint: .bottom)
-            LinearGradient(colors: [.black.opacity(reading ? 0.28 : 0.22),
-                                    .black.opacity(reading ? 0.56 : 0.22)],
-                           startPoint: .leading, endPoint: .trailing)
+            if fillsDock {
+                // Carry the cover's edge colours into the title and transport without a second panel.
+                LinearGradient(colors: [palette.lights[2].opacity(0.22), .clear,
+                                        palette.lights[1].opacity(0.32), colors[7].opacity(0.55)],
+                               startPoint: .topLeading, endPoint: .bottomTrailing)
+                LinearGradient(colors: [.black.opacity(0.23), .clear, .black.opacity(reading ? 0.55 : 0.32)],
+                               startPoint: .top, endPoint: .bottom)
+            } else {
+                LinearGradient(colors: [.black.opacity(0.18), .clear, .black.opacity(0.58)],
+                               startPoint: .top, endPoint: .bottom)
+                LinearGradient(colors: [.black.opacity(reading ? 0.28 : 0.22),
+                                        .black.opacity(reading ? 0.56 : 0.22)],
+                               startPoint: .leading, endPoint: .trailing)
+            }
         }
         .ignoresSafeArea()
         .allowsHitTesting(false)

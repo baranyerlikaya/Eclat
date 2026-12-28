@@ -37,18 +37,30 @@ struct DiscoveryTests {
         #expect(Set(first.songs) == Set([b, c]))
     }
 
-    @Test func excerptBoundsAndCycle() {
-        let first = DiscoveryTaste.excerpt(duration: 180, round: 0)
-        #expect(first == DiscoveryTaste.excerpt(duration: 180, round: 3))
-        #expect(first != DiscoveryTaste.excerpt(duration: 180, round: 1))
-        for length in [0.0, 2, 5, 61, 229] {
-            for round in 0...8 {
-                let part = DiscoveryTaste.excerpt(duration: length, round: round)
-                #expect(part.lowerBound >= 0 && part.upperBound <= length)
-                #expect(abs(part.upperBound - part.lowerBound - min(length, 5)) < 0.001)
+    @Test func previewTraversesEveryPart() {
+        let ranges = DiscoveryTaste.excerpts(duration: 180)
+        #expect(ranges.count == 36)
+        #expect(Array(ranges.prefix(4)) == [0..<5, 15..<20, 30..<35, 45..<50])
+        #expect(ranges[12] == 5..<10)
+        #expect(ranges[24] == 10..<15)
+        #expect(ranges.last == 175..<180)
+        for length in [0.5, 2, 5, 5.3, 11, 16.2, 61, 229, 241.7] {
+            let ordered = DiscoveryTaste.excerpts(duration: length).sorted { $0.lowerBound < $1.lowerBound }
+            #expect(ordered.first?.lowerBound == 0)
+            #expect(ordered.last?.upperBound == length)
+            for (left, right) in zip(ordered, ordered.dropFirst()) {
+                #expect(left.upperBound == right.lowerBound)
+                #expect(left.upperBound - left.lowerBound == 5)
             }
         }
     }
+
+    @Test func invalidDurationsHaveNoPreview() {
+        for value in [0.0, -1, .nan, .infinity, 86400] {
+            #expect(DiscoveryTaste.excerpts(duration: value).isEmpty)
+        }
+    }
+
 }
 
 struct OfflinePersistenceTests {

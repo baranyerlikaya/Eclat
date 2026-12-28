@@ -14,6 +14,8 @@ struct NowPlayingEntry: TimelineEntry {
 }
 
 struct NowPlayingProvider: TimelineProvider {
+    var recordsPlaybackRead = true
+
     func placeholder(in context: Context) -> NowPlayingEntry { NowPlayingEntry(date: .now, snapshot: .preview) }
 
     func getSnapshot(in context: Context, completion: @escaping (NowPlayingEntry) -> Void) {
@@ -22,6 +24,7 @@ struct NowPlayingProvider: TimelineProvider {
 
     func getTimeline(in context: Context, completion: @escaping (Timeline<NowPlayingEntry>) -> Void) {
         let now = NowPlayingEntry(date: .now, snapshot: NowPlayingSnapshot.load())
+        if recordsPlaybackRead && !context.isPreview { PlaybackRead.record(now.snapshot) }
         var entries = [now]
         // The app says when anything changes. If it was closed mid-song it can't, so half a
         // minute past the song's end the widget stops claiming it's playing.
@@ -37,8 +40,14 @@ struct NowPlayingProvider: TimelineProvider {
             }
         }
         // A missed push must not leave the widget stuck until the next track.
-        let retry = min(entries.last?.date.addingTimeInterval(900) ?? now.date.addingTimeInterval(900),
-                        now.date.addingTimeInterval(1800))
+        let interval: TimeInterval
+        if let snapshot = now.snapshot, snapshot.isPlaying, snapshot.duration > 0 {
+            let remaining = snapshot.duration - snapshot.position(at: now.date)
+            interval = min(900, max(300, remaining + 2))
+        } else {
+            interval = now.snapshot == nil ? 300 : 900
+        }
+        let retry = now.date.addingTimeInterval(interval)
         completion(Timeline(entries: entries, policy: .after(retry)))
     }
 }
@@ -205,8 +214,8 @@ struct NowPlayingWidgetView: View {
                     .frame(width: 44, height: 44)
                     .background(.white, in: .circle)
                 Spacer(minLength: 8)
-                Text("Nothing Playing")
-                    .font(.headline.weight(.bold))
+                Text(SharedContainer.directory == nil ? "Storage unavailable" : "Nothing Playing")
+                    .font(.headline.weight(.bold)).lineLimit(2).minimumScaleFactor(0.72)
                 Label("Shuffle Personal Picks", systemImage: "shuffle")
                     .font(.caption.weight(.semibold))
                     .foregroundStyle(.white.opacity(0.75))
