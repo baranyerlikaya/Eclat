@@ -420,7 +420,7 @@ extension SchemaAudioItem {
                 return items
             case .unspecified:
                 // "Play some music": the listener's own liked songs.
-                return app.library.liked.prefix(50).map { .song(SchemaSongEntity($0)) }
+                return app.personalPicks.prefix(50).map { .song(SchemaSongEntity($0)) }
             default:
                 return []
             }
@@ -440,16 +440,12 @@ struct SchemaUpdateAffinityIntent {
     func perform() async throws -> some IntentResult & ProvidesDialog {
         guard case .song(let entity) = target else { throw AppIntentError(wrapping: SchemaIntentError.songsOnly) }
         let song = IntentSongs.known(app)[entity.id] ?? entity.song
-        let liked = app.library.isLiked(song)
         switch affinityState {
-        case .like:
-            if !liked { app.library.toggleLike(song) }
-            return .result(dialog: "Liked \(song.title).")
-        case .dislike, .unset:
-            // Koda has likes only; a dislike takes the like away.
-            if liked { app.library.toggleLike(song) }
-            return .result(dialog: "Removed \(song.title) from your liked songs.")
+        case .like: app.discoveryTaste.record(.like, for: song)
+        case .dislike: app.discoveryTaste.record(.dislike, for: song)
+        case .unset: app.discoveryTaste.record(.unsure, for: song)
         }
+        return .result(dialog: "Updated your recommendations.")
     }
 }
 

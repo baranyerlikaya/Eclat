@@ -13,11 +13,6 @@ struct RootView: View {
     @State private var subscriptionsPath: [Route] = []
     @State private var watchedPath: [Route] = []
     @State private var videoSearchPath: [Route] = []
-    @Namespace private var playerTransition
-    /// Now Playing's presentation, owned here rather than bound to the model: when the cover's
-    /// binding comes from an @Observable model, the zoom out of the tab bar accessory finds no
-    /// source view and falls back to a plain slide up (FB20772137, iOS 26.1 on). The model's
-    /// `isNowPlayingPresented` mirrors it, for opening and closing from elsewhere.
     @State private var showsNowPlaying = false
     /// A recap's story asked for from outside a page (its notification, Siri); owned here for the
     /// same reason as Now Playing's, and mirrored from `AppModel.recapStory`.
@@ -82,7 +77,6 @@ struct RootView: View {
             }
         } else {
             MiniPlayer { showsNowPlaying = true }
-                .matchedTransitionSource(id: "player", in: playerTransition)
         }
     }
 
@@ -198,8 +192,15 @@ struct RootView: View {
         model.selectedTab = tab
     }
 
+    @State private var windowWidth: CGFloat = 0
+    @State private var sidebarVisibility: NavigationSplitViewVisibility = .automatic
+    @State private var previousVisibility: NavigationSplitViewVisibility?
+    private var dockPlayer: Bool {
+        widthClass == .regular && windowWidth >= 740 && model.settings.mode == .music
+    }
+
     private var wideMusic: some View {
-        NavigationSplitView {
+        NavigationSplitView(columnVisibility: $sidebarVisibility) {
             MusicSidebar(libraryPath: $libraryPath, select: selectTab)
                 .id(model.roster.activeID)
                 .navigationSplitViewColumnWidth(min: 230, ideal: 270, max: 340)
@@ -214,7 +215,7 @@ struct RootView: View {
                 }
             }
             .safeAreaInset(edge: .bottom) {
-                if hasAccessory {
+                if hasAccessory && !(dockPlayer && showsNowPlaying) {
                     accessory
                         .padding(.horizontal, 10)
                         .frame(maxWidth: 660, minHeight: 58)
@@ -225,6 +226,23 @@ struct RootView: View {
             }
         }
         .navigationSplitViewStyle(.balanced)
+        .onChange(of: dockPlayer && showsNowPlaying && windowWidth < 1060, initial: true) { _, needsSpace in
+            if needsSpace {
+                if previousVisibility == nil { previousVisibility = sidebarVisibility }
+                sidebarVisibility = .detailOnly
+            } else if let previousVisibility {
+                sidebarVisibility = previousVisibility
+                self.previousVisibility = nil
+            }
+        }
+        .inspector(isPresented: Binding(get: { dockPlayer && showsNowPlaying }, set: {
+            if dockPlayer { showsNowPlaying = $0 }
+        })) {
+            NowPlayingView()
+                .appEnvironment(model)
+                .environment(\.closeNowPlaying, { showsNowPlaying = false })
+                .inspectorColumnWidth(min: 320, ideal: 368, max: 440)
+        }
     }
 
     private var phone: some View {
@@ -247,10 +265,15 @@ struct RootView: View {
         .onChange(of: model.settings.mode) { _, mode in
             if model.selectedTab.mode != mode { model.selectedTab = available(mode == .music ? .home : .videos) }
         }
-        .fullScreenCover(isPresented: $showsNowPlaying) {
+        .onGeometryChange(for: CGFloat.self) { $0.size.width } action: { windowWidth = $0 }
+        .sheet(isPresented: Binding(get: { !dockPlayer && showsNowPlaying }, set: {
+            if !dockPlayer { showsNowPlaying = $0 }
+        })) {
             NowPlayingView()
                 .appEnvironment(model)
-                .navigationTransition(.zoom(sourceID: "player", in: playerTransition))
+                .presentationSizing(.page)
+                .presentationContentInteraction(.resizes)
+                .presentationDragIndicator(.hidden)
         }
         .onChange(of: model.isNowPlayingPresented) { _, shown in showsNowPlaying = shown }
         .onChange(of: showsNowPlaying) { _, shown in model.isNowPlayingPresented = shown }

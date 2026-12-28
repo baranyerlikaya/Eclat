@@ -45,6 +45,17 @@ final class WidgetBridge {
         observeListening()
     }
 
+    // Recover after a missed WidgetKit reload or temporary loss of the shared folder.
+    func refresh() {
+        guard let folder = SharedContainer.covers else { return }
+        try? FileManager.default.createDirectory(at: folder, withIntermediateDirectories: true)
+        covers = covers.filter { FileManager.default.fileExists(atPath: folder.appending(path: $0.value).path) }
+        nowWritten = nil
+        listeningWritten = nil
+        publishNowPlaying()
+        publishListening(now: true)
+    }
+
     // MARK: Observation
 
     private func observePlayer() {
@@ -82,13 +93,17 @@ final class WidgetBridge {
 
     // MARK: Now Playing
 
+    private static func time(_ value: TimeInterval) -> TimeInterval {
+        value.isFinite ? max(0, value) : 0
+    }
+
     private func publishNowPlaying() {
         guard let song = player.current else {
-            guard nowWritten != nil else { return }
+            guard nowWritten != nil || NowPlayingSnapshot.load() != nil else { return }
             nowWritten = nil
             nowWork?.cancel()
             nowWork = Task {
-                await Self.write(Self.nowKinds) { NowPlayingSnapshot.save(nil) }
+                await WidgetWriter.shared.write(Self.nowKinds) { NowPlayingSnapshot.save(nil) }
                 prune()
             }
             return
@@ -96,8 +111,8 @@ final class WidgetBridge {
         let now = Date()
         let upcoming = player.upcoming.prefix(4).map(\.song)
         let snapshot = NowPlayingSnapshot(
-            song: widgetSong(song), isPlaying: player.wantsToPlay, position: player.position(at: now), date: now,
-            duration: song.duration ?? player.duration, colors: palettes[song.id], upNext: upcoming.map(widgetSong))
+            song: widgetSong(song), isPlaying: player.wantsToPlay, position: Self.time(player.position(at: now)), date: now,
+            duration: Self.time(song.duration ?? player.duration), colors: palettes[song.id], upNext: upcoming.map(widgetSong))
         // The widget's bar runs by itself, so the clock ticking on is no news; a seek is.
         if let written = nowWritten {
             var same = snapshot
@@ -112,8 +127,11 @@ final class WidgetBridge {
             let songs = [song] + upcoming
             if songs.contains(where: { covers[$0.id] == nil }) || palettes[song.id] == nil {
                 // What's known goes out at once; the covers follow.
-                await Self.write(Self.nowKinds) { [snapshot] in NowPlayingSnapshot.save(snapshot) }
-                for each in songs { _ = await cover(for: each) }
+                await WidgetWriter.shared.write(Self.nowKinds) { [snapshot] in NowPlayingSnapshot.save(snapshot) }
+                for each in songs {
+                    guard !Task.isCancelled else { return }
+                    _ = await cover(for: each)
+                }
                 guard !Task.isCancelled else { return }
                 snapshot.song.cover = covers[song.id]
                 snapshot.upNext = upcoming.map(widgetSong)
@@ -121,7 +139,7 @@ final class WidgetBridge {
                 nowWritten = snapshot
             }
             guard !Task.isCancelled else { return }
-            await Self.write(Self.nowKinds) { [snapshot] in NowPlayingSnapshot.save(snapshot) }
+            await WidgetWriter.shared.write(Self.nowKinds) { [snapshot] in NowPlayingSnapshot.save(snapshot) }
             prune()
         }
     }
@@ -151,15 +169,18 @@ final class WidgetBridge {
         listeningWork = Task {
             var snapshot = snapshot
             if recent.contains(where: { covers[$0.id] == nil }) || (recent.first.map { palettes[$0.id] == nil } ?? false) {
-                await Self.write(Self.listeningKinds) { [snapshot] in ListeningSnapshot.save(snapshot) }
-                for song in recent { _ = await cover(for: song) }
+                await WidgetWriter.shared.write(Self.listeningKinds) { [snapshot] in ListeningSnapshot.save(snapshot) }
+                for song in recent {
+                    guard !Task.isCancelled else { return }
+                    _ = await cover(for: song)
+                }
                 guard !Task.isCancelled else { return }
                 snapshot.recent = recent.map(widgetSong)
                 snapshot.recentColors = recent.first.flatMap { palette(for: $0.id) }
                 listeningWritten = snapshot
             }
             guard !Task.isCancelled else { return }
-            await Self.write(Self.listeningKinds) { [snapshot] in ListeningSnapshot.save(snapshot) }
+            await WidgetWriter.shared.write(Self.listeningKinds) { [snapshot] in ListeningSnapshot.save(snapshot) }
             prune()
         }
     }
@@ -271,14 +292,18 @@ final class WidgetBridge {
 
     // MARK: Writing
 
-    private static let nowKinds = [NowPlayingSnapshot.widgetKind]
-    private static let listeningKinds = [ListeningSnapshot.recentKind, ListeningSnapshot.listeningKind]
+    private static let nowKinds = [NowPlayingSnapshot.widgetKind, NowPlayingSnapshot.queueKind]
+    private static let listeningKinds = [ListeningSnapshot.recentKind, ListeningSnapshot.listeningKind,
+                                         ListeningSnapshot.replayKind, ListeningSnapshot.streakKind, ListeningSnapshot.artistKind]
+}
 
-    /// Writes off the main thread, then asks the widgets that read it to read again.
-    private static func write(_ kinds: [String], _ save: @escaping @Sendable () -> Void) async {
-        await Task.detached(priority: .utility) {
-            save()
-            for kind in kinds { WidgetCenter.shared.reloadTimelines(ofKind: kind) }
-        }.value
+/// Serialize writes so a cancelled task can never overwrite a newer track.
+private actor WidgetWriter {
+    static let shared = WidgetWriter()
+
+    func write(_ kinds: [String], _ save: @Sendable () -> Void) {
+        guard !Task.isCancelled else { return }
+        save()
+        for kind in kinds { WidgetCenter.shared.reloadTimelines(ofKind: kind) }
     }
 }

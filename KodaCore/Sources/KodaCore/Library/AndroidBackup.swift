@@ -1,6 +1,6 @@
 import Foundation
 
-/// What Koda can take from a Koda for Android backup: liked songs, the listening history,
+/// What Koda can take from a Android backup: liked songs, the listening history,
 /// searches, the playlists made on the phone and the albums and playlists saved there.
 ///
 /// The Android file is a zip (`manifest.json`, `profile-data.json` keyed by profile,
@@ -31,8 +31,8 @@ public struct AndroidBackup: Sendable {
 
         public var errorDescription: String? {
             switch self {
-            case .notABackup: "This file isn't a Koda for Android backup."
-            case .newerVersion: "This backup was made by a newer Koda for Android than Koda here can read."
+            case .notABackup: "This file isn't an Android backup."
+            case .newerVersion: "This Android backup requires a newer version of Éclat."
             }
         }
     }

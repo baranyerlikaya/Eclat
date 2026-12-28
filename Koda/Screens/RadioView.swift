@@ -98,7 +98,7 @@ struct RadioView: View {
                 }
             }
             if library.liked.count >= 5 {
-                StationCard(id: "liked", title: "Liked Songs Station", subtitle: "From the songs you love", stations: stations) {
+                StationCard(id: "liked", title: "Personal Station", subtitle: "From the songs you love", stations: stations) {
                     PlaylistMosaic(songs: library.liked, size: $0)
                 } seeds: { [library] in
                     Array(library.liked.shuffled().prefix(4))
@@ -181,11 +181,11 @@ private struct OfflineRadio: View {
             SectionHeader(title: "Offline Radio", strapline: "On this device")
             if pool.all.isEmpty {
                 ContentUnavailableView("No offline music", systemImage: "arrow.down.circle",
-                    description: Text("Download songs or turn on Auto-download liked songs in Settings → Storage when you’re connected."))
+                    description: Text("Download songs or turn on Auto-download YouTube Music likes in Settings → Storage when you’re connected."))
             } else {
                 station("Your station", songs: pool.all)
                 if !pool.favorites.isEmpty {
-                    station("Liked songs", songs: pool.favorites)
+                    station("From your account", songs: pool.favorites)
                 }
                 ForEach(pool.artists) { artist in
                     station(artist.name, songs: artist.songs)

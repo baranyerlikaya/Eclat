@@ -14,6 +14,7 @@ public final class AudioStore: @unchecked Sendable {
         public var song: Song?
         public var contentLength: Int64?
         public var itag: Int?
+        public var isOpus = false
         public var duration: TimeInterval?
         public var loudnessDb: Double?
         public var ranges = ByteRanges()
@@ -38,6 +39,7 @@ public final class AudioStore: @unchecked Sendable {
             videoId = try c.decode(String.self, forKey: .videoId)
             song = try c.decodeIfPresent(Song.self, forKey: .song)
             contentLength = try c.decodeIfPresent(Int64.self, forKey: .contentLength)
+            isOpus = try c.decodeIfPresent(Bool.self, forKey: .isOpus) ?? false
             itag = try c.decodeIfPresent(Int.self, forKey: .itag)
             duration = try c.decodeIfPresent(TimeInterval.self, forKey: .duration)
             loudnessDb = try c.decodeIfPresent(Double.self, forKey: .loudnessDb)
@@ -68,7 +70,7 @@ public final class AudioStore: @unchecked Sendable {
            let saved = try? JSONDecoder().decode([Entry].self, from: data) {
             // A file that went missing holds nothing, whatever the index says.
             for var entry in saved {
-                if !FileManager.default.fileExists(atPath: fileURL(entry.videoId).path) { entry.ranges = ByteRanges() }
+                if !FileManager.default.fileExists(atPath: fileURL(entry).path) { entry.ranges = ByteRanges() }
                 entries[entry.videoId] = entry
             }
         }
@@ -102,7 +104,38 @@ public final class AudioStore: @unchecked Sendable {
         }
     }
 
-    func fileURL(_ videoId: String) -> URL { directory.appending(path: "\(videoId).m4a") }
+    func fileURL(_ videoId: String) -> URL {
+        lock.withLock { entries[videoId].map(fileURL) ?? directory.appending(path: "\(videoId).m4a") }
+    }
+
+    private func fileURL(_ entry: Entry) -> URL {
+        directory.appending(path: entry.videoId + (entry.isOpus ? ".caf" : ".m4a"))
+    }
+
+    /// Publish a validated file in one move. A concurrent AAC loader must keep its own bytes.
+    func installOpus(_ url: URL, length: Int64, stream: ResolvedStream) throws -> Bool {
+        let id = stream.videoId
+        let installed = try lock.withLock {
+            guard var entry = entries[id], entry.isDownload, inUse[id] == 1, !Task.isCancelled else { return false }
+            var next = entry
+            next.isOpus = true
+            next.contentLength = length
+            next.itag = stream.itag
+            next.duration = stream.duration
+            next.loudnessDb = stream.loudnessDb
+            next.ranges = ByteRanges()
+            next.ranges.insert(0..<length)
+            let target = fileURL(next)
+            guard !entry.isOpus else { return entry.isComplete }
+            try? FileManager.default.removeItem(at: target)
+            try FileManager.default.moveItem(at: url, to: target)
+            discardBytes(&entry)
+            entries[id] = next
+            return true
+        }
+        if installed { scheduleSave() }
+        return installed
+    }
 
     /// The song as a stream from its file, when every byte of it is here.
     func completeStream(_ videoId: String) -> ResolvedStream? {
@@ -125,9 +158,9 @@ public final class AudioStore: @unchecked Sendable {
     }
 
     private func fileStream(_ entry: Entry) -> ResolvedStream {
-        ResolvedStream(videoId: entry.videoId, url: fileURL(entry.videoId), userAgent: "", itag: entry.itag ?? 0,
+        ResolvedStream(videoId: entry.videoId, url: fileURL(entry), userAgent: "", itag: entry.itag ?? 0,
                        contentLength: entry.contentLength, duration: entry.duration,
-                       loudnessDb: entry.loudnessDb, expiresAt: nil)
+                       loudnessDb: entry.loudnessDb, expiresAt: nil, isOpus: entry.isOpus)
     }
 
     func contiguousLength(_ videoId: String, from offset: Int64) -> Int64 {
@@ -164,7 +197,7 @@ public final class AudioStore: @unchecked Sendable {
     func prepare(_ stream: ResolvedStream, song: Song?) {
         lock.withLock {
             var entry = entries[stream.videoId] ?? Entry(videoId: stream.videoId, song: song, at: Date())
-            if let length = stream.contentLength, entry.contentLength != nil, entry.contentLength != length {
+            if entry.isOpus || (stream.contentLength != nil && entry.contentLength != nil && entry.contentLength != stream.contentLength) {
                 discardBytes(&entry)
             }
             if let song { entry.song = song }
@@ -284,7 +317,8 @@ public final class AudioStore: @unchecked Sendable {
     /// Called with the lock held.
     private func openHandle(_ videoId: String) -> FileHandle? {
         if let handle = handles[videoId] { return handle }
-        let url = fileURL(videoId)
+        guard let entry = entries[videoId] else { return nil }
+        let url = fileURL(entry)
         if !FileManager.default.fileExists(atPath: url.path) {
             FileManager.default.createFile(atPath: url.path, contents: nil)
         }
@@ -297,15 +331,16 @@ public final class AudioStore: @unchecked Sendable {
     private func discardBytes(_ entry: inout Entry) {
         try? handles[entry.videoId]?.close()
         handles[entry.videoId] = nil
-        try? FileManager.default.removeItem(at: fileURL(entry.videoId))
+        try? FileManager.default.removeItem(at: fileURL(entry))
         entry.ranges = ByteRanges()
+        entry.isOpus = false
     }
 
     /// Called with the lock held.
     private func removeFile(_ videoId: String) {
         try? handles[videoId]?.close()
         handles[videoId] = nil
-        try? FileManager.default.removeItem(at: fileURL(videoId))
+        if let entry = entries[videoId] { try? FileManager.default.removeItem(at: fileURL(entry)) }
         entries[videoId] = nil
     }
 

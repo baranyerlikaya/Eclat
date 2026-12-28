@@ -20,7 +20,7 @@ import SwiftUI
 nonisolated enum SharedContainer {
     static let group = "group.ivors.Koda"
 
-    static let directory: URL? = {
+    static var directory: URL? {
         #if os(macOS)
         guard let home = getpwuid(getuid())?.pointee.pw_dir else { return nil }
         let folder = URL(fileURLWithPath: String(cString: home), isDirectory: true)
@@ -33,12 +33,14 @@ nonisolated enum SharedContainer {
         for name in renamed.filter({ $0.hasPrefix(group) }) + [group] {
             guard let container = FileManager.default.containerURL(forSecurityApplicationGroupIdentifier: name) else { continue }
             let folder = container.appending(path: "Widgets")
-            try? FileManager.default.createDirectory(at: folder, withIntermediateDirectories: true)
-            return folder
+            do {
+                try FileManager.default.createDirectory(at: folder, withIntermediateDirectories: true)
+                return folder
+            } catch { continue }
         }
         return nil
         #endif
-    }()
+    }
 
     /// Covers live in a folder of their own, one file per song (`<songId>.jpg`).
     static var covers: URL? { directory?.appending(path: "covers", directoryHint: .isDirectory) }
@@ -56,10 +58,12 @@ nonisolated enum SharedContainer {
     /// Nil removes the file.
     static func save<T: Encodable>(_ value: T?, to fileName: String) {
         guard let file = directory?.appending(path: fileName) else { return }
-        guard let value, let data = try? JSONEncoder().encode(value) else {
+        guard let value else {
             try? FileManager.default.removeItem(at: file)
             return
         }
+        // Keep the last valid entry if a player reports a transient non-finite time.
+        guard let data = try? JSONEncoder().encode(value) else { return }
         try? data.write(to: file, options: .atomic)
     }
 }
@@ -103,6 +107,7 @@ nonisolated struct NowPlayingSnapshot: Codable, Equatable, Sendable {
     var upNext: [WidgetSong]
 
     static let widgetKind = "NowPlaying"
+    static let queueKind = "UpNext"
     static let fileName = "now-playing.json"
 
     /// Where the song is at `moment`, going by when this was written.
@@ -132,6 +137,9 @@ nonisolated struct ListeningSnapshot: Codable, Equatable, Sendable {
     var topArtistPlays: Int
 
     static let recentKind = "RecentlyPlayed"
+    static let replayKind = "Replay"
+    static let streakKind = "Streak"
+    static let artistKind = "TopArtist"
     static let listeningKind = "Listening"
     static let fileName = "listening.json"
 

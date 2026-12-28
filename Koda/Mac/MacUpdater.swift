@@ -48,7 +48,7 @@ extension UpdateCenter {
         let folder = FileManager.default.temporaryDirectory.appending(path: "KodaUpdate-\(UUID().uuidString)", directoryHint: .isDirectory)
         do {
             try FileManager.default.createDirectory(at: folder, withIntermediateDirectories: true)
-            let file = try await DiskImageDownload.fetch(dmg.url, to: folder.appending(path: "Koda.dmg")) { [weak self] received, total in
+            let file = try await DiskImageDownload.fetch(dmg.url, to: folder.appending(path: "Eclat.dmg")) { [weak self] received, total in
                 Task { @MainActor in
                     guard let self, case .downloading = self.phase else { return }
                     self.phase = .downloading(release, received: received, total: total ?? (dmg.size > 0 ? Int64(dmg.size) : nil))

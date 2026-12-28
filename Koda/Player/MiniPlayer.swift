@@ -6,8 +6,6 @@ import SwiftUI
 /// When the tab bar shrinks on scroll the system moves the accessory inline
 /// beside it, where there is room for less, so the subtitle and skip go.
 struct MiniPlayer: View {
-    /// Opens Now Playing. Set by the view that presents it: the zoom from here only runs
-    /// when that view's own state changes (see `RootView.showsNowPlaying`).
     let open: () -> Void
     @Environment(Player.self) private var player
     @Environment(\.tabViewBottomAccessoryPlacement) private var placement
@@ -16,14 +14,15 @@ struct MiniPlayer: View {
     private var isInline: Bool { placement == .inline }
 
     /// How far the song has been dragged sideways; past `skipDistance` it skips.
-    @State private var dragX: CGFloat = 0
+    @GestureState(resetTransaction: Transaction(animation: .snappy(duration: 0.24)))
+    private var dragX: CGFloat = 0
     @State private var skips = 0
     private static let skipDistance: CGFloat = 64
 
     var body: some View {
         HStack(spacing: 12) {
             HStack(spacing: 12) {
-                ArtworkView(artwork: player.current?.artwork, size: isInline ? 28 : 40, cornerRadius: isInline ? 6 : 8)
+                ArtworkView(artwork: player.current?.artwork, size: isInline ? 24 : 30, cornerRadius: isInline ? 6 : 8)
                 VStack(alignment: .leading, spacing: 0) {
                     Text(player.current?.title ?? "Not Playing")
                         .font(.scaled(.subheadline).weight(.semibold))
@@ -43,7 +42,7 @@ struct MiniPlayer: View {
             .offset(x: dragX)
             .opacity(1 - min(abs(dragX) / 160, 0.6))
             .contentShape(.rect)
-            .gesture(swipe)
+            .simultaneousGesture(swipe)
             .clipped()
 
             PlayPauseButton(size: 20)
@@ -61,7 +60,7 @@ struct MiniPlayer: View {
                 .accessibilityLabel("Next")
             }
         }
-        .padding(.leading, 6)
+        .padding(.leading, isInline ? 8 : 12)
         .padding(.trailing, 8)
         .contentShape(.rect)
         .onTapGesture {
@@ -78,28 +77,22 @@ struct MiniPlayer: View {
     /// Swipe the song left for the next one, right for the one before, as Music's mini player does.
     private var swipe: some Gesture {
         DragGesture(minimumDistance: 12)
-            .onChanged { value in
-                guard player.current != nil, abs(value.translation.width) > abs(value.translation.height) else { return }
-                // Resistance past the skip point, so the song never flies off under the finger.
+            .updating($dragX) { value, offset, _ in
                 let x = value.translation.width
-                let limit = Self.skipDistance * 1.6
-                dragX = abs(x) < limit ? x : (x > 0 ? 1 : -1) * (limit + (abs(x) - limit) * 0.25)
-            }
-            .onEnded { value in
-                let projected = value.predictedEndTranslation.width
-                let forward = dragX < -Self.skipDistance || (dragX < -20 && projected < -Self.skipDistance * 2)
-                let back = dragX > Self.skipDistance || (dragX > 20 && projected > Self.skipDistance * 2)
-                guard forward || back, player.current != nil else {
-                    withAnimation(.spring(response: 0.35, dampingFraction: 0.75)) { dragX = 0 }
+                guard player.current != nil, abs(x) > abs(value.translation.height) * 1.5 else {
+                    offset = 0
                     return
                 }
+                offset = max(-96, min(96, x))
+            }
+            .onEnded { value in
+                let x = value.translation.width
+                let projected = value.predictedEndTranslation.width
+                guard player.current != nil, abs(x) > abs(value.translation.height) * 1.5,
+                      abs(x) >= Self.skipDistance || (abs(x) > 24 && x.sign == projected.sign && abs(projected) > 128)
+                else { return }
                 skips += 1
-                // Out the way it was pushed, then the new song comes in from the other side.
-                withAnimation(.easeIn(duration: 0.14)) { dragX = forward ? -220 : 220 } completion: {
-                    if forward { player.next() } else { player.previous() }
-                    dragX = forward ? 120 : -120
-                    withAnimation(.spring(response: 0.4, dampingFraction: 0.82)) { dragX = 0 }
-                }
+                if x < 0 { player.next() } else { player.previous() }
             }
     }
 }

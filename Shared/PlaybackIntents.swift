@@ -6,7 +6,7 @@ import os
 /// Each widget or Control Center tap as it reaches the app (Console: subsystem Koda, category
 /// Intents), to tell a tap that never arrives from one that arrives and finds nothing to do.
 nonisolated enum IntentLog {
-    static let logger = Logger(subsystem: "Koda", category: "Intents")
+    static let logger = Logger(subsystem: "Éclat", category: "Intents")
 }
 #endif
 
@@ -18,8 +18,8 @@ nonisolated enum IntentLog {
 
 /// Liked songs, shuffled by default. From Siri, Shortcuts, widgets and Control Center.
 struct PlayLikedSongsIntent: AudioPlaybackIntent {
-    static let title: LocalizedStringResource = "Play Liked Songs"
-    static let description = IntentDescription("Plays the songs you liked in Koda.", categoryName: "Playback")
+    static let title: LocalizedStringResource = "Play Personal Picks"
+    static let description = IntentDescription("Plays your personal picks in Éclat.", categoryName: "Playback")
 
     @Parameter(title: "Shuffle", default: true)
     var shuffle: Bool
@@ -31,7 +31,7 @@ struct PlayLikedSongsIntent: AudioPlaybackIntent {
     }
 
     static var parameterSummary: some ParameterSummary {
-        Summary("Play liked songs") { \.$shuffle }
+        Summary("Play personal picks") { \.$shuffle }
     }
 
     #if WIDGET_EXTENSION
@@ -45,19 +45,19 @@ struct PlayLikedSongsIntent: AudioPlaybackIntent {
     @MainActor
     func perform() async throws -> some IntentResult & ProvidesDialog {
         IntentLog.logger.notice("PlayLikedSongsIntent: \(app.player.current == nil ? "nothing queued" : "playing", privacy: .public)")
-        guard !app.library.liked.isEmpty else { return .result(dialog: "You haven't liked any songs in Koda yet.") }
+        guard !app.personalPicks.isEmpty else { return .result(dialog: "No personal picks yet.") }
         if WidgetTapRelay.shared.ranInApp(.playLiked) {
             WidgetTaps.Action.playLiked.run(on: app, shuffle: shuffle)
         }
-        return .result(dialog: "Playing your liked songs.")
+        return .result(dialog: "Playing your personal picks.")
     }
     #endif
 }
 
-/// Play or pause what Koda has queued; with nothing queued, liked songs shuffled.
+/// Play or pause what Koda has queued; with nothing queued, personal picks shuffled.
 struct TogglePlaybackIntent: AudioPlaybackIntent {
     static let title: LocalizedStringResource = "Play or Pause"
-    static let description = IntentDescription("Plays or pauses Koda.", categoryName: "Playback")
+    static let description = IntentDescription("Plays or pauses Éclat.", categoryName: "Playback")
 
     init() {}
 
@@ -81,7 +81,7 @@ struct TogglePlaybackIntent: AudioPlaybackIntent {
 /// The next song in the queue, for the Now Playing widget.
 struct NextSongIntent: AudioPlaybackIntent {
     static let title: LocalizedStringResource = "Next Song"
-    static let description = IntentDescription("Skips to the next song in Koda.", categoryName: "Playback")
+    static let description = IntentDescription("Skips to the next song in Éclat.", categoryName: "Playback")
 
     init() {}
 
@@ -105,7 +105,7 @@ struct NextSongIntent: AudioPlaybackIntent {
 /// Back to the start of the song, or to the one before it, as the player's own button does.
 struct PreviousSongIntent: AudioPlaybackIntent {
     static let title: LocalizedStringResource = "Previous Song"
-    static let description = IntentDescription("Goes back a song in Koda.", categoryName: "Playback")
+    static let description = IntentDescription("Goes back a song in Éclat.", categoryName: "Playback")
 
     init() {}
 
@@ -129,7 +129,7 @@ struct PreviousSongIntent: AudioPlaybackIntent {
 /// One of the listener's recent songs, from the Recently Played widget; autoplay carries on after it.
 struct PlayRecentSongIntent: AudioPlaybackIntent {
     static let title: LocalizedStringResource = "Play Recent Song"
-    static let description = IntentDescription("Plays a song you listened to lately in Koda.", categoryName: "Playback")
+    static let description = IntentDescription("Plays a song you listened to lately in Éclat.", categoryName: "Playback")
     /// Only the widget names a song by its id; Shortcuts has Koda's song entities for that.
     static let isDiscoverable = false
 
@@ -166,7 +166,7 @@ extension WidgetTaps.Action {
     @MainActor
     func run(on app: AppModel, shuffle: Bool = true, songId: String? = nil) {
         let player = app.player
-        let liked = app.library.liked
+        let liked = app.personalPicks
         switch self {
         case .playLiked:
             guard !liked.isEmpty else { return }

@@ -1,0 +1,90 @@
+import Foundation
+import Testing
+@testable import KodaCore
+
+struct DiscoveryTests {
+    private let a = Song(id: "1", title: "First", artistLine: "One")
+    private let b = Song(id: "2", title: "Second", artistLine: "One")
+    private let c = Song(id: "3", title: "Third", artistLine: "Two")
+
+    @Test func feedbackAndNeutrality() throws {
+        var taste = DiscoveryTaste()
+        taste.record(.like, for: a)
+        #expect(taste.choice(for: a) == .like)
+        #expect(taste.ranked([c, b, b]) == [b, c])
+        taste.record(.unsure, for: a)
+        #expect(taste.ranked([c, b]) == [c, b])
+        #expect(taste.ranked([b, c]) == [b, c])
+        taste.record(.dislike, for: a)
+        #expect(taste.ranked([a, b, c]) == [c, b])
+        let restored = try JSONDecoder().decode(DiscoveryTaste.self, from: JSONEncoder().encode(taste))
+        #expect(restored == taste)
+    }
+
+    @Test func pairedDecisions() {
+        var local = DiscoveryTaste(), peer = DiscoveryTaste()
+        local.record(.like, for: a, at: .distantPast)
+        peer.record(.dislike, for: a)
+        local.merge(peer)
+        #expect(local.ranked([a, b, c]) == [c, b])
+        var first = DownloadChoices(), second = DownloadChoices()
+        first.record([a, b], adding: true, at: .distantPast)
+        second.record([a], adding: false)
+        second.record([c], adding: true)
+        first.merge(second)
+        second.merge(first)
+        #expect(first == second)
+        #expect(Set(first.songs) == Set([b, c]))
+    }
+
+    @Test func excerptBoundsAndCycle() {
+        let first = DiscoveryTaste.excerpt(duration: 180, round: 0)
+        #expect(first == DiscoveryTaste.excerpt(duration: 180, round: 3))
+        #expect(first != DiscoveryTaste.excerpt(duration: 180, round: 1))
+        for length in [0.0, 2, 5, 61, 229] {
+            for round in 0...8 {
+                let part = DiscoveryTaste.excerpt(duration: length, round: round)
+                #expect(part.lowerBound >= 0 && part.upperBound <= length)
+                #expect(abs(part.upperBound - part.lowerBound - min(length, 5)) < 0.001)
+            }
+        }
+    }
+}
+
+struct OfflinePersistenceTests {
+    @Test func timedLyricsSurviveRelaunchAndRespectSourceOrder() async {
+        let folder = FileManager.default.temporaryDirectory.appendingPathComponent(UUID().uuidString)
+        defer { try? FileManager.default.removeItem(at: folder) }
+        let word = LyricWord(text: "test", start: 1, end: 2)
+        let lyrics = Lyrics.synced([LyricLine(id: 0, time: 1, text: "test", words: [word], background: [word], voice: .duet)])
+        let key = "song|lrclib,betterLyrics"
+        await LyricsCache(directory: folder).store(lyrics, for: key)
+        let reopened = LyricsCache(directory: folder)
+        #expect(await reopened[key] == lyrics)
+        #expect(await reopened["song|betterLyrics,lrclib"] == nil)
+        await reopened.clear()
+        #expect(await LyricsCache(directory: folder)[key] == nil)
+    }
+    @Test func opusIsPublishedOnlyWhenNoOtherLoaderUsesTheFile() throws {
+        let folder = FileManager.default.temporaryDirectory.appendingPathComponent(UUID().uuidString)
+        defer { try? FileManager.default.removeItem(at: folder) }
+        let store = AudioStore(directory: folder)
+        let temp = folder.appendingPathComponent("input")
+        try Data([1, 2, 3]).write(to: temp)
+        let stream = ResolvedStream(videoId: "a", url: temp, userAgent: "", itag: 251)
+        store.markDownloaded([Song(id: "a", title: "Test", artistLine: "")])
+        store.beginUse("a")
+        store.beginUse("a")
+        #expect(try !store.installOpus(temp, length: 3, stream: stream))
+        store.endUse("a")
+        #expect(try store.installOpus(temp, length: 3, stream: stream))
+        store.endUse("a")
+        store.flush()
+        let reopened = AudioStore(directory: folder)
+        let url = try #require(reopened.completeStream("a")?.url)
+        #expect(url.pathExtension == "caf")
+        #expect(try Data(contentsOf: url) == Data([1, 2, 3]))
+        reopened.removeAllDownloads()
+        #expect(!FileManager.default.fileExists(atPath: url.path))
+    }
+}

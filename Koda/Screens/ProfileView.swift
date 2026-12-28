@@ -202,9 +202,7 @@ struct ProfileView: View {
                 layout {
                     metric(summary.streak, "Day streak")
                     NavigationLink(value: Route.history) { metric(summary.totalPlays, "Plays") }
-                    NavigationLink(value: Route.songs(title: "Liked Songs", source: .liked)) {
-                        metric(library.liked.count, "Liked songs")
-                    }
+                    metric(library.userPlaylists.count, "Playlists")
                 }
                 .buttonStyle(MusicPress())
             }

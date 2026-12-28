@@ -164,6 +164,7 @@ struct ProfileToolbarButton: View {
             Button("Add Profile…", systemImage: "person.badge.plus") { app.isAddingProfile = true }
         } label: {
             AvatarView(size: 32)
+                .overlay { Circle().strokeBorder(Color.primary.opacity(0.26), lineWidth: 1) }
         } primaryAction: {
             open()
         }

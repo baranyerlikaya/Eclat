@@ -7,11 +7,11 @@
 	objects = {
 
 /* Begin PBXBuildFile section */
-		4B1D000000000000000D0001 /* KodaMacWidgets.appex in Embed Foundation Extensions */ = {isa = PBXBuildFile; fileRef = 4B1D000000000000000D0000 /* KodaMacWidgets.appex */; settings = {ATTRIBUTES = (RemoveHeadersOnCopy, ); }; };
+		4B1D000000000000000D0001 /* EclatMacWidgets.appex in Embed Foundation Extensions */ = {isa = PBXBuildFile; fileRef = 4B1D000000000000000D0000 /* EclatMacWidgets.appex */; settings = {ATTRIBUTES = (RemoveHeadersOnCopy, ); }; };
 		1FA79FC2307FF2300099A7C2 /* KodaCore in Frameworks */ = {isa = PBXBuildFile; productRef = 1FA79FC1307FF2300099A7C2 /* KodaCore */; };
 		4B1D000000000000000B0001 /* KodaCore in Frameworks */ = {isa = PBXBuildFile; productRef = 4B1D000000000000000B0002 /* KodaCore */; };
-		4B1D000000000000000A0001 /* KodaWidgets.appex in Embed Foundation Extensions */ = {isa = PBXBuildFile; fileRef = 4B1D000000000000000A0000 /* KodaWidgets.appex */; settings = {ATTRIBUTES = (RemoveHeadersOnCopy, ); }; };
-		4B1D000000000000000C0001 /* KodaShare.appex in Embed Foundation Extensions */ = {isa = PBXBuildFile; fileRef = 4B1D000000000000000C0000 /* KodaShare.appex */; platformFilter = ios; settings = {ATTRIBUTES = (RemoveHeadersOnCopy, ); }; };
+		4B1D000000000000000A0001 /* EclatWidgets.appex in Embed Foundation Extensions */ = {isa = PBXBuildFile; fileRef = 4B1D000000000000000A0000 /* EclatWidgets.appex */; settings = {ATTRIBUTES = (RemoveHeadersOnCopy, ); }; };
+		4B1D000000000000000C0001 /* EclatShare.appex in Embed Foundation Extensions */ = {isa = PBXBuildFile; fileRef = 4B1D000000000000000C0000 /* EclatShare.appex */; platformFilter = ios; settings = {ATTRIBUTES = (RemoveHeadersOnCopy, ); }; };
 /* End PBXBuildFile section */
 
 /* Begin PBXContainerItemProxy section */
@@ -45,7 +45,7 @@
 			dstPath = "";
 			dstSubfolderSpec = 13;
 			files = (
-				4B1D000000000000000D0001 /* KodaMacWidgets.appex in Embed Foundation Extensions */,
+				4B1D000000000000000D0001 /* EclatMacWidgets.appex in Embed Foundation Extensions */,
 			);
 			name = "Embed Foundation Extensions";
 			runOnlyForDeploymentPostprocessing = 0;
@@ -56,8 +56,8 @@
 			dstPath = "";
 			dstSubfolderSpec = 13;
 			files = (
-				4B1D000000000000000A0001 /* KodaWidgets.appex in Embed Foundation Extensions */,
-				4B1D000000000000000C0001 /* KodaShare.appex in Embed Foundation Extensions */,
+				4B1D000000000000000A0001 /* EclatWidgets.appex in Embed Foundation Extensions */,
+				4B1D000000000000000C0001 /* EclatShare.appex in Embed Foundation Extensions */,
 			);
 			name = "Embed Foundation Extensions";
 			runOnlyForDeploymentPostprocessing = 0;
@@ -65,11 +65,11 @@
 /* End PBXCopyFilesBuildPhase section */
 
 /* Begin PBXFileReference section */
-		4B1D000000000000000D0000 /* KodaMacWidgets.appex */ = {isa = PBXFileReference; explicitFileType = "wrapper.app-extension"; includeInIndex = 0; path = KodaMacWidgets.appex; sourceTree = BUILT_PRODUCTS_DIR; };
-		1FA79FA4307FF22C0099A7C2 /* Koda.app */ = {isa = PBXFileReference; explicitFileType = wrapper.application; includeInIndex = 0; path = Koda.app; sourceTree = BUILT_PRODUCTS_DIR; };
-		4B1D000000000000000A0000 /* KodaWidgets.appex */ = {isa = PBXFileReference; explicitFileType = "wrapper.app-extension"; includeInIndex = 0; path = KodaWidgets.appex; sourceTree = BUILT_PRODUCTS_DIR; };
-		4B1D000000000000000C0000 /* KodaShare.appex */ = {isa = PBXFileReference; explicitFileType = "wrapper.app-extension"; includeInIndex = 0; path = KodaShare.appex; sourceTree = BUILT_PRODUCTS_DIR; };
-		4B1D000000000000000B0000 /* Koda.app */ = {isa = PBXFileReference; explicitFileType = wrapper.application; includeInIndex = 0; path = Koda.app; sourceTree = BUILT_PRODUCTS_DIR; };
+		4B1D000000000000000D0000 /* EclatMacWidgets.appex */ = {isa = PBXFileReference; explicitFileType = "wrapper.app-extension"; includeInIndex = 0; path = EclatMacWidgets.appex; sourceTree = BUILT_PRODUCTS_DIR; };
+		1FA79FA4307FF22C0099A7C2 /* Eclat.app */ = {isa = PBXFileReference; explicitFileType = wrapper.application; includeInIndex = 0; path = Eclat.app; sourceTree = BUILT_PRODUCTS_DIR; };
+		4B1D000000000000000A0000 /* EclatWidgets.appex */ = {isa = PBXFileReference; explicitFileType = "wrapper.app-extension"; includeInIndex = 0; path = EclatWidgets.appex; sourceTree = BUILT_PRODUCTS_DIR; };
+		4B1D000000000000000C0000 /* EclatShare.appex */ = {isa = PBXFileReference; explicitFileType = "wrapper.app-extension"; includeInIndex = 0; path = EclatShare.appex; sourceTree = BUILT_PRODUCTS_DIR; };
+		4B1D000000000000000B0000 /* Eclat.app */ = {isa = PBXFileReference; explicitFileType = wrapper.application; includeInIndex = 0; path = Eclat.app; sourceTree = BUILT_PRODUCTS_DIR; };
 /* End PBXFileReference section */
 
 /* Begin PBXFileSystemSynchronizedRootGroup section */
@@ -150,11 +150,11 @@
 		1FA79FA5307FF22C0099A7C2 /* Products */ = {
 			isa = PBXGroup;
 			children = (
-				1FA79FA4307FF22C0099A7C2 /* Koda.app */,
-				4B1D000000000000000A0000 /* KodaWidgets.appex */,
-				4B1D000000000000000D0000 /* KodaMacWidgets.appex */,
-				4B1D000000000000000C0000 /* KodaShare.appex */,
-				4B1D000000000000000B0000 /* Koda.app */,
+				1FA79FA4307FF22C0099A7C2 /* Eclat.app */,
+				4B1D000000000000000A0000 /* EclatWidgets.appex */,
+				4B1D000000000000000D0000 /* EclatMacWidgets.appex */,
+				4B1D000000000000000C0000 /* EclatShare.appex */,
+				4B1D000000000000000B0000 /* Eclat.app */,
 			);
 			name = Products;
 			sourceTree = "<group>";
@@ -180,7 +180,7 @@
 			);
 			name = KodaMacWidgets;
 			productName = KodaMacWidgets;
-			productReference = 4B1D000000000000000D0000 /* KodaMacWidgets.appex */;
+			productReference = 4B1D000000000000000D0000 /* EclatMacWidgets.appex */;
 			productType = "com.apple.product-type.app-extension";
 		};
 		4B1D000000000000000B0006 /* KodaMac */ = {
@@ -206,7 +206,7 @@
 				4B1D000000000000000B0002 /* KodaCore */,
 			);
 			productName = Koda;
-			productReference = 4B1D000000000000000B0000 /* Koda.app */;
+			productReference = 4B1D000000000000000B0000 /* Eclat.app */;
 			productType = "com.apple.product-type.application";
 		};
 		1FA79FA3307FF22C0099A7C2 /* Koda */ = {
@@ -233,7 +233,7 @@
 				1FA79FC1307FF2300099A7C2 /* KodaCore */,
 			);
 			productName = Koda;
-			productReference = 1FA79FA4307FF22C0099A7C2 /* Koda.app */;
+			productReference = 1FA79FA4307FF22C0099A7C2 /* Eclat.app */;
 			productType = "com.apple.product-type.application";
 		};
 		4B1D000000000000000A0005 /* KodaWidgets */ = {
@@ -254,7 +254,7 @@
 			);
 			name = KodaWidgets;
 			productName = KodaWidgets;
-			productReference = 4B1D000000000000000A0000 /* KodaWidgets.appex */;
+			productReference = 4B1D000000000000000A0000 /* EclatWidgets.appex */;
 			productType = "com.apple.product-type.app-extension";
 		};
 		4B1D000000000000000C0005 /* KodaShare */ = {
@@ -274,7 +274,7 @@
 			);
 			name = KodaShare;
 			productName = KodaShare;
-			productReference = 4B1D000000000000000C0000 /* KodaShare.appex */;
+			productReference = 4B1D000000000000000C0000 /* EclatShare.appex */;
 			productType = "com.apple.product-type.app-extension";
 		};
 /* End PBXNativeTarget section */
@@ -433,21 +433,21 @@
 				CODE_SIGN_IDENTITY = "-";
 				CODE_SIGN_STYLE = Manual;
 				COMBINE_HIDPI_IMAGES = YES;
-				CURRENT_PROJECT_VERSION = 5;
+				CURRENT_PROJECT_VERSION = 7;
 				DEVELOPMENT_TEAM = "";
 				ENABLE_HARDENED_RUNTIME = NO;
 				GENERATE_INFOPLIST_FILE = YES;
 				INFOPLIST_FILE = "KodaWidgets-Info.plist";
-				INFOPLIST_KEY_CFBundleDisplayName = Eclat;
+				INFOPLIST_KEY_CFBundleDisplayName = "Éclat";
 				LD_RUNPATH_SEARCH_PATHS = (
 					"$(inherited)",
 					"@executable_path/../Frameworks",
 					"@executable_path/../../../../Frameworks",
 				);
 				MACOSX_DEPLOYMENT_TARGET = 26.0;
-				MARKETING_VERSION = 0.5;
+				MARKETING_VERSION = 0.6.1;
 				PRODUCT_BUNDLE_IDENTIFIER = ivors.Koda.Widgets;
-				PRODUCT_NAME = "$(TARGET_NAME)";
+				PRODUCT_NAME = EclatMacWidgets;
 				SDKROOT = macosx;
 				SKIP_INSTALL = YES;
 				SUPPORTED_PLATFORMS = macosx;
@@ -467,21 +467,21 @@
 				CODE_SIGN_IDENTITY = "-";
 				CODE_SIGN_STYLE = Manual;
 				COMBINE_HIDPI_IMAGES = YES;
-				CURRENT_PROJECT_VERSION = 5;
+				CURRENT_PROJECT_VERSION = 7;
 				DEVELOPMENT_TEAM = "";
 				ENABLE_HARDENED_RUNTIME = NO;
 				GENERATE_INFOPLIST_FILE = YES;
 				INFOPLIST_FILE = "KodaWidgets-Info.plist";
-				INFOPLIST_KEY_CFBundleDisplayName = Eclat;
+				INFOPLIST_KEY_CFBundleDisplayName = "Éclat";
 				LD_RUNPATH_SEARCH_PATHS = (
 					"$(inherited)",
 					"@executable_path/../Frameworks",
 					"@executable_path/../../../../Frameworks",
 				);
 				MACOSX_DEPLOYMENT_TARGET = 26.0;
-				MARKETING_VERSION = 0.5;
+				MARKETING_VERSION = 0.6.1;
 				PRODUCT_BUNDLE_IDENTIFIER = ivors.Koda.Widgets;
-				PRODUCT_NAME = "$(TARGET_NAME)";
+				PRODUCT_NAME = EclatMacWidgets;
 				SDKROOT = macosx;
 				SKIP_INSTALL = YES;
 				SUPPORTED_PLATFORMS = macosx;
@@ -502,20 +502,20 @@
 				CODE_SIGN_IDENTITY = "-";
 				CODE_SIGN_STYLE = Manual;
 				COMBINE_HIDPI_IMAGES = YES;
-				CURRENT_PROJECT_VERSION = 5;
+				CURRENT_PROJECT_VERSION = 7;
 				DEVELOPMENT_TEAM = "";
 				ENABLE_APP_SANDBOX = NO;
 				ENABLE_HARDENED_RUNTIME = NO;
 				ENABLE_PREVIEWS = YES;
 				GENERATE_INFOPLIST_FILE = YES;
 				INFOPLIST_FILE = "Koda-Info.plist";
-				INFOPLIST_KEY_CFBundleDisplayName = Eclat;
+				INFOPLIST_KEY_CFBundleDisplayName = "Éclat";
 				INFOPLIST_KEY_LSApplicationCategoryType = "public.app-category.music";
 				LD_RUNPATH_SEARCH_PATHS = "@executable_path/../Frameworks";
 				MACOSX_DEPLOYMENT_TARGET = 26.0;
-				MARKETING_VERSION = 0.5;
+				MARKETING_VERSION = 0.6.1;
 				PRODUCT_BUNDLE_IDENTIFIER = ivors.Koda;
-				PRODUCT_NAME = Koda;
+				PRODUCT_NAME = Eclat;
 				SDKROOT = macosx;
 				STRING_CATALOG_GENERATE_SYMBOLS = YES;
 				SUPPORTED_PLATFORMS = macosx;
@@ -535,20 +535,20 @@
 				CODE_SIGN_IDENTITY = "-";
 				CODE_SIGN_STYLE = Manual;
 				COMBINE_HIDPI_IMAGES = YES;
-				CURRENT_PROJECT_VERSION = 5;
+				CURRENT_PROJECT_VERSION = 7;
 				DEVELOPMENT_TEAM = "";
 				ENABLE_APP_SANDBOX = NO;
 				ENABLE_HARDENED_RUNTIME = NO;
 				ENABLE_PREVIEWS = YES;
 				GENERATE_INFOPLIST_FILE = YES;
 				INFOPLIST_FILE = "Koda-Info.plist";
-				INFOPLIST_KEY_CFBundleDisplayName = Eclat;
+				INFOPLIST_KEY_CFBundleDisplayName = "Éclat";
 				INFOPLIST_KEY_LSApplicationCategoryType = "public.app-category.music";
 				LD_RUNPATH_SEARCH_PATHS = "@executable_path/../Frameworks";
 				MACOSX_DEPLOYMENT_TARGET = 26.0;
-				MARKETING_VERSION = 0.5;
+				MARKETING_VERSION = 0.6.1;
 				PRODUCT_BUNDLE_IDENTIFIER = ivors.Koda;
-				PRODUCT_NAME = Koda;
+				PRODUCT_NAME = Eclat;
 				SDKROOT = macosx;
 				STRING_CATALOG_GENERATE_SYMBOLS = YES;
 				SUPPORTED_PLATFORMS = macosx;
@@ -681,13 +681,14 @@
 			buildSettings = {
 				ASSETCATALOG_COMPILER_APPICON_NAME = AppIcon;
 				ASSETCATALOG_COMPILER_GLOBAL_ACCENT_COLOR_NAME = AccentColor;
+				CODE_SIGN_ENTITLEMENTS = "Koda-iOS.entitlements";
 				CODE_SIGN_STYLE = Automatic;
-				CURRENT_PROJECT_VERSION = 5;
+				CURRENT_PROJECT_VERSION = 7;
 				DEVELOPMENT_TEAM = 8VC8P8Y34N;
 				ENABLE_PREVIEWS = YES;
 				GENERATE_INFOPLIST_FILE = YES;
 				INFOPLIST_FILE = "Koda-Info.plist";
-				INFOPLIST_KEY_CFBundleDisplayName = Eclat;
+				INFOPLIST_KEY_CFBundleDisplayName = "Éclat";
 				INFOPLIST_KEY_LSApplicationCategoryType = "public.app-category.music";
 				"INFOPLIST_KEY_UIApplicationSceneManifest_Generation[sdk=iphoneos*]" = YES;
 				"INFOPLIST_KEY_UIApplicationSceneManifest_Generation[sdk=iphonesimulator*]" = YES;
@@ -703,9 +704,9 @@
 				INFOPLIST_KEY_UISupportedInterfaceOrientations_iPhone = "UIInterfaceOrientationPortrait UIInterfaceOrientationLandscapeLeft UIInterfaceOrientationLandscapeRight";
 				IPHONEOS_DEPLOYMENT_TARGET = 26.0;
 				LD_RUNPATH_SEARCH_PATHS = "@executable_path/Frameworks";
-				MARKETING_VERSION = 0.5;
+				MARKETING_VERSION = 0.6.1;
 				PRODUCT_BUNDLE_IDENTIFIER = ivors.Koda;
-				PRODUCT_NAME = "$(TARGET_NAME)";
+				PRODUCT_NAME = Eclat;
 				SDKROOT = iphoneos;
 				STRING_CATALOG_GENERATE_SYMBOLS = YES;
 				SUPPORTED_PLATFORMS = "iphoneos iphonesimulator";
@@ -726,13 +727,14 @@
 			buildSettings = {
 				ASSETCATALOG_COMPILER_APPICON_NAME = AppIcon;
 				ASSETCATALOG_COMPILER_GLOBAL_ACCENT_COLOR_NAME = AccentColor;
+				CODE_SIGN_ENTITLEMENTS = "Koda-iOS.entitlements";
 				CODE_SIGN_STYLE = Automatic;
-				CURRENT_PROJECT_VERSION = 5;
+				CURRENT_PROJECT_VERSION = 7;
 				DEVELOPMENT_TEAM = 8VC8P8Y34N;
 				ENABLE_PREVIEWS = YES;
 				GENERATE_INFOPLIST_FILE = YES;
 				INFOPLIST_FILE = "Koda-Info.plist";
-				INFOPLIST_KEY_CFBundleDisplayName = Eclat;
+				INFOPLIST_KEY_CFBundleDisplayName = "Éclat";
 				INFOPLIST_KEY_LSApplicationCategoryType = "public.app-category.music";
 				"INFOPLIST_KEY_UIApplicationSceneManifest_Generation[sdk=iphoneos*]" = YES;
 				"INFOPLIST_KEY_UIApplicationSceneManifest_Generation[sdk=iphonesimulator*]" = YES;
@@ -748,9 +750,9 @@
 				INFOPLIST_KEY_UISupportedInterfaceOrientations_iPhone = "UIInterfaceOrientationPortrait UIInterfaceOrientationLandscapeLeft UIInterfaceOrientationLandscapeRight";
 				IPHONEOS_DEPLOYMENT_TARGET = 26.0;
 				LD_RUNPATH_SEARCH_PATHS = "@executable_path/Frameworks";
-				MARKETING_VERSION = 0.5;
+				MARKETING_VERSION = 0.6.1;
 				PRODUCT_BUNDLE_IDENTIFIER = ivors.Koda;
-				PRODUCT_NAME = "$(TARGET_NAME)";
+				PRODUCT_NAME = Eclat;
 				SDKROOT = iphoneos;
 				STRING_CATALOG_GENERATE_SYMBOLS = YES;
 				SUPPORTED_PLATFORMS = "iphoneos iphonesimulator";
@@ -769,21 +771,22 @@
 		4B1D000000000000000A000C /* Debug */ = {
 			isa = XCBuildConfiguration;
 			buildSettings = {
+				CODE_SIGN_ENTITLEMENTS = "Koda-iOS.entitlements";
 				CODE_SIGN_STYLE = Automatic;
-				CURRENT_PROJECT_VERSION = 5;
+				CURRENT_PROJECT_VERSION = 7;
 				DEVELOPMENT_TEAM = 8VC8P8Y34N;
 				GENERATE_INFOPLIST_FILE = YES;
 				INFOPLIST_FILE = "KodaWidgets-Info.plist";
-				INFOPLIST_KEY_CFBundleDisplayName = Eclat;
+				INFOPLIST_KEY_CFBundleDisplayName = "Éclat";
 				IPHONEOS_DEPLOYMENT_TARGET = 26.0;
 				LD_RUNPATH_SEARCH_PATHS = (
 					"$(inherited)",
 					"@executable_path/Frameworks",
 					"@executable_path/../../Frameworks",
 				);
-				MARKETING_VERSION = 0.5;
+				MARKETING_VERSION = 0.6.1;
 				PRODUCT_BUNDLE_IDENTIFIER = ivors.Koda.Widgets;
-				PRODUCT_NAME = "$(TARGET_NAME)";
+				PRODUCT_NAME = EclatWidgets;
 				SDKROOT = iphoneos;
 				SKIP_INSTALL = YES;
 				SUPPORTED_PLATFORMS = "iphoneos iphonesimulator";
@@ -803,21 +806,22 @@
 		4B1D000000000000000A000D /* Release */ = {
 			isa = XCBuildConfiguration;
 			buildSettings = {
+				CODE_SIGN_ENTITLEMENTS = "Koda-iOS.entitlements";
 				CODE_SIGN_STYLE = Automatic;
-				CURRENT_PROJECT_VERSION = 5;
+				CURRENT_PROJECT_VERSION = 7;
 				DEVELOPMENT_TEAM = 8VC8P8Y34N;
 				GENERATE_INFOPLIST_FILE = YES;
 				INFOPLIST_FILE = "KodaWidgets-Info.plist";
-				INFOPLIST_KEY_CFBundleDisplayName = Eclat;
+				INFOPLIST_KEY_CFBundleDisplayName = "Éclat";
 				IPHONEOS_DEPLOYMENT_TARGET = 26.0;
 				LD_RUNPATH_SEARCH_PATHS = (
 					"$(inherited)",
 					"@executable_path/Frameworks",
 					"@executable_path/../../Frameworks",
 				);
-				MARKETING_VERSION = 0.5;
+				MARKETING_VERSION = 0.6.1;
 				PRODUCT_BUNDLE_IDENTIFIER = ivors.Koda.Widgets;
-				PRODUCT_NAME = "$(TARGET_NAME)";
+				PRODUCT_NAME = EclatWidgets;
 				SDKROOT = iphoneos;
 				SKIP_INSTALL = YES;
 				SUPPORTED_PLATFORMS = "iphoneos iphonesimulator";
@@ -838,20 +842,20 @@
 			isa = XCBuildConfiguration;
 			buildSettings = {
 				CODE_SIGN_STYLE = Automatic;
-				CURRENT_PROJECT_VERSION = 5;
+				CURRENT_PROJECT_VERSION = 7;
 				DEVELOPMENT_TEAM = 8VC8P8Y34N;
 				GENERATE_INFOPLIST_FILE = YES;
 				INFOPLIST_FILE = "KodaShare-Info.plist";
-				INFOPLIST_KEY_CFBundleDisplayName = Eclat;
+				INFOPLIST_KEY_CFBundleDisplayName = "Éclat";
 				IPHONEOS_DEPLOYMENT_TARGET = 26.0;
 				LD_RUNPATH_SEARCH_PATHS = (
 					"$(inherited)",
 					"@executable_path/Frameworks",
 					"@executable_path/../../Frameworks",
 				);
-				MARKETING_VERSION = 0.5;
+				MARKETING_VERSION = 0.6.1;
 				PRODUCT_BUNDLE_IDENTIFIER = ivors.Koda.Share;
-				PRODUCT_NAME = "$(TARGET_NAME)";
+				PRODUCT_NAME = EclatShare;
 				SDKROOT = iphoneos;
 				SKIP_INSTALL = YES;
 				SUPPORTED_PLATFORMS = "iphoneos iphonesimulator";
@@ -872,20 +876,20 @@
 			isa = XCBuildConfiguration;
 			buildSettings = {
 				CODE_SIGN_STYLE = Automatic;
-				CURRENT_PROJECT_VERSION = 5;
+				CURRENT_PROJECT_VERSION = 7;
 				DEVELOPMENT_TEAM = 8VC8P8Y34N;
 				GENERATE_INFOPLIST_FILE = YES;
 				INFOPLIST_FILE = "KodaShare-Info.plist";
-				INFOPLIST_KEY_CFBundleDisplayName = Eclat;
+				INFOPLIST_KEY_CFBundleDisplayName = "Éclat";
 				IPHONEOS_DEPLOYMENT_TARGET = 26.0;
 				LD_RUNPATH_SEARCH_PATHS = (
 					"$(inherited)",
 					"@executable_path/Frameworks",
 					"@executable_path/../../Frameworks",
 				);
-				MARKETING_VERSION = 0.5;
+				MARKETING_VERSION = 0.6.1;
 				PRODUCT_BUNDLE_IDENTIFIER = ivors.Koda.Share;
-				PRODUCT_NAME = "$(TARGET_NAME)";
+				PRODUCT_NAME = EclatShare;
 				SDKROOT = iphoneos;
 				SKIP_INSTALL = YES;
 				SUPPORTED_PLATFORMS = "iphoneos iphonesimulator";

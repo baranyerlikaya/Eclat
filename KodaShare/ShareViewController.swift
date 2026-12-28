@@ -26,7 +26,7 @@ final class ShareViewController: UIViewController {
     /// `koda://open?url=<the link>`.
     private static func handoff(for link: URL) -> URL? {
         var components = URLComponents()
-        components.scheme = "koda"
+        components.scheme = "eclat"
         components.host = "open"
         components.queryItems = [URLQueryItem(name: "url", value: link.absoluteString)]
         return components.url

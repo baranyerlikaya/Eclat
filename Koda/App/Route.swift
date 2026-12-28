@@ -70,18 +70,21 @@ extension View {
 
 private struct RouteDestinations: ViewModifier {
     /// One per stack: a cover marked in it is found by the page pushed onto the same stack.
+    @AppStorage("eclat.coverZoom") private var coverZoom = false
+    @Environment(\.accessibilityReduceMotion) private var reduceMotion
     @Namespace private var zoom
+    private var useZoom: Bool { coverZoom && !reduceMotion }
 
     func body(content: Content) -> some View {
         content
             .musicCanvas()
-            .environment(\.routeZoom, zoom)
+            .environment(\.routeZoom, useZoom ? zoom : nil)
             .navigationDestination(for: Route.self) { route in
                 destination(route)
                     .musicCanvas()
-                    .zoomTransition(route.zooms ? route : nil, in: zoom)
+                    .zoomTransition(useZoom && route.zooms ? route : nil, in: zoom)
                     // Set again here: a pushed page doesn't always take the stack's root environment.
-                    .environment(\.routeZoom, zoom)
+                    .environment(\.routeZoom, useZoom ? zoom : nil)
             }
     }
 

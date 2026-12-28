@@ -1,3 +1,7 @@
+# Branch policy
+
+Work on the existing `design/monochrome-music` branch unless the user explicitly selects another branch. Never create a local or remote branch without the user's explicit permission. This includes temporary branches and branches created by worktree or automation commands.
+
 # Before submitting a build candidate
 
 Run two checks before pushing a revision for an iOS build.

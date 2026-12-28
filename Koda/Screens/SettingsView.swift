@@ -8,6 +8,7 @@ struct SettingsView: View {
     @Environment(Library.self) private var library
     @Environment(\.dismiss) private var dismiss
     @State private var confirmOriginal = false
+    @AppStorage("eclat.coverZoom") private var coverZoom = false
     @State private var tuningTaste = false
 
     private var lookAndFeelFooter: String {
@@ -20,17 +21,25 @@ struct SettingsView: View {
         NavigationStack {
             Form {
                 Section {
+                    if app.roster.active.isSignedIn {
+                        Button { app.syncAccount(force: true) } label: {
+                            SettingLabel(app.isSyncingAccount ? "Syncing YouTube Music…" : "Sync YouTube Music", systemImage: "arrow.triangle.2.circlepath")
+                        }
+                        .disabled(app.isSyncingAccount)
+                    } else {
+                        NavigationLink("Sign In to YouTube Music") { YouTubeSignInView(into: app.roster.activeID) }
+                    }
                     NavigationLink {
                         EclatTransfer().id(app.roster.activeID)
                     } label: {
                         LabeledContent {
-                            Text("Transfer")
+                            Text("Device Sync")
                         } label: {
-                            SettingLabel("Devices", systemImage: "ipad.and.iphone")
+                            SettingLabel("iCloud Drive", systemImage: "ipad.and.iphone")
                         }
                     }
                 } footer: {
-                    Text("Pair two devices for automatic library updates or transfer an encrypted file.")
+                    Text("Pair two devices using one private folder in iCloud Drive, or transfer an encrypted file.")
                 }
 
                 Section {
@@ -188,6 +197,9 @@ struct SettingsView: View {
                     } label: {
                         SettingLabel("Appearance", systemImage: "circle.lefthalf.filled")
                     }
+                    #if os(iOS)
+                    Toggle("Zoom into Covers", isOn: $coverZoom)
+                    #endif
                     Toggle(isOn: $settings.animatesPlayerBackground) {
                         SettingLabel("Animate Player Background", systemImage: "wand.and.stars")
                     }
@@ -306,13 +318,10 @@ struct SettingsView: View {
                     LabeledContent("Version", value: Bundle.main.object(forInfoDictionaryKey: "CFBundleShortVersionString") as? String ?? "1.0")
                     UpdateCheckRow()
                     #if os(iOS)
-                    NavigationLink("Widget Taps") { WidgetTapsView() }
+                    NavigationLink("Widgets") { WidgetTapsView() }
                     #endif
                     Link(destination: URL(string: "https://github.com/baranyerlikaya/Eclat")!) {
                         Label("Eclat on GitHub", systemImage: "chevron.left.forwardslash.chevron.right")
-                    }
-                    Link(destination: URL(string: "https://github.com/Ivorisnoob/Koda")!) {
-                        Label("Koda for Android", systemImage: "iphone.gen3")
                     }
                 } header: {
                     Text("About")
@@ -406,7 +415,7 @@ struct LyricsSettingsView: View {
                     Task { await app.lyrics.clearCache() }
                 }
             } footer: {
-                Text("Lyrics found earlier are kept until Eclat closes. This forgets them, so the next song you open asks the sources again.")
+                Text("Lyrics stay available offline until cleared.")
             }
         }
         #if os(iOS)
@@ -512,7 +521,7 @@ struct StorageSettingsView: View {
         Form {
             Section {
                 LabeledContent("Downloads", value: downloads.bytes.formatted(.byteCount(style: .file)))
-                Toggle("Auto-download liked songs", isOn: Binding(
+                Toggle("Auto-download YouTube Music likes", isOn: Binding(
                     get: { app.keeper.autoLikes }, set: { app.keeper.setAutoLikes($0) }))
                 Toggle("Download over Mobile Data", isOn: $downloads.allowsCellular)
                 Button("Remove All Downloads", role: .destructive) { confirmsRemoveAll = true }
@@ -596,56 +605,6 @@ struct StorageSettingsView: View {
 
 // MARK: - Backup
 
-/// A library backup as a file for the share sheet and Files.
-extension AndroidImportSummary {
-    /// What importing takes, said beside the button.
-    static let explanation = "Adds liked songs, listening history and stats, searches, the playlists you made and the albums and playlists you saved from a Koda for Android backup file. Nothing here is replaced. Videos, subscriptions, settings and songs that were files on the phone stay behind."
-
-    /// What was added, as one sentence.
-    var sentence: String {
-        guard !isEmpty else { return "Everything in that backup is already in your library." }
-        func count(_ n: Int, _ one: String, _ many: String) -> String? { n > 0 ? "\(n.formatted()) \(n == 1 ? one : many)" : nil }
-        let parts = [
-            count(likedSongs, "liked song", "liked songs"),
-            count(playlists, "playlist", "playlists"),
-            count(saved, "saved album or playlist", "saved albums and playlists"),
-            count(plays, "play", "plays"),
-            count(searches, "search", "searches"),
-        ].compactMap { $0 }
-        return "Added \(parts.formatted(.list(type: .and)))."
-    }
-}
-
-extension View {
-    /// Picks a Koda for Android backup and adds what Koda can use from it to the library.
-    func androidBackupImporter(isPresented: Binding<Bool>, outcome: Binding<String?>) -> some View {
-        modifier(AndroidBackupImporter(isPresented: isPresented, outcome: outcome))
-    }
-}
-
-private struct AndroidBackupImporter: ViewModifier {
-    @Binding var isPresented: Bool
-    @Binding var outcome: String?
-    @Environment(Library.self) private var library
-
-    func body(content: Content) -> some View {
-        // Android's backup is a zip, whatever name or extension it arrived with.
-        content.fileImporter(isPresented: $isPresented, allowedContentTypes: [.zip, .data]) { result in
-            guard case .success(let url) = result else { return }
-            let scoped = url.startAccessingSecurityScopedResource()
-            defer { if scoped { url.stopAccessingSecurityScopedResource() } }
-            do {
-                let backup = try AndroidBackup.read(Data(contentsOf: url))
-                outcome = library.importAndroid(backup).sentence
-            } catch let error as AndroidBackup.ReadError {
-                outcome = error.localizedDescription
-            } catch {
-                outcome = "Eclat couldn't read that file."
-            }
-        }
-    }
-}
-
 struct LibraryBackupDocument: FileDocument {
     static let readableContentTypes: [UTType] = [.json]
     var data: Data
@@ -667,7 +626,6 @@ struct BackupSettingsView: View {
     @Environment(Library.self) private var library
     @State private var exportDocument: LibraryBackupDocument?
     @State private var importing = false
-    @State private var importingAndroid = false
     @State private var pendingRestore: Data?
     @State private var outcome: String?
 
@@ -691,18 +649,7 @@ struct BackupSettingsView: View {
             } footer: {
                 Text("Replaces everything in your library with what the backup holds.")
             }
-            Section {
-                // On the button rather than the form: two file importers on one view, and
-                // only one of them opens.
-                Button {
-                    importingAndroid = true
-                } label: {
-                    Label("Import from Koda for Android", systemImage: "square.and.arrow.down.on.square")
-                }
-                .androidBackupImporter(isPresented: $importingAndroid, outcome: $outcome)
-            } footer: {
-                Text(AndroidImportSummary.explanation)
-            }
+            Section { ImportMusicButton() }
         }
         .navigationTitle("Back Up and Restore")
         .fileExporter(isPresented: Binding(get: { exportDocument != nil }, set: { if !$0 { exportDocument = nil } }),

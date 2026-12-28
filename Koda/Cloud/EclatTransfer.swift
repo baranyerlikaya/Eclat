@@ -28,6 +28,7 @@ nonisolated private struct TransferLibrary: Codable, Sendable, Equatable {
     let artists: [ArtistSummary]
     let saved: [PlaylistSummary]
     let lists: [UserPlaylist]
+    var extras: RelayExtras? = nil
 
     static let context = Data("Eclat/library/v1".utf8)
 
@@ -129,7 +130,7 @@ struct EclatTransfer: View {
         .onChange(of: phase) { _, state in
             if state != .active { reveal = false }
         }
-        .navigationTitle("Devices")
+        .navigationTitle("iCloud Drive")
         #if os(iOS)
         .sheet(isPresented: $scanning) {
             NavigationStack {
@@ -293,6 +294,17 @@ nonisolated private struct FolderPair: Codable, Sendable {
     }
 }
 
+nonisolated private struct RelayExtras: Codable, Equatable, Sendable {
+    let downloads: DownloadChoices
+    let taste: DiscoveryTaste
+    let queue: PlayQueue
+    let position: Double
+    let theme: String
+    let lyricSize: String
+    let lyricMotion: Bool
+    let animatedBackground: Bool
+}
+
 @MainActor @Observable
 final class LibraryRelay {
     private var pair: FolderPair?
@@ -301,6 +313,75 @@ final class LibraryRelay {
     private(set) var revision = UUID()
     private(set) var status = ""
     var enabled: Bool { pair != nil }
+    private var incomingExtras: RelayExtras?
+
+    private func enabledKey(_ id: UUID) -> String { "Eclat.extras.\(id)" }
+    private func file(_ id: UUID) -> URL {
+        URL.applicationSupportDirectory.appending(path: "Koda/Offline-\(id).json")
+    }
+
+    func sharesExtras(_ id: UUID) -> Bool {
+        _ = revision
+        return UserDefaults.standard.bool(forKey: enabledKey(id))
+    }
+
+    func setExtras(_ enabled: Bool, id: UUID) {
+        UserDefaults.standard.set(enabled, forKey: enabledKey(id))
+        incomingExtras = nil
+        lastSent = nil
+        revision = UUID()
+    }
+
+    private func choices(_ id: UUID) -> DownloadChoices {
+        guard let data = try? Data(contentsOf: file(id)),
+              let value = try? JSONDecoder().decode(DownloadChoices.self, from: data) else { return .init() }
+        return value
+    }
+
+    private func save(_ choices: DownloadChoices, id: UUID) {
+        do { try JSONEncoder().encode(choices).write(to: file(id), options: .atomic) }
+        catch { status = "Could not save download preferences." }
+    }
+
+    func record(_ songs: [Song], adding: Bool, profile: UUID) {
+        guard sharesExtras(profile) else { return }
+        var values = choices(profile)
+        values.record(songs, adding: adding)
+        save(values, id: profile)
+    }
+
+    func removeProfile(_ id: UUID) {
+        forget(id)
+        UserDefaults.standard.removeObject(forKey: enabledKey(id))
+        try? FileManager.default.removeItem(at: file(id))
+    }
+
+    private func extras(_ app: AppModel, id: UUID) -> RelayExtras? {
+        guard sharesExtras(id) else { return nil }
+        let settings = app.settings
+        let downloads = choices(id)
+        app.keeper.receiveDownloads(downloads.songs)
+        return RelayExtras(downloads: downloads, taste: app.discoveryTaste, queue: app.player.queue,
+                           position: app.player.position().rounded(.down), theme: settings.theme.rawValue,
+                           lyricSize: settings.lyricsSize.rawValue, lyricMotion: settings.lyricsMotion,
+                           animatedBackground: settings.animatesPlayerBackground)
+    }
+
+    var resumeTitle: String? { incomingExtras?.queue.current?.song.title }
+    var hasSettings: Bool { incomingExtras != nil }
+
+    func resume(_ app: AppModel) {
+        guard owner == app.roster.activeID, let peer = incomingExtras, peer.position.isFinite else { return }
+        app.player.take(peer.queue, at: max(0, peer.position), playing: true)
+    }
+
+    func useSettings(_ app: AppModel) {
+        guard owner == app.roster.activeID, let peer = incomingExtras else { return }
+        if let theme = AppSettings.Theme(rawValue: peer.theme) { app.settings.theme = theme }
+        if let size = AppSettings.LyricsSize(rawValue: peer.lyricSize) { app.settings.lyricsSize = size }
+        app.settings.lyricsMotion = peer.lyricMotion
+        app.settings.animatesPlayerBackground = peer.animatedBackground
+    }
     var code: String? { pair?.creator == true ? pair?.secret.base64EncodedString() : nil }
 
     func configure(folder: URL, joining: String?, profile: UUID) throws {
@@ -317,6 +398,7 @@ final class LibraryRelay {
         let bookmark = try folder.bookmarkData(options: .minimalBookmark, includingResourceValuesForKeys: nil, relativeTo: nil)
         let new = FolderPair(bookmark: bookmark, secret: secret, creator: joining == nil)
         try new.save(profile)
+        setExtras(false, id: profile)
         lastSent = nil
         owner = profile
         pair = new
@@ -332,25 +414,33 @@ final class LibraryRelay {
             return
         }
         pair = nil
+        setExtras(false, id: profile)
         lastSent = nil
         revision = UUID()
         status = ""
+    }
+
+    func syncNow() {
+        status = "Checking iCloud Drive…"
+        lastSent = nil
+        revision = UUID()
     }
 
     func run(_ app: AppModel) async {
         let id = app.roster.activeID
         let generation = revision
         guard !Task.isCancelled else { return }
-        if owner != id { lastSent = nil }
+        if owner != id { lastSent = nil; incomingExtras = nil }
         owner = id
         pair = FolderPair.load(id)
         guard let pair else { status = ""; return }
         let seenKey = "Eclat.received.\(id).\(pair.channel)"
+        var needsPeer = sharesExtras(id) && incomingExtras == nil
         while !Task.isCancelled && app.roster.activeID == id && generation == revision {
             let lib = app.library
             let snapshot = TransferLibrary(version: 1, liked: lib.liked, albums: lib.albums,
-                                           artists: lib.artists, saved: lib.playlists, lists: lib.userPlaylists)
-            let seen = UserDefaults.standard.string(forKey: seenKey)
+                                           artists: lib.artists, saved: lib.playlists, lists: lib.userPlaylists, extras: extras(app, id: id))
+            let seen = needsPeer ? nil : UserDefaults.standard.string(forKey: seenKey)
             do {
                 let previous = lastSent
                 let work = Task.detached(priority: .utility) {
@@ -366,6 +456,18 @@ final class LibraryRelay {
                 if let incoming {
                     lib.mergeTransfer(liked: incoming.liked, albums: incoming.albums, artists: incoming.artists,
                                       playlists: incoming.saved, lists: incoming.lists)
+                    if sharesExtras(id) {
+                        needsPeer = false
+                        incomingExtras = incoming.extras
+                        if let peer = incoming.extras {
+                            var values = choices(id)
+                            let previous = values
+                            values.merge(peer.downloads)
+                            if values != previous { save(values, id: id) }
+                            app.keeper.receiveDownloads(values.songs)
+                            app.discoveryTaste.merge(peer.taste)
+                        }
+                    }
                     UserDefaults.standard.set(token, forKey: seenKey)
                 }
                 status = token == nil ? "Ready for another device" : "Last checked " + Date.now.formatted(date: .omitted, time: .standard)
@@ -382,6 +484,7 @@ private struct AutomaticTransfer: View {
     @Environment(AppModel.self) private var app
     @Environment(\.scenePhase) private var phase
     @State private var folderPicker = false
+    @State private var confirmDownloads = false
     @State private var selectedID: UUID?
     @State private var showKey = false
     @State private var joining = false
@@ -394,6 +497,27 @@ private struct AutomaticTransfer: View {
         Section {
             if app.relay.enabled {
                 Text(app.relay.status).font(.subheadline)
+                Button("Sync now", systemImage: "arrow.triangle.2.circlepath") { app.relay.syncNow() }
+                let id = app.roster.activeID
+                Toggle("Sync downloads and discovery", isOn: Binding(
+                    get: { app.relay.sharesExtras(id) },
+                    set: { app.relay.setExtras($0, id: id) }
+                ))
+                Text("Enable on both devices. Shares new manual download choices, discovery votes, appearance, lyric preferences and the current playback queue. Audio downloads follow your network settings. Local files stay when removed elsewhere.")
+                    .font(.footnote).foregroundStyle(.secondary)
+                if app.relay.sharesExtras(id) {
+                    Button("Include existing downloads from all profiles on this device") { confirmDownloads = true }
+                        .confirmationDialog("Share this device’s entire download list with the paired profile?",
+                                            isPresented: $confirmDownloads, titleVisibility: .visible) {
+                            Button("Share list") { app.relay.record(app.downloads.songs, adding: true, profile: id) }
+                        }
+                    if let title = app.relay.resumeTitle {
+                        Button("Continue here · \(title)") { app.relay.resume(app) }
+                    }
+                    if app.relay.hasSettings {
+                        Button("Use other device’s appearance and lyric settings") { app.relay.useSettings(app) }
+                    }
+                }
                 if let code = app.relay.code {
                     Button(showKey ? "Hide pairing key" : "Show pairing key") { showKey.toggle() }
                     if showKey {
@@ -429,7 +553,7 @@ private struct AutomaticTransfer: View {
             }
             if !error.isEmpty { Text(error).foregroundStyle(.secondary) }
         } header: {
-            Text("Automatic transfer")
+            Text("iCloud Drive Sync")
         } footer: {
             Text("While Eclat is open, this profile shares encrypted likes, saved music and playlists. Changes depend on folder sync. Additions merge both ways. Deletions and renames stay local, so removed items can return. Disconnecting leaves encrypted copies in the folder.")
         }

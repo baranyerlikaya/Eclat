@@ -36,7 +36,6 @@ struct MusicSidebar: View {
 
                 heading("Library")
                 tab("Library", "square.stack", .library)
-                shortcut("Liked Songs", "heart", .songs(title: "Liked Songs", source: .liked))
                 shortcut("Recently Played", "clock", .songs(title: "Recently Played", source: .recent))
                 shortcut("Downloads", "arrow.down.circle", .songs(title: "Downloads", source: .downloaded))
                 shortcut("History", "clock.arrow.circlepath", .history)
@@ -76,7 +75,14 @@ struct MusicSidebar: View {
             }
             .buttonStyle(MusicPress())
         }
-        .background(SidebarColors.canvas(scheme).ignoresSafeArea())
+        .scrollIndicators(.hidden)
+        .background {
+            ZStack {
+                SidebarColors.canvas(scheme)
+                RadialGradient(colors: [Color(red: 0.54, green: 0.75, blue: 1).opacity(scheme == .dark ? 0.22 : 0.32), .clear],
+                               center: UnitPoint(x: 0, y: 0.25), startRadius: 0, endRadius: 360)
+            }.ignoresSafeArea()
+        }
         .navigationTitle("Eclat")
         .navigationBarTitleDisplayMode(.inline)
         .alert("New Playlist", isPresented: $naming) {

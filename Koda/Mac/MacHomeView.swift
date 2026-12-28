@@ -73,7 +73,7 @@ struct MacHomeView: View {
 
     @ViewBuilder
     private func sections(_ content: HomeModel.Content) -> some View {
-        JumpBackIn()
+        DiscoveryCard(content: content, model: model).padding(.horizontal, MacMetrics.gutter)
         top(content)
         if !library.recent.isEmpty {
             MacShelf(title: "Recently played", seeAll: .songs(title: "Recently Played", source: .recent)) {
@@ -129,7 +129,8 @@ struct MacHomeView: View {
         let showsMix = app.settings.showsMixOnHome
         let room = width > 900 && showsMix ? width - MacMetrics.gutter * 2 - 380 - 28 : width - MacMetrics.gutter * 2
         let columns = max(1, min(3, Int(room / 230)))
-        let picks = Array(content.quickPicks.prefix(columns * 4))
+        let ranked = app.discoveryTaste.ranked(content.quickPicks)
+        let picks = Array(ranked.prefix(columns * 4))
         let layout = width > 900
             ? AnyLayout(HStackLayout(alignment: .top, spacing: 28))
             : AnyLayout(VStackLayout(alignment: .leading, spacing: 28))
@@ -145,7 +146,7 @@ struct MacHomeView: View {
                         .padding(.leading, 6)
                     LazyVGrid(columns: Array(repeating: GridItem(.flexible(), spacing: 8, alignment: .top), count: columns), spacing: 2) {
                         ForEach(Array(picks.enumerated()), id: \.offset) { index, song in
-                            MacSongTile(song: song) { player.play(content.quickPicks, startAt: index) }
+                            MacSongTile(song: song) { player.play(ranked, startAt: index) }
                         }
                     }
                 }

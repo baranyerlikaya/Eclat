@@ -1,8 +1,8 @@
-"""Writes Koda's AltStore / SideStore source from the GitHub releases.
+"""Writes Eclat's AltStore / SideStore source from the GitHub releases.
 
 Usage: python3 -I altstore-source.py <releases.json> <out/source.json>
 
-releases.json is `gh api repos/<repo>/releases`. Each published release with a Koda.ipa
+releases.json is `gh api repos/<repo>/releases`. Each published release with a Eclat.ipa
 becomes a version. AltStore refuses an install whose version, build number or permissions
 differ from what the source claims, so those are read from each IPA's own Info.plist rather
 than from tags or the project.
@@ -40,12 +40,12 @@ def main(releases_path, out_path):
     versions = []
     privacy = None
     for release in published:
-        ipa = next((a for a in release["assets"] if a["name"] == "Koda.ipa"), None)
+        ipa = next((a for name in ("Eclat.ipa", "Koda.ipa") for a in release["assets"] if a["name"] == name), None)
         if ipa is None:
             continue
         info = info_plist(ipa["browser_download_url"])
         if info.get("CFBundleIdentifier") != app["bundleIdentifier"]:
-            sys.exit(f"{release['tag_name']}: Koda.ipa is {info.get('CFBundleIdentifier')}")
+            sys.exit(f"{release['tag_name']}: Eclat.ipa is {info.get('CFBundleIdentifier')}")
         # The newest IPA's usage strings are what AltStore checks on install.
         if privacy is None:
             privacy = {k: v for k, v in sorted(info.items()) if k.endswith("UsageDescription")}
@@ -61,7 +61,7 @@ def main(releases_path, out_path):
         print(f"{release['tag_name']}: {versions[-1]['version']} ({versions[-1]['buildVersion']}), {ipa['size']} bytes")
 
     if not versions:
-        sys.exit("No release has a Koda.ipa")
+        sys.exit("No release has a Eclat.ipa")
 
     app["versions"] = versions
     app["appPermissions"]["privacy"] = privacy

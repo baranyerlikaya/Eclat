@@ -15,8 +15,8 @@ struct SongMenuItems: View {
             Button("Start Radio", systemImage: "dot.radiowaves.left.and.right") { player.startRadio(from: song) }
         }
         Section {
-            let liked = library.isLiked(song)
-            Button(liked ? "Remove from Liked" : "Like", systemImage: liked ? "heart.slash" : "heart") { library.toggleLike(song) }
+            let liked = model.prefers(song)
+            Button(liked ? "Undo Like" : "Like", systemImage: liked ? "heart.slash" : "heart") { model.togglePreference(song) }
             AddToPlaylistMenu(songs: [song])
             DownloadMenuItem(song: song)
             PinMenuItem(pin: .song(song))

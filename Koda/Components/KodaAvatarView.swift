@@ -1,26 +1,19 @@
 import SwiftUI
 
-/// A blank portrait sculpted from two pieces of clear glass.
 struct GlassPortrait: View {
     let size: CGFloat
+    @Environment(\.colorScheme) private var scheme
 
     var body: some View {
-        ZStack {
-            Circle().fill(.clear).glassEffect(.clear, in: Circle())
-            VStack(spacing: size * 0.045) {
-                Circle()
-                    .fill(.primary.opacity(0.16))
-                    .frame(width: size * 0.31, height: size * 0.31)
-                    .glassEffect(.clear, in: Circle())
-                Ellipse()
-                    .fill(.primary.opacity(0.16))
-                    .frame(width: size * 0.64, height: size * 0.46)
-                    .glassEffect(.clear, in: Ellipse())
+        Circle()
+            .fill(scheme == .light ? Color(red: 0.86, green: 0.91, blue: 0.98) : Color(white: 0.22))
+            .frame(width: size, height: size)
+            .overlay {
+                Image(systemName: "person.fill")
+                    .symbolRenderingMode(.monochrome)
+                    .font(.system(size: size * 0.54, weight: .medium))
+                    .foregroundStyle(scheme == .light ? Color(red: 0.08, green: 0.16, blue: 0.28) : .white)
             }
-            .offset(y: size * 0.135)
-        }
-        .frame(width: size, height: size)
-        .clipShape(Circle())
-        .accessibilityHidden(true)
+            .accessibilityHidden(true)
     }
 }

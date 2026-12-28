@@ -49,7 +49,7 @@ public struct DiscordNowPlaying: Equatable, Sendable {
 ///   [ Get Koda ]
 /// ```
 /// Discord drops a whole activity over one field outside its limits, so every string goes
-/// through `text` or `link` on the way in. Field names and limits match Koda for Android's,
+/// through `text` or `link` on the way in. Field names and limits match Android's,
 /// which were checked against Discord's Social SDK; the URL fields are in Discord's own
 /// `SET_ACTIVITY` example.
 struct DiscordActivity: Encodable, Equatable, Sendable {
@@ -102,7 +102,7 @@ struct DiscordActivity: Encodable, Equatable, Sendable {
     static let maxButtonLabel = 32
     /// Discord recommends artwork of at least this many pixels a side.
     static let artworkPixels = 1024
-    static let releasesURL = "https://github.com/Ivorisnoob/Koda-iOS/releases"
+    static let releasesURL = "https://github.com/baranyerlikaya/Eclat/releases"
     /// Not whitespace, so Discord does not trim it away again.
     private static let pad: Character = "\u{2800}"
 
@@ -126,7 +126,7 @@ struct DiscordActivity: Encodable, Equatable, Sendable {
         // Buttons are plain links and can't open Koda, so the label says where the tap goes.
         var buttons: [Button] = []
         if let songURL { buttons.append(Button(label: "Listen on YouTube Music", url: songURL)) }
-        buttons.append(Button(label: "Get Koda", url: Self.releasesURL))
+        buttons.append(Button(label: "Get Éclat", url: Self.releasesURL))
         self.buttons = buttons
     }
 

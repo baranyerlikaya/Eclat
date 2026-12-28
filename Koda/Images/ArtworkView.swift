@@ -19,7 +19,15 @@ struct ArtworkView: View {
     @State private var image: PlatformImage?
 
     private var pixels: Int { Int((size * scale).rounded(.up)) }
-    private var url: URL? { artwork?.url(pixels: max(pixels, 120)) }
+    private var url: URL? {
+        let bucket = [120, 240, 480, 720, 1080].first { $0 >= pixels } ?? pixels
+        return artwork?.url(pixels: bucket)
+    }
+
+    private struct LoadKey: Equatable {
+        var url: URL?
+        var pixels: Int
+    }
 
     var body: some View {
         // The frame is laid out by a plain shape; the image is an overlay cropped to it. A
@@ -54,7 +62,7 @@ struct ArtworkView: View {
         .overlay {
             if colorScheme == .light { shape.strokeBorder(.black.opacity(0.08), lineWidth: 0.5) }
         }
-        .task(id: url) {
+        .task(id: LoadKey(url: url, pixels: pixels)) {
             guard let url else {
                 image = nil
                 return
@@ -63,6 +71,7 @@ struct ArtworkView: View {
                 display(hit, cached: true)
                 return
             }
+            if !dissolvesChanges { image = nil }
             let loaded = await ImagePipeline.shared.image(url, pixels: pixels)
             guard !Task.isCancelled else { return }
             display(loaded, cached: false)
@@ -72,7 +81,7 @@ struct ArtworkView: View {
 
     private func display(_ next: PlatformImage?, cached: Bool) {
         if dissolvesChanges, image != nil, next != nil {
-            withAnimation(.smooth(duration: 0.78)) { image = next }
+            withAnimation(.smooth(duration: 0.32)) { image = next }
         } else if cached {
             image = next
         } else {

@@ -46,13 +46,13 @@ jobs:
       - name: Declare the app group
         run: |
           set -euo pipefail
-          app=build/Build/Products/Release-iphoneos/Koda.app
+          app=build/Build/Products/Release-iphoneos/Eclat.app
           # Inside out: a bundle's signature covers the ones in it.
-          codesign --force --sign - "$app/PlugIns/KodaShare.appex"
-          codesign --force --sign - --entitlements Koda-iOS.entitlements "$app/PlugIns/KodaWidgets.appex"
+          codesign --force --sign - "$app/PlugIns/EclatShare.appex"
+          codesign --force --sign - --entitlements Koda-iOS.entitlements "$app/PlugIns/EclatWidgets.appex"
           codesign --force --sign - --entitlements Koda-iOS.entitlements "$app"
           codesign --verify --deep --strict "$app"
-          for bundle in "$app" "$app/PlugIns/KodaWidgets.appex"; do
+          for bundle in "$app" "$app/PlugIns/EclatWidgets.appex"; do
             codesign -d --entitlements - --xml "$bundle" 2>/dev/null | grep -q group.ivors.Koda \
               || { echo "::error::$bundle doesn't declare the app group"; exit 1; }
           done
@@ -61,14 +61,14 @@ jobs:
       - name: Package .ipa
         run: |
           mkdir -p Payload
-          cp -R build/Build/Products/Release-iphoneos/Koda.app Payload/
-          zip -qry Koda.ipa Payload
-          ls -lh Koda.ipa
+          cp -R build/Build/Products/Release-iphoneos/Eclat.app Payload/
+          zip -qry Eclat.ipa Payload
+          ls -lh Eclat.ipa
 
       - uses: actions/upload-artifact@v7
         with:
-          name: Koda-${{ github.sha }}
-          path: Koda.ipa
+          name: Eclat-${{ github.sha }}
+          path: Eclat.ipa
           retention-days: 30
 
   # The Mac app: SwiftUI on AppKit (target KodaMac), one binary for Apple silicon and Intel.
@@ -92,17 +92,17 @@ jobs:
             ARCHS="arm64 x86_64" ONLY_ACTIVE_ARCH=NO \
             build 2>&1 | tee build.log | tail -n 40 \
             || { echo "::group::Errors"; grep -E "error:" build.log | sort -u | head -100; echo "::endgroup::"; exit 1; }
-          lipo -info build/Build/Products/Release/Koda.app/Contents/MacOS/Koda
+          lipo -info build/Build/Products/Release/Eclat.app/Contents/MacOS/Eclat
 
       # The install window: Koda and Applications laid out on Packaging/dmg-background.tiff
       # by Finder, the disk wearing Koda's icon (see Packaging/make-dmg.sh).
       - name: Package .dmg
         run: |
-          Packaging/make-dmg.sh build/Build/Products/Release/Koda.app Koda.dmg
-          ls -lh Koda.dmg
+          Packaging/make-dmg.sh build/Build/Products/Release/Eclat.app Eclat.dmg
+          ls -lh Eclat.dmg
 
       - uses: actions/upload-artifact@v7
         with:
-          name: Koda-mac-${{ github.sha }}
-          path: Koda.dmg
+          name: Eclat-mac-${{ github.sha }}
+          path: Eclat.dmg
           retention-days: 30

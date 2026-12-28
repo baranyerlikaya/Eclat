@@ -34,7 +34,7 @@ public actor SongLinkFinder {
 
     init(session: URLSession, appVersion: String = "1.0") {
         self.session = session
-        userAgent = "Koda/\(appVersion) ( https://github.com/Ivorisnoob/iKoda )"
+        userAgent = "Eclat/\(appVersion) ( https://github.com/baranyerlikaya/Eclat )"
     }
 
     /// The services a search looks on, in the order they're shown.

@@ -218,7 +218,7 @@ public struct LyricsClient: Sendable {
         guard let url = components.url else { return nil }
         var request = URLRequest(url: url)
         request.timeoutInterval = 8
-        request.setValue("Koda iOS (https://github.com/Ivorisnoob/Koda-iOS)", forHTTPHeaderField: "User-Agent")
+        request.setValue("Eclat iOS (https://github.com/baranyerlikaya/Eclat)", forHTTPHeaderField: "User-Agent")
         request.setValue("application/json, application/xml, text/plain, */*", forHTTPHeaderField: "Accept")
         guard let (data, response) = try? await session.data(for: request),
               let status = (response as? HTTPURLResponse)?.statusCode, (200..<300).contains(status), !data.isEmpty else { return nil }
@@ -226,19 +226,44 @@ public struct LyricsClient: Sendable {
     }
 }
 
-/// Lyrics already found this session, so reopening the panel or replaying a song is instant.
-private actor LyricsCache {
+/// Keep source preferences in the key. A disabled provider must never supply a cached result.
+actor LyricsCache {
+    private let directory: URL
+
+    init(directory: URL = URL.applicationSupportDirectory.appending(path: "Koda/OfflineLyrics")) {
+        self.directory = directory
+    }
+
+    private func file(_ key: String) -> URL {
+        let name = Data(key.utf8).base64EncodedString().replacingOccurrences(of: "/", with: "_")
+        return directory.appendingPathComponent(name + ".json")
+    }
+
     private var entries: [String: Lyrics] = [:]
     private var order: [String] = []
 
-    subscript(id: String) -> Lyrics? { entries[id] }
+    subscript(id: String) -> Lyrics? {
+        if let hit = entries[id] { return hit }
+        guard let data = try? Data(contentsOf: file(id)),
+              let lyrics = try? JSONDecoder().decode(Lyrics.self, from: data) else { return nil }
+        remember(lyrics, for: id)
+        return lyrics
+    }
 
     func clear() {
+        try? FileManager.default.removeItem(at: directory)
         entries = [:]
         order = []
     }
 
     func store(_ lyrics: Lyrics, for id: String) {
+        remember(lyrics, for: id)
+        guard let data = try? JSONEncoder().encode(lyrics) else { return }
+        try? FileManager.default.createDirectory(at: directory, withIntermediateDirectories: true)
+        try? data.write(to: file(id), options: .atomic)
+    }
+
+    private func remember(_ lyrics: Lyrics, for id: String) {
         if entries[id] == nil { order.append(id) }
         entries[id] = lyrics
         if order.count > 60 { entries[order.removeFirst()] = nil }

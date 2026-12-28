@@ -701,9 +701,9 @@ private struct MacTrackRow: View {
 
     @ViewBuilder
     private var likeButton: some View {
-        let liked = library.isLiked(song)
+        let liked = app.prefers(song)
         if liked || hovering {
-            Button { library.toggleLike(song) } label: {
+            Button { app.togglePreference(song) } label: {
                 Image(systemName: liked ? "heart.fill" : "heart")
                     .font(.scaledSystem(size: 12, weight: .semibold))
                     .foregroundStyle(liked ? Color.primary : .secondary)
@@ -711,7 +711,7 @@ private struct MacTrackRow: View {
                     .symbolEffect(.bounce, value: liked)
             }
             .buttonStyle(.plain)
-            .help(liked ? "Remove from Liked" : "Like")
+            .help(liked ? "Undo Like" : "Like")
         }
     }
 

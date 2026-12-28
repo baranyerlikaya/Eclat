@@ -94,7 +94,9 @@ private struct FeaturedReleases: View {
                         card(album)
                             .musicArrival(axis: .horizontal)
                             .containerRelativeFrame(.horizontal) { width, _ in
-                                min(440, max(1, width - 2 * gutter))
+                                let room = max(1, width - 2 * gutter)
+                                let count = max(1, Int((room + 14) / 322))
+                                return min(480, floor((room + 14) / CGFloat(count)) - 14)
                             }
                     }
                 }

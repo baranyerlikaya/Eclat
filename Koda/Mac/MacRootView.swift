@@ -439,9 +439,9 @@ struct MacRootView: View {
     /// everything else opens its page.
     @ViewBuilder
     private var pinnedSidebar: some View {
-        if !library.pins.isEmpty {
+        if library.pins.contains(where: { $0 != .liked }) {
             Section("Pinned", isExpanded: $pinnedExpanded) {
-                ForEach(library.pins) { pin in
+                ForEach(library.pins.filter { $0 != .liked }) { pin in
                     pinnedRow(pin)
                         .contextMenu {
                             PinMenuItem(pin: pin)
@@ -465,7 +465,7 @@ struct MacRootView: View {
         case .artist(let artist): sidebarRow(artist.name, "music.mic", .pinned(pin))
         case .userPlaylist(let id):
             if let playlist = library.userPlaylist(id) { sidebarRow(playlist.name, "music.note", .userPlaylist(id)) }
-        case .liked: sidebarRow("Liked Songs", "heart", .liked)
+        case .liked: EmptyView()
         }
     }
 
@@ -483,7 +483,7 @@ struct MacRootView: View {
         Section("Library", isExpanded: $libraryExpanded) {
             sidebarRow("Recently Played", "clock", .recent)
             sidebarRow("History", "clock.arrow.circlepath", .history)
-            sidebarRow("Liked Songs", "heart", .liked, count: library.liked.count)
+            ImportMusicButton()
             sidebarRow("Albums", "square.stack", .albums)
             sidebarRow("Playlists", "music.note.list", .playlists)
             sidebarRow("Artists", "music.mic", .artists)
@@ -673,7 +673,7 @@ struct MacRootView: View {
                 MacSearchResultsView(model: search)
             }
         case .recent: SavedSongsView(title: "Recently Played", source: .recent)
-        case .liked: SavedSongsView(title: "Liked Songs", source: .liked)
+        case .liked: MacHomeView(model: model.home).id(model.roster.activeID)
         case .downloads: SavedSongsView(title: "Downloads", source: .downloaded)
         case .offline: SavedSongsView(title: "Ready Offline", source: .offline)
         case .albums: MacLibraryGrid(kind: .albums)

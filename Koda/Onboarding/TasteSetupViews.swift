@@ -261,6 +261,7 @@ nonisolated struct ChipFlow: Layout {
 /// or tap ✓ to keep, left or ✕ to skip (it won't be suggested), ♥ to keep and like it. On the
 /// Mac, ← and → answer.
 struct TasteDeckPage: View {
+    @Environment(AppModel.self) private var app
     let taste: TasteModel
     let preview: TastePreview
     let next: () -> Void
@@ -419,7 +420,8 @@ struct TasteDeckPage: View {
     }
 
     private func answer(_ answer: TasteModel.Answer) {
-        guard taste.current != nil else { return }
+        guard let card = taste.current else { return }
+        if case .love = answer { app.discoveryTaste.record(.like, for: card.song) }
         answers += 1
         var transaction = Transaction()
         transaction.disablesAnimations = true

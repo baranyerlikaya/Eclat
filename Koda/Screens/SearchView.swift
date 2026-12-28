@@ -229,7 +229,7 @@ struct SearchView: View {
                 if !model.moods.isEmpty {
                     VStack(alignment: .leading, spacing: 12) {
                         SectionHeader(title: "Moods & genres")
-                        LazyVGrid(columns: [GridItem(.flexible(), spacing: 12), GridItem(.flexible(), spacing: 12)], spacing: 12) {
+                        LazyVGrid(columns: [GridItem(.adaptive(minimum: 150, maximum: 240), spacing: 12)], spacing: 12) {
                             ForEach(model.moods) { mood in
                                 NavigationLink(value: Route.mood(mood)) { MoodTile(mood: mood, covers: model.moodCovers[mood.id] ?? []) }
                                     .buttonStyle(.plain)

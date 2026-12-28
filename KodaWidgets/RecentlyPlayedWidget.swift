@@ -19,7 +19,8 @@ struct RecentlyPlayedProvider: TimelineProvider {
     }
 
     func getTimeline(in context: Context, completion: @escaping (Timeline<RecentlyPlayedEntry>) -> Void) {
-        completion(Timeline(entries: [RecentlyPlayedEntry(date: .now, snapshot: ListeningSnapshot.load())], policy: .never))
+        let entry = RecentlyPlayedEntry(date: .now, snapshot: ListeningSnapshot.load())
+        completion(Timeline(entries: [entry], policy: .after(entry.date.addingTimeInterval(entry.snapshot == nil ? 900 : 1800))))
     }
 }
 
@@ -27,7 +28,7 @@ extension ListeningSnapshot {
     /// The widget gallery's stand-in, before anything has played.
     static let preview = ListeningSnapshot(
         recent: (1...6).map { WidgetSong(id: "preview-\($0)", title: "Song \($0)", artist: "Eclat") },
-        recentColors: nil, days: [WidgetDay.key(.now): 47 * 60], streak: 5, streakEnds: WidgetDay.key(.now),
+        recentColors: nil, days: [WidgetDay.key(.now): 47.0 * 60], streak: 5, streakEnds: WidgetDay.key(.now),
         topArtist: "Your Top Artist", topArtistPlays: 23)
 }
 

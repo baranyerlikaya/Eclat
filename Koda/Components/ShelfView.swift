@@ -60,15 +60,22 @@ struct SectionHeader: View {
 
 /// A shelf of any music items, from a browse response.
 struct ItemShelf: View {
+    @State private var width: CGFloat = 156
     let shelf: Shelf
     var onPlay: (Song) -> Void
 
     var body: some View {
         ShelfView(title: shelf.title, strapline: shelf.strapline, seeAll: shelf.items.count > 6 ? .shelf(shelf) : nil) {
             ForEach(shelf.items) { item in
-                ItemCard(item: item, onPlay: onPlay)
+                ItemCard(item: item, width: width, onPlay: onPlay)
             }
         }
+        .onGeometryChange(for: CGFloat.self) { proxy in
+            let room = proxy.size.width - 40
+            guard room > 540 else { return 156 }
+            let columns = max(3, Int((room + 14) / 174))
+            return min(210, floor((room + 14) / CGFloat(columns)) - 14)
+        } action: { width = $0 }
     }
 }
 
@@ -88,7 +95,10 @@ struct SongColumnsShelf: View {
                 LazyHGrid(rows: Array(repeating: GridItem(.fixed(60), spacing: 0), count: min(4, max(1, songs.count))), spacing: 20) {
                     ForEach(Array(songs.enumerated()), id: \.offset) { index, song in
                         SongRow(song: song) { onPlay(index) }
-                            .containerRelativeFrame(.horizontal) { width, _ in width - 64 }
+                            .containerRelativeFrame(.horizontal) { width, _ in
+                                let columns = max(1, Int((width + 20) / 310))
+                                return columns == 1 ? max(1, width - 64) : floor((width + 20) / CGFloat(columns)) - 20
+                            }
                     }
                 }
                 .scrollTargetLayout()

@@ -124,7 +124,7 @@ final class UpdateCenter {
     private static func latest() async throws -> AppRelease? {
         var request = URLRequest(url: feed, cachePolicy: .reloadIgnoringLocalCacheData, timeoutInterval: 20)
         request.setValue("application/vnd.github+json", forHTTPHeaderField: "Accept")
-        request.setValue("Koda", forHTTPHeaderField: "User-Agent")
+        request.setValue("Eclat", forHTTPHeaderField: "User-Agent")
         let (data, response) = try await URLSession(configuration: .ephemeral).data(for: request)
         guard let http = response as? HTTPURLResponse else { throw URLError(.badServerResponse) }
         // No release published yet.

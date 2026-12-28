@@ -48,6 +48,7 @@ struct KodaApp: App {
             // The queue and position survive the app being closed from the switcher.
             if phase != .active { model.saveState() }
             if phase == .active {
+                model.refreshWidgets()
                 model.lastFM.syncSoon()
                 model.accountsBecameActive()
                 #if os(iOS)
@@ -128,7 +129,7 @@ extension KodaApp {
             .preferredColorScheme(model.settings.theme.colorScheme)
             .frame(minWidth: Platform.isMac ? 700 : nil, minHeight: Platform.isMac ? 520 : nil)
             // Spotlight and Siri learn the liked songs and playlists, and again when they change.
-            .task(id: RelaySession(profile: model.roster.activeID, revision: model.relay.revision, phase: scenePhase)) {
+            .task(id: RelaySession(profile: model.roster.activeID, revision: model.relay.revision, phase: scenePhase, online: model.online)) {
                 if scenePhase == .active { await model.relay.run(model) }
             }
             .task(id: IntentsIndexKey(model.library)) { IntentsIndex.update(model) }
@@ -139,6 +140,7 @@ private struct RelaySession: Equatable {
     let profile: UUID
     let revision: UUID
     let phase: ScenePhase
+    let online: Bool
 }
 
 /// Changes when what Siri and Spotlight are told about does.

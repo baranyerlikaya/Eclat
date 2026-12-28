@@ -99,8 +99,8 @@ struct QueuePanel: View {
             Button("Remove from Queue", systemImage: "minus.circle", role: .destructive) { remove(item) }
         }
         Section {
-            let liked = library.isLiked(item.song)
-            Button(liked ? "Remove from Liked" : "Like", systemImage: liked ? "heart.slash" : "heart") { library.toggleLike(item.song) }
+            let liked = model.prefers(item.song)
+            Button(liked ? "Undo Like" : "Like", systemImage: liked ? "heart.slash" : "heart") { model.togglePreference(item.song) }
             AddToPlaylistMenu(songs: [item.song])
             if let album = item.song.album {
                 Button("Go to Album", systemImage: "square.stack") {

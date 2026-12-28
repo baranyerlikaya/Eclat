@@ -244,15 +244,15 @@ struct StartRadioIntent: AudioPlaybackIntent {
 
 struct LikeCurrentSongIntent: AppIntent {
     static let title: LocalizedStringResource = "Like Current Song"
-    static let description = IntentDescription("Adds the song playing now to your liked songs.", categoryName: "Library")
+    static let description = IntentDescription("Uses the current song to tune recommendations.", categoryName: "Library")
 
     @Dependency private var app: AppModel
 
     @MainActor
     func perform() async throws -> some IntentResult & ProvidesDialog {
         guard let song = app.player.current else { return .result(dialog: "Nothing is playing in Eclat.") }
-        if app.library.isLiked(song) { return .result(dialog: "\(song.title) is already in your liked songs.") }
-        app.library.toggleLike(song)
+        if app.prefers(song) { return .result(dialog: "\(song.title) is already liked.") }
+        app.togglePreference(song)
         return .result(dialog: "Liked \(song.title).")
     }
 }
@@ -288,10 +288,10 @@ struct KodaShortcuts: AppShortcutsProvider {
             "Play my \(\.$playlist) playlist in \(.applicationName)",
         ], shortTitle: "Play Playlist", systemImageName: "music.note.list")
         AppShortcut(intent: PlayLikedSongsIntent(), phrases: [
-            "Play my liked songs in \(.applicationName)",
-            "Shuffle my liked songs in \(.applicationName)",
+            "Play my personal picks in \(.applicationName)",
+            "Shuffle my personal picks in \(.applicationName)",
             "Play my favorites in \(.applicationName)",
-        ], shortTitle: "Liked Songs", systemImageName: "heart.fill")
+        ], shortTitle: "Personal Picks", systemImageName: "heart.fill")
         AppShortcut(intent: SearchAndPlayIntent(), phrases: [
             "Play music in \(.applicationName)",
             "Play something in \(.applicationName)",

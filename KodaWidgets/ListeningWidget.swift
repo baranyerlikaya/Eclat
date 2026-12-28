@@ -25,7 +25,7 @@ struct ListeningProvider: TimelineProvider {
         if let midnight = Calendar.current.nextDate(after: .now, matching: DateComponents(hour: 0, minute: 0), matchingPolicy: .nextTime) {
             entries.append(ListeningEntry(date: midnight, snapshot: snapshot))
         }
-        completion(Timeline(entries: entries, policy: .never))
+        completion(Timeline(entries: entries, policy: .after(Date.now.addingTimeInterval(snapshot == nil ? 900 : 1800))))
     }
 }
 
@@ -154,7 +154,7 @@ struct ListeningView: View {
     #if os(iOS)
     /// Today's minutes in a ring that fills toward the week's daily average.
     private var circular: some View {
-        let goal = max(30 * 60, averageDay)
+        let goal = max(1800.0, averageDay)
         return Gauge(value: min(today, goal), in: 0...goal) {
             Image(systemName: "headphones")
         } currentValueLabel: {

@@ -323,18 +323,36 @@ struct HomeView: View {
     @Environment(Player.self) private var player
     @Environment(Library.self) private var library
     @State private var recapStory: RecapPeriod?
+    @State private var roomy = false
+    @State private var artistWidth: CGFloat = 108
     private var model: HomeModel { app.home }
 
     var body: some View {
         ScrollView {
+            let layout = roomy ? AnyLayout(HStackLayout(alignment: .center, spacing: 20)) : AnyLayout(VStackLayout(spacing: 18))
+            layout {
+                DiscoveryCard(content: model.state.value ?? HomeModel.Content(), model: model)
+                    .frame(maxWidth: .infinity)
+                if app.settings.showsMixOnHome {
+                    if let mix = model.mix {
+                        MixHero(mix: mix)
+                            .frame(maxWidth: .infinity)
+                            .contextMenu { HideMixButton() }
+                    } else if model.mixPending {
+                        MixHero(mix: .placeholder).loadingPlaceholder()
+                    }
+                }
+            }
+            .padding(.horizontal, 20)
+            .padding(.bottom, 14)
             Group {
                 switch model.state {
                 case .loading:
                     // Home's own sections from stand-in content, so loading has the page's shape.
-                    LazyVStack(alignment: .leading, spacing: 30) {
+                    LazyVStack(alignment: .leading, spacing: 22) {
                         sections(.placeholder)
                     }
-                    .padding(.top, 8)
+                    .padding(.top, 4)
                     .padding(.bottom, 28)
                     .loadingPlaceholder()
                 case .failed(let message):
@@ -349,10 +367,10 @@ struct HomeView: View {
                     .frame(minHeight: 400)
                 case .loaded(let content):
                     // Moods and genres live on Search, as tiles; Home leads with what is yours.
-                    LazyVStack(alignment: .leading, spacing: 30) {
+                    LazyVStack(alignment: .leading, spacing: 22) {
                         sections(content)
                     }
-                    .padding(.top, 8)
+                    .padding(.top, 4)
                     .padding(.bottom, 28)
                     .transition(.opacity)
                 }
@@ -360,6 +378,12 @@ struct HomeView: View {
             .animation(.smooth, value: model.state.value == nil)
         }
         .musicCanvas()
+        .onGeometryChange(for: CGFloat.self) { proxy in
+            let available = max(1, proxy.size.width - 40)
+            let count = max(2, Int((available + 14) / (available >= 660 ? 150 : 114)))
+            return floor((available - CGFloat(count - 1) * 14) / CGFloat(count))
+        } action: { artistWidth = $0 }
+        .onGeometryChange(for: Bool.self) { $0.size.width >= 720 } action: { roomy = $0 }
         .navigationTitle("Home")
         #if os(iOS)
         .toolbar {
@@ -389,21 +413,6 @@ struct HomeView: View {
 
     @ViewBuilder
     private func sections(_ content: HomeModel.Content) -> some View {
-        JumpBackIn()
-        if app.settings.showsMixOnHome {
-            if let mix = model.mix {
-                MixHero(mix: mix)
-                    .musicArrival()
-                    .padding(.horizontal, 20)
-                    .contextMenu { HideMixButton() }
-                    .transition(.scale(scale: 0.96).combined(with: .opacity))
-            } else if model.mixPending {
-                MixHero(mix: .placeholder)
-                    .loadingPlaceholder()
-                    .padding(.horizontal, 20)
-            }
-        }
-
         if app.settings.showsRecapOnHome, !Platform.isMac, let due = app.recap.homeMoment {
             RecapHomeCard(preview: due) { recapStory = due.period }
                 .padding(.horizontal, 20)
@@ -411,16 +420,17 @@ struct HomeView: View {
         }
 
 
-        if !content.quickPicks.isEmpty {
-            SongColumnsShelf(title: content.quickPicksTitle, strapline: content.quickPicks == content.trending ? "Trending now" : "Start with these", songs: content.quickPicks) { index in
-                player.play(content.quickPicks, startAt: index)
+        let picks = app.discoveryTaste.ranked(content.quickPicks)
+        if !picks.isEmpty {
+            SongColumnsShelf(title: content.quickPicksTitle, strapline: content.quickPicks == content.trending ? "Trending now" : "Start with these", songs: picks) { index in
+                player.play(picks, startAt: index)
             }
         }
         if !library.recent.isEmpty {
             ShelfView(title: "Recently played", seeAll: .songs(title: "Recently Played", source: .recent)) {
                 ForEach(Array(library.recent.prefix(12).enumerated()), id: \.element.id) { index, song in
                     Button { player.play(Array(library.recent.prefix(50)), startAt: index) } label: {
-                        CoverCard(artwork: song.artwork, title: song.title, subtitle: song.artistLine, width: 140)
+                        CoverCard(artwork: song.artwork, title: song.title, subtitle: song.artistLine, width: roomy ? 184 : 140)
                     }
                     .buttonStyle(MusicPress())
                     .contextMenu { SongMenuItems(song: song) } preview: { SongPreview(song: song) }
@@ -451,20 +461,25 @@ struct HomeView: View {
                 ForEach(yours, id: \.name) { ref in
                     if let id = ref.id {
                         let artist = ArtistSummary(id: id, name: ref.name, artwork: model.artistPhotos[id])
-                        NavigationLink(value: Route.artist(artist)) { ArtistCard(artist: artist, width: 112) }
+                        NavigationLink(value: Route.artist(artist)) { ArtistCard(artist: artist, width: artistWidth) }
                             .buttonStyle(MusicPress())
                     }
                 }
             }
         }
         ForEach(model.similar) { likes in
-            ItemShelf(shelf: HomeModel.similarShelf(likes)) { player.startRadio(from: $0) }
+            let shelf = HomeModel.similarShelf(likes)
+            ShelfView(title: shelf.title, strapline: shelf.strapline, seeAll: .shelf(shelf)) {
+                ForEach(shelf.items) { item in
+                    ItemCard(item: item, width: artistWidth / 0.8) { player.startRadio(from: $0) }
+                }
+            }
         }
         if model.forgotten.count >= 4 {
             ShelfView(title: "Forgotten favourites", strapline: "Played often, not lately") {
                 ForEach(Array(model.forgotten.enumerated()), id: \.element.id) { index, song in
                     Button { player.play(model.forgotten, startAt: index) } label: {
-                        CoverCard(artwork: song.artwork, title: song.title, subtitle: song.artistLine, width: 140)
+                        CoverCard(artwork: song.artwork, title: song.title, subtitle: song.artistLine, width: roomy ? 184 : 140)
                     }
                     .buttonStyle(MusicPress())
                     .contextMenu { SongMenuItems(song: song) } preview: { SongPreview(song: song) }
@@ -565,12 +580,12 @@ struct MixHero: View {
     @State private var taps = 0
     @State private var isPressed = false
     @Environment(\.accessibilityReduceMotion) private var reduceMotion
-    @ScaledMetric(relativeTo: .largeTitle) private var scaledCover: CGFloat = 94
-    private var coverSize: CGFloat { min(scaledCover, 96) }
+    @Environment(\.dynamicTypeSize) private var typeSize
+    @State private var wide = false
 
     private static let cornerRadius: CGFloat = 26
-    private static let padding: CGFloat = 20
-    private static let playSize: CGFloat = 52
+    private static let padding: CGFloat = 16
+    private static let playSize: CGFloat = 46
 
     private var covers: [Artwork] {
         var seen = Set<URL>()
@@ -597,47 +612,62 @@ struct MixHero: View {
     var body: some View {
         let shape = RoundedRectangle(cornerRadius: Self.cornerRadius, style: .continuous)
         NavigationLink(value: Route.songList(title: title, subtitle: caption, songs: mix.songs)) {
-            VStack(alignment: .leading, spacing: 0) {
-                coverRow
-                    .padding(.bottom, 24)
-                Text(mix.isPersonal ? "Made for You" : "New Music")
-                    .font(.scaled(.caption).weight(.semibold))
-                    .textCase(.uppercase)
-                    .foregroundStyle(.secondary)
-                Text(title)
-                    .font(.scaled(.largeTitle).bold())
-                    .foregroundStyle(.primary)
-                    .lineLimit(1)
-                    .minimumScaleFactor(0.8)
-                HStack(spacing: 16) {
-                    Text(caption)
-                        .font(.scaled(.subheadline))
-                        .foregroundStyle(.secondary)
-                        .lineLimit(2)
-                        .frame(maxWidth: .infinity, alignment: .leading)
-                    // Room for the play button, which sits over the card rather than inside the link.
+            let art = covers
+            let beside = (wide || art.count == 1) && !typeSize.isAccessibilitySize
+            let layout = beside ? AnyLayout(HStackLayout(spacing: 18)) : AnyLayout(VStackLayout(spacing: 14))
+            layout {
+                coverRow(art)
+                    .frame(maxWidth: beside ? (art.count == 1 ? 88 : 270) : .infinity)
+                HStack(spacing: 10) {
+                    VStack(alignment: .leading, spacing: 3) {
+                        Text(mix.isPersonal ? "Made for You" : "New Music")
+                            .font(.scaled(.caption2).weight(.semibold))
+                            .textCase(.uppercase)
+                            .tracking(0.8)
+                            .foregroundStyle(.secondary)
+                        Text(title)
+                            .font(.scaled(.title).bold())
+                            .lineLimit(2)
+                            .minimumScaleFactor(0.85)
+                        Text(caption)
+                            .font(.scaled(.subheadline))
+                            .foregroundStyle(.primary.opacity(0.8))
+                            .lineLimit(typeSize.isAccessibilitySize ? 4 : 2)
+                    }
+                    .multilineTextAlignment(.leading)
+                    .frame(maxWidth: .infinity, alignment: .leading)
                     Color.clear.frame(width: Self.playSize, height: Self.playSize)
+                        .anchorPreference(key: MixPlayAnchor.self, value: .bounds) { $0 }
                 }
             }
+            .onGeometryChange(for: Bool.self) { $0.size.width >= 540 } action: { wide = $0 }
             .padding(Self.padding)
             .frame(maxWidth: .infinity, alignment: .leading)
             .musicGlass(Self.cornerRadius, artwork: mix.songs.first?.artwork)
             .contentShape(shape)
         }
         .buttonStyle(PressReporting(isPressed: $isPressed))
-        .overlay(alignment: .bottomTrailing) {
-            Button {
-                taps += 1
-                player.play(mix.songs)
-            } label: {
-                Image(systemName: "play.fill")
-                    .font(.scaled(.title3).weight(.semibold))
-                    .frame(width: Self.playSize, height: Self.playSize)
+        .overlayPreferenceValue(MixPlayAnchor.self) { anchor in
+            GeometryReader { proxy in
+                if let anchor {
+                    let slot = proxy[anchor]
+                    Button {
+                        taps += 1
+                        player.play(mix.songs)
+                    } label: {
+                        Image(systemName: "play.fill")
+                            .font(.system(size: 18, weight: .semibold))
+                            .padding(.leading, 2)
+                            .frame(width: Self.playSize, height: Self.playSize)
+                            .background(.primary.opacity(0.14), in: .circle)
+                            .contentShape(.circle)
+                    }
+                    .buttonStyle(.plain)
+                    .accessibilityLabel("Play \(title)")
+                    .sensoryFeedback(.impact(weight: .medium), trigger: taps)
+                    .position(x: slot.midX, y: slot.midY)
+                }
             }
-            .buttonStyle(MusicPress())
-            .padding(Self.padding)
-            .accessibilityLabel("Play \(title)")
-            .sensoryFeedback(.impact(weight: .medium), trigger: taps)
         }
         // The card and its play button press down together, as one object.
         .scaleEffect(isPressed && !reduceMotion ? 0.96 : 1)
@@ -645,39 +675,31 @@ struct MixHero: View {
         .accessibilityElement(children: .contain)
     }
 
-    /// Up to three covers overlapping left to right, the first on top; empty slots while
-    /// there are none, so the card keeps its height.
-    @ViewBuilder
-    private var coverRow: some View {
-        let covers = covers
-        let shape = RoundedRectangle(cornerRadius: 12, style: .continuous)
-        HStack(spacing: -coverSize * 0.3) {
-            if covers.isEmpty {
-                // One flat shape, each slot cut out of the one behind it, so the overlaps
-                // don't stack translucent grey and shadows into darker patches.
-                ForEach(0..<3, id: \.self) { index in
-                    shape.fill(.white)
-                        .frame(width: coverSize, height: coverSize)
-                        .background { shape.padding(-3).blendMode(.destinationOut) }
-                        .zIndex(Double(-index))
-                }
-            } else {
-                ForEach(covers.indices, id: \.self) { index in
-                    // Opaque under the image, so a cover still loading hides the one behind it.
-                    ArtworkView(artwork: covers[index], size: coverSize, cornerRadius: 12)
-                        .background(Color.black, in: shape)
-                        .shadow(color: .black.opacity(0.22), radius: 8, y: 4)
-                        .rotationEffect(.degrees(reduceMotion ? 0 : Double(index - 1) * (isPressed ? 2 : 8)))
-                        .offset(y: reduceMotion || isPressed || index != 1 ? 0 : -5)
-                        .animation(reduceMotion ? nil : .spring(response: 0.42 + Double(index) * 0.05,
-                                                               dampingFraction: 0.7), value: isPressed)
-                        .zIndex(Double(-index))
-                }
+    /// Each cover receives an equal share of the row, including the loading skeleton.
+    private func coverRow(_ art: [Artwork]) -> some View {
+        HStack(spacing: 8) {
+            ForEach(0..<(art.isEmpty ? 3 : art.count), id: \.self) { index in
+                Color.clear
+                    .aspectRatio(1, contentMode: .fit)
+                    .overlay {
+                        if art.isEmpty {
+                            Color.primary.opacity(0.12)
+                        } else {
+                            ArtworkView(artwork: art[index], size: 150, cornerRadius: 12, fillsFrame: true)
+                        }
+                    }
+                    .clipShape(.rect(cornerRadius: 12, style: .continuous))
+                    .shadow(color: .black.opacity(0.16), radius: 4, y: 2)
             }
         }
-        .compositingGroup()
-        .opacity(covers.isEmpty ? 0.16 : 1)
         .accessibilityHidden(true)
+    }
+}
+
+private struct MixPlayAnchor: PreferenceKey {
+    static var defaultValue: Anchor<CGRect>? { nil }
+    static func reduce(value: inout Anchor<CGRect>?, nextValue: () -> Anchor<CGRect>?) {
+        value = nextValue() ?? value
     }
 }
 
@@ -689,135 +711,5 @@ private struct PressReporting: ButtonStyle {
     func makeBody(configuration: Configuration) -> some View {
         configuration.label
             .onChange(of: configuration.isPressed) { _, pressed in isPressed = pressed }
-    }
-}
-
-// MARK: - Jump back in
-
-/// Up to eight things the listener keeps going back to, as a row of covers.
-struct JumpBackIn: View {
-    @Environment(Library.self) private var library
-
-    private static let limit = 6
-
-    enum Item: Identifiable {
-        case liked(count: Int, songs: [Song])
-        case userPlaylist(UserPlaylist)
-        case album(AlbumSummary)
-        case playlist(PlaylistSummary)
-
-        var id: String {
-            switch self {
-            case .liked: "liked"
-            case .userPlaylist(let p): "user-\(p.id)"
-            case .album(let a): "album-\(a.id)"
-            case .playlist(let p): "playlist-\(p.id)"
-            }
-        }
-    }
-
-    private var items: [Item] { Self.items(in: library) }
-
-    /// What the listener keeps going back to, for the phone's row and the Mac's shelf alike.
-    static func items(in library: Library) -> [Item] {
-        let limit = Self.limit
-        var items: [Item] = []
-        if !library.liked.isEmpty { items.append(.liked(count: library.liked.count, songs: library.liked)) }
-        let playlists = library.userPlaylists.filter { !$0.songs.isEmpty }.sorted { $0.modified > $1.modified }
-        items += playlists.prefix(2).map(Item.userPlaylist)
-        // Albums of songs played lately, newest first, one each.
-        var seenAlbums = Set<String>()
-        for song in library.recent {
-            guard let album = song.album, seenAlbums.insert(album.id).inserted else { continue }
-            items.append(.album(AlbumSummary(id: album.id, title: album.title, artistLine: song.artistLine, artists: song.artists, artwork: song.artwork)))
-            if items.count >= limit { break }
-        }
-        for album in library.albums where items.count < limit && seenAlbums.insert(album.id).inserted {
-            items.append(.album(album))
-        }
-        items += library.playlists.prefix(max(0, limit - items.count)).map(Item.playlist)
-        return Array(items.prefix(limit))
-    }
-
-    var body: some View {
-        let items = items
-        if !items.isEmpty {
-            VStack(alignment: .leading, spacing: 12) {
-                SectionHeader(title: "Jump back in")
-                LazyVGrid(columns: [GridItem(.adaptive(minimum: 146), spacing: 10)], spacing: 10) {
-                    ForEach(items) { item in
-                        NavigationLink(value: Self.route(item)) {
-                            HStack(spacing: 10) {
-                                Self.cover(item, size: 50)
-                                    .clipShape(.rect(cornerRadius: 16))
-                                Text(Self.title(item)).font(.scaled(.subheadline).weight(.semibold))
-                                    .lineLimit(2).minimumScaleFactor(0.8)
-                                    .multilineTextAlignment(.leading)
-                                    .frame(maxWidth: .infinity, alignment: .leading)
-                            }
-                            .padding(6).padding(.trailing, 4)
-                            .musicGlass(22)
-                        }
-                        .buttonStyle(MusicPress())
-                    }
-                }
-            }
-            .padding(.horizontal, Platform.isMac ? MacMetrics.gutter : 20)
-            .musicArrival()
-        }
-    }
-
-    static func route(_ item: Item) -> Route {
-        switch item {
-        case .liked: .songs(title: "Liked Songs", source: .liked)
-        case .userPlaylist(let p): .userPlaylist(p.id)
-        case .album(let a): .album(a)
-        case .playlist(let p): .playlist(p)
-        }
-    }
-
-    static func title(_ item: Item) -> String {
-        switch item {
-        case .liked: "Liked Songs"
-        case .userPlaylist(let p): p.name
-        case .album(let a): a.title
-        case .playlist(let p): p.title
-        }
-    }
-
-    static func subtitle(_ item: Item) -> String? {
-        switch item {
-        case .liked(let count, _): songCount(count)
-        case .userPlaylist(let p): songCount(p.songs.count)
-        case .album(let a): a.artistLine.isEmpty ? nil : a.artistLine
-        case .playlist(let p): p.subtitle
-        }
-    }
-
-    /// The item's cover alone, at `size`: liked songs and the listener's playlists as mosaics.
-    @ViewBuilder
-    static func cover(_ item: Item, size: CGFloat) -> some View {
-        switch item {
-        case .liked(_, let songs):
-            PlaylistMosaic(songs: songs, size: size)
-                .overlay(alignment: .bottomTrailing) {
-                    Image(systemName: "heart.fill")
-                        .font(.scaledSystem(size: 13, weight: .bold))
-                        .foregroundStyle(.white)
-                        .frame(width: 28, height: 28)
-                        .shadow(color: .black.opacity(0.8), radius: 3, y: 1)
-                        .padding(8)
-                }
-        case .userPlaylist(let p):
-            PlaylistCover(playlist: p, size: size)
-        case .album(let a):
-            ArtworkView(artwork: a.artwork, size: size, cornerRadius: 10)
-        case .playlist(let p):
-            ArtworkView(artwork: p.artwork, size: size, cornerRadius: 10)
-        }
-    }
-
-    private static func songCount(_ count: Int) -> String {
-        count == 1 ? "1 song" : "\(count) songs"
     }
 }

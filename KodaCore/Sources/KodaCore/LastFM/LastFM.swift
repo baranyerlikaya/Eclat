@@ -411,7 +411,7 @@ public final class LastFM {
             components.queryItems = all.sorted { $0.key < $1.key }.map { URLQueryItem(name: $0.key, value: $0.value) }
             request = URLRequest(url: components.url!)
         }
-        request.setValue("Koda/1.0 (https://github.com/Ivorisnoob/Koda-iOS)", forHTTPHeaderField: "User-Agent")
+        request.setValue("Eclat/1.0 (https://github.com/baranyerlikaya/Eclat)", forHTTPHeaderField: "User-Agent")
 
         let data: Data
         do {

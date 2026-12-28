@@ -6,7 +6,7 @@ import WidgetKit
 // desktop: the cover on its own colours, the song, where it has got to, the transport, and
 // (large) what's next. The app writes it to the shared folder and reloads the widget whenever
 // it changes (`WidgetBridge`); with nothing playing, or in a build with no shared folder, it is
-// a way in: liked songs, shuffled.
+// a way in: personal picks, shuffled.
 
 struct NowPlayingEntry: TimelineEntry {
     let date: Date
@@ -30,9 +30,16 @@ struct NowPlayingProvider: TimelineProvider {
             stopped.isPlaying = false
             stopped.position = snapshot.duration
             let end = snapshot.date.addingTimeInterval(max(0, snapshot.duration - snapshot.position) + 30)
-            entries.append(NowPlayingEntry(date: max(end, Date().addingTimeInterval(1)), snapshot: stopped))
+            if end <= now.date {
+                entries[0].snapshot = stopped
+            } else {
+                entries.append(NowPlayingEntry(date: end, snapshot: stopped))
+            }
         }
-        completion(Timeline(entries: entries, policy: .never))
+        // A missed push must not leave the widget stuck until the next track.
+        let retry = min(entries.last?.date.addingTimeInterval(900) ?? now.date.addingTimeInterval(900),
+                        now.date.addingTimeInterval(1800))
+        completion(Timeline(entries: entries, policy: .after(retry)))
     }
 }
 
@@ -188,7 +195,7 @@ struct NowPlayingWidgetView: View {
         }
     }
 
-    /// Nothing playing: liked songs, shuffled, as the Quick Play widget offers.
+    /// Nothing playing: personal picks, shuffled, as the Quick Play widget offers.
     private var idle: some View {
         Button(intent: PlayLikedSongsIntent(shuffle: true)) {
             VStack(alignment: .leading, spacing: 0) {
@@ -200,7 +207,7 @@ struct NowPlayingWidgetView: View {
                 Spacer(minLength: 8)
                 Text("Nothing Playing")
                     .font(.headline.weight(.bold))
-                Label("Shuffle Liked Songs", systemImage: "shuffle")
+                Label("Shuffle Personal Picks", systemImage: "shuffle")
                     .font(.caption.weight(.semibold))
                     .foregroundStyle(.white.opacity(0.75))
             }
@@ -238,7 +245,7 @@ struct NowPlayingWidgetView: View {
                     Label("Nothing Playing", systemImage: "play.circle.fill")
                         .font(.headline)
                         .widgetAccentable()
-                    Text("Tap to shuffle liked songs")
+                    Text("Tap to shuffle personal picks")
                         .font(.caption)
                         .foregroundStyle(.secondary)
                 }
@@ -269,7 +276,7 @@ struct NowPlayingWidgetView: View {
                     .widgetAccentable()
             }
             .buttonStyle(.plain)
-            .accessibilityLabel("Shuffle Liked Songs")
+            .accessibilityLabel("Shuffle Personal Picks")
         }
     }
 

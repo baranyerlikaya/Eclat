@@ -6,13 +6,27 @@ import UIKit
 /// to find out where taps go on the iOS versions where the buttons do nothing (issue #10).
 struct WidgetTapsView: View {
     @State private var entries: [WidgetTaps.Entry] = []
-    private let hasFolder = SharedContainer.directory != nil
+    @Environment(AppModel.self) private var app
+    @State private var hasFolder = SharedContainer.directory != nil
+    @State private var published: Date?
+    @State private var requested = false
 
     var body: some View {
         Form {
+            Section("Widget data") {
+                Button("Refresh Widgets", systemImage: "arrow.clockwise") {
+                    app.refreshWidgets()
+                    requested = true
+                    hasFolder = SharedContainer.directory != nil
+                }
+                if let published {
+                    LabeledContent("Last playback update", value: published.formatted(date: .abbreviated, time: .standard))
+                }
+                if requested && hasFolder { Text("Refresh requested. iOS schedules the update.").font(.footnote) }
+            }
             if !hasFolder {
                 Section {
-                    Text("This copy of Eclat shares no folder with its widgets, so taps can't be traced or handed over.")
+                    Text("Shared storage unavailable. Unlock your device and retry. If this continues, check that Éclat and its widget extension were signed with the same App Group.")
                 }
             } else if entries.isEmpty {
                 Section {
@@ -40,10 +54,12 @@ struct WidgetTapsView: View {
                 }
             }
         }
-        .navigationTitle("Widget Taps")
+        .navigationTitle("Widgets")
         // Both the app and the widget write the trace, so read it again while it's open.
         .task {
             while !Task.isCancelled {
+                hasFolder = SharedContainer.directory != nil
+                published = NowPlayingSnapshot.load()?.date
                 entries = WidgetTaps.trace()
                 try? await Task.sleep(for: .seconds(2))
             }

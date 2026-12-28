@@ -12,7 +12,6 @@ struct NowPlayingView: View {
     @Environment(Library.self) private var library
     @Environment(\.dismiss) private var dismiss
     @Environment(\.closeNowPlaying) private var closeNowPlaying
-    @GestureState(resetTransaction: Transaction(animation: .smooth(duration: 0.24))) private var pull: CGFloat = 0
     @State private var panel: Panel = .artwork
     @Namespace private var artworkSpace
     @Environment(\.accessibilityReduceMotion) private var reduceMotion
@@ -53,7 +52,7 @@ struct NowPlayingView: View {
                               beside: panel != .artwork, visible: showsMotionArt) { hasTallArt = $0 }
                     .opacity(showsMotionArt ? 1 : 0)
                     .animation(.smooth(duration: 0.6), value: showsMotionArt)
-                    .animation(.smooth(duration: 0.45), value: panel)
+                    .animation(.smooth(duration: 0.26), value: panel)
             }
             if !reduceMotion, !isWide, !landscape, player.current != nil {
                 // Kept while lyrics or the queue are open, paused, so coming back doesn't load it again.
@@ -69,10 +68,6 @@ struct NowPlayingView: View {
                 tallLayout
             }
         }
-        #if os(iOS)
-        .offset(y: reduceMotion ? 0 : pull)
-        .simultaneousGesture(dismissDrag)
-        #endif
         // Escape closes the player, in either layout, as it closes a full view anywhere on the Mac.
         .background {
             Button("Close") { close() }
@@ -220,26 +215,6 @@ struct NowPlayingView: View {
     }
 
     #if os(iOS)
-    // The header can always be dragged. The lyrics, queue and sliders keep their own gestures.
-    private var dismissDrag: some Gesture {
-        DragGesture(minimumDistance: 14, coordinateSpace: .global)
-            .updating($pull) { value, distance, _ in
-                guard canPull(value) else { return }
-                distance = value.translation.height * 0.78
-            }
-            .onEnded { value in
-                guard canPull(value) else { return }
-                let travel = value.translation.height
-                if travel > min(size.height * 0.17, 128) ||
-                    (travel > 44 && value.predictedEndTranslation.height > 245) { close() }
-            }
-    }
-
-    private func canPull(_ value: DragGesture.Value) -> Bool {
-        let area = panel == .artwork && !landscape ? size.height * 0.60 : 108
-        return value.startLocation.y < area && value.translation.height > abs(value.translation.width) * 1.35
-    }
-
     private var skipDrag: some Gesture {
         DragGesture(minimumDistance: 24).onEnded { value in
             let delta = value.translation
@@ -278,7 +253,7 @@ struct NowPlayingView: View {
                     .transition(.scale(scale: 0.8).combined(with: .opacity))
             } else {
                 // The phone's grab handle; on the Mac the player closes with its button or Esc.
-                if !Platform.isMac {
+                if !Platform.isMac && closeNowPlaying == nil {
                     Capsule().fill(.white.opacity(0.4)).frame(width: 36, height: 5)
                 }
             }
@@ -391,14 +366,14 @@ struct NowPlayingView: View {
                         .id(player.current?.artistLine)
                         .transition(.opacity.combined(with: .offset(y: 7)))
                 }
-                .animation(reduceMotion ? nil : .smooth(duration: 0.4).delay(0.08), value: player.current?.artistLine)
+                .animation(reduceMotion ? nil : .smooth(duration: 0.22), value: player.current?.artistLine)
             }
             .frame(maxWidth: .infinity, alignment: .leading)
             if let song = player.current {
                 LikeButton(song: song)
             }
         }
-        .animation(reduceMotion ? nil : .smooth(duration: 0.35), value: player.current?.id)
+        .animation(reduceMotion ? nil : .smooth(duration: 0.22), value: player.current?.id)
     }
 
     /// The cover, title and like button in one row, above lyrics or the queue.
@@ -568,12 +543,12 @@ private struct MeshBackground: View {
 
 struct LikeButton: View {
     let song: Song
-    @Environment(Library.self) private var library
+    @Environment(AppModel.self) private var app
 
     var body: some View {
-        let liked = library.isLiked(song)
+        let liked = app.prefers(song)
         Button {
-            library.toggleLike(song)
+            app.togglePreference(song)
         } label: {
             Image(systemName: liked ? "heart.fill" : "heart")
                 .font(.scaled(.title3).weight(.semibold))

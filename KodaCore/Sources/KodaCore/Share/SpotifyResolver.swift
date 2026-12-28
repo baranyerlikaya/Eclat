@@ -56,7 +56,7 @@ public actor SpotifyResolver {
         configuration.urlCache = nil
         self.music = music
         session = URLSession(configuration: configuration)
-        userAgent = "Koda/\(appVersion) ( https://github.com/Ivorisnoob/iKoda )"
+        userAgent = "Eclat/\(appVersion) ( https://github.com/baranyerlikaya/Eclat )"
     }
 
     // MARK: Links

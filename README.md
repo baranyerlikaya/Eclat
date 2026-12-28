@@ -1,22 +1,21 @@
 <p align="center">
-  <img src="docs/icon.png" width="120" alt="Koda icon"/>
+  <img src="docs/icon.png" width="120" alt="Éclat icon"/>
 </p>
 
-<h1 align="center">Koda for iPhone and Mac</h1>
+<h1 align="center">Éclat for iPhone and Mac</h1>
 
 <p align="center">
   <b>YouTube Music and YouTube, in one app written in SwiftUI with Liquid Glass.</b>
 </p>
 
 <p align="center">
-  <a href="https://github.com/Ivorisnoob/iKoda/releases/latest"><img src="https://img.shields.io/github/v/release/Ivorisnoob/iKoda?style=for-the-badge&label=Download&color=FA5C5C" alt="Latest release"/></a>
+  <a href="https://github.com/baranyerlikaya/Eclat/releases/latest"><img src="https://img.shields.io/github/v/release/baranyerlikaya/Eclat?style=for-the-badge&label=Download&color=FA5C5C" alt="Latest release"/></a>
   <img src="https://img.shields.io/badge/iOS-26%2B-black?style=for-the-badge&logo=apple" alt="iOS 26 and newer"/>
   <img src="https://img.shields.io/badge/macOS-26%2B-black?style=for-the-badge&logo=apple" alt="macOS 26 and newer"/>
   <img src="https://img.shields.io/badge/Swift-SwiftUI-F05138?style=for-the-badge&logo=swift&logoColor=white" alt="Swift and SwiftUI"/>
-  <a href="https://t.me/ivorisnoob_chat"><img src="https://img.shields.io/badge/Telegram-Community-2CA5E0?style=for-the-badge&logo=telegram&logoColor=white" alt="Telegram community"/></a>
 </p>
 
-Koda plays music from YouTube Music and videos from YouTube, without ads. Use it with no account at all, or sign in to bring your likes, playlists, subscriptions and history with you. It is the Apple sibling of [Koda for Android](https://github.com/Ivorisnoob/Koda), built for iPhone and Mac rather than ported to them.
+Éclat plays music from YouTube Music and videos from YouTube, without ads. Use it with no account at all, or sign in to bring your likes, playlists, subscriptions and history with you.
 
 ## Screenshots
 
@@ -43,35 +42,35 @@ Koda plays music from YouTube Music and videos from YouTube, without ads. Use it
 
 ## Download
 
-Get **`Koda.ipa`** (iPhone) and **`Koda.dmg`** (Mac) from **[the latest release](https://github.com/Ivorisnoob/iKoda/releases/latest)**. Koda needs iOS 26 or macOS 26 or later.
+Get **`Eclat.ipa`** (iPhone) and **`Eclat.dmg`** (Mac) from **[the latest release](https://github.com/baranyerlikaya/Eclat/releases/latest)**. Éclat needs iOS 26 or macOS 26 or later.
 
 ## Installing
 
 ### iPhone
 
-Koda isn't on the App Store, so you sign it yourself with your Apple ID, using any of these:
+Éclat isn't on the App Store, so you sign it yourself with your Apple ID, using any of these:
 
 | Tool | How |
 |---|---|
-| [AltStore](https://altstore.io) | In AltStore go to **Sources**, tap **+** and add `https://ivorisnoob.github.io/iKoda/source.json`, then install Koda from it; AltStore offers each new version as it's released. (Or go to **My Apps**, tap **+** and pick `Koda.ipa`.) |
-| [SideStore](https://sidestore.io) | Add the same source, without needing a computer after setup. |
-| [Sideloadly](https://sideloadly.io) | Connect the iPhone to your computer, drop `Koda.ipa` in, sign in and start. |
+| [AltStore](https://altstore.io) | Open My Apps, tap + and select Eclat.ipa. |
+| [SideStore](https://sidestore.io) | Select Eclat.ipa and keep the widget extension enabled. |
+| [Sideloadly](https://sideloadly.io) | Connect the iPhone to your computer, drop `Eclat.ipa` in, sign in and start. |
 
 A free Apple ID's signature lasts seven days; AltStore and SideStore renew it for you. The first time, iOS may ask you to trust your Apple ID in **Settings → General → VPN & Device Management**.
 
 ### Mac
 
-One app for Apple silicon and Intel. Open `Koda.dmg` and drag Koda into Applications.
+One app for Apple silicon and Intel. Open `Eclat.dmg` and drag Éclat into Applications.
 
-Koda isn't notarized by Apple, so the first time macOS says it can't check it. Open **System Settings → Privacy & Security**, scroll down and click **Open Anyway** beside Koda. Or, in Terminal:
+Éclat isn't notarized by Apple, so the first time macOS says it can't check it. Open **System Settings → Privacy & Security**, scroll down and click **Open Anyway** beside Éclat. Or, in Terminal:
 
 ```sh
-xattr -dr com.apple.quarantine /Applications/Koda.app
+xattr -dr com.apple.quarantine /Applications/Eclat.app
 ```
 
 ## Music and Video
 
-Koda has two modes, as Koda for Android does. Switch between them from the button at the top of Home on the iPhone, or the top of the sidebar on the Mac; each has its own tabs or sidebar, and whatever is playing carries on.
+Éclat has two modes. Switch between them from the button at the top of Home on the iPhone, or the top of the sidebar on the Mac; each has its own tabs or sidebar, and whatever is playing carries on.
 
 ## Features
 
@@ -89,7 +88,7 @@ Koda has two modes, as Koda for Android does. Switch between them from the butto
 - **Explore** Music, Live, News, Sports and Learning, signed in or not
 - **Watch Later** and **Liked Videos** from your account, and the channels you follow
 - Like and dislike with the count, subscribe, share, and read the comments
-- Koda's own player: quality (1080p by default, or Auto up to 4K), speed, captions, AirPlay and picture in picture
+- Éclat's own player: quality (1080p by default, or Auto up to 4K), speed, captions, AirPlay and picture in picture
 - **Gestures**: double-tap a side to skip 10 seconds (keep tapping to skip more), hold for 2× and slide for other speeds, swipe up for full screen and down to leave it or shrink the video into the mini player, brightness on the left in full screen, and pinch to fill the screen
 - Videos **pick up where you left off**, with a progress bar on each thumbnail, and the next one plays after a short countdown
 - Leave the video's page and it keeps playing in the mini player
@@ -110,7 +109,7 @@ Koda has two modes, as Koda for Android does. Switch between them from the butto
 ### Finding music
 
 - Search with suggestions and filters, or by voice, recognized on the device
-- Paste a YouTube or YouTube Music link to open it; `koda://` links work from Shortcuts
+- Paste a YouTube or YouTube Music link to open it; `eclat://` links work from Shortcuts
 - Moods and genres to browse
 
 ### Your library
@@ -118,21 +117,21 @@ Koda has two modes, as Koda for Android does. Switch between them from the butto
 - Liked songs, saved albums, playlists and artists, and playlists of your own
 - **Downloads** and **Ready Offline**: songs kept on the device as you play them, to listen without a connection
 - Listening stats: time listened each day, streaks, top songs and artists
-- Back up the whole library to one file, or import it from Koda for Android
+- Back up the whole library to one file, or import playlists using the Éclat text template
 
 ### Siri, Shortcuts and widgets
 
-- Ask Siri or Shortcuts to play your liked songs, a playlist or anything you name, start a radio, or like the song playing; Koda's songs and playlists show up in Spotlight
+- Ask Siri or Shortcuts to play your personal picks, a playlist or anything you name, start a radio, or like the song playing; Éclat's songs and playlists show up in Spotlight
 - Widgets on the iPhone and the Mac: **Now Playing** on the cover's own colours with play, pause, skip and what's next; **Recently Played**, a tap on any cover plays it; **Listening**, today's time, your streak and your week; and **Quick Play**. On the iPhone, Lock Screen versions and Control Center controls too
 
 ### Updates
 
-- On the Mac, Koda checks for new releases once a day and installs them itself: Koda → Check for Updates…
-- On the iPhone, Koda tells you when a new version is out, with what's new; download it from the release page and install it from AltStore, or have it remind you in a week
+- On the Mac, Éclat checks for new releases once a day and installs them itself: Éclat → Check for Updates…
+- On the iPhone, Éclat tells you when a new version is out, with what's new; download it from the release page and install it from AltStore, or have it remind you in a week
 
 ### Last.fm and Discord
 
-- Scrobble to your Last.fm profile with your own free [Last.fm API account](https://www.last.fm/api/account/create); Koda never asks for your password, and plays made offline are sent later
+- Scrobble to your Last.fm profile with your own free [Last.fm API account](https://www.last.fm/api/account/create); Éclat never asks for your password, and plays made offline are sent later
 - On the Mac, show what you're listening to on your Discord profile
 
 ## On the Mac
@@ -169,11 +168,11 @@ On a video's page:
 
 ## Privacy
 
-Koda has no analytics and no server of its own. What you like, save, play and search is stored on your device and leaves it only when you back it up, or, if you sign in, to keep your YouTube account in step. Your sign-in stays in the device's Keychain. Requests go to YouTube and YouTube Music, to the lyrics services for lyrics, and to Last.fm or Discord only if you turn them on. Pausing listening history keeps your plays from going anywhere.
+Your library stays on your device unless you enable account sync, share a backup or pair devices via iCloud Drive. Sign-in details stay in Keychain. Search and matching use YouTube Music.
 
 ## Building
 
-Xcode 26 or later. Notes on how parts of Koda work, and why, are in [`docs/`](docs).
+Xcode 26 or later. Notes on how parts of Éclat work, and why, are in [`docs/`](docs).
 
 ```sh
 cd KodaCore && swift test                          # unit tests
@@ -183,7 +182,7 @@ xcodebuild -project Koda.xcodeproj -scheme KodaMac -destination 'generic/platfor
   ARCHS="arm64 x86_64" ONLY_ACTIVE_ARCH=NO build
 ```
 
-Every push to `main` or `beta` runs the tests and builds an unsigned `Koda.ipa` and a universal, ad-hoc signed `Koda.dmg` on GitHub Actions; both are in the run's artifacts.
+Every push to `main` or `beta` runs the tests and builds an unsigned `Eclat.ipa` and a universal, ad-hoc signed `Eclat.dmg` on GitHub Actions; both are in the run's artifacts.
 
 | Path | What |
 |---|---|
@@ -194,9 +193,11 @@ Every push to `main` or `beta` runs the tests and builds an unsigned `Koda.ipa` 
 
 ## Feedback
 
-Found a bug or want something? Open an [issue](https://github.com/Ivorisnoob/iKoda/issues) or say it in the [Telegram community](https://t.me/ivorisnoob_chat).
+Report issues on [GitHub](https://github.com/baranyerlikaya/Eclat/issues).
 
 ## Thanks
+
+Éclat builds on [iKoda by Ivorisnoob](https://github.com/Ivorisnoob/iKoda).
 
 Lyrics come from [LRCLIB](https://lrclib.net), YouLyPlus and BetterLyrics.
 
@@ -204,4 +205,4 @@ The app icon is by [sameerasw](https://github.com/sameerasw).
 
 ---
 
-Koda is an unofficial client and is not affiliated with YouTube or Google.
+Éclat is an unofficial client and is not affiliated with YouTube or Google.

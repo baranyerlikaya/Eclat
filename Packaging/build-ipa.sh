@@ -36,13 +36,13 @@ else
     exit "$status"
 fi
 mkdir "$work/Payload"
-app="$work/Payload/Koda.app"
-cp -R "$work/DerivedData/Build/Products/Release-iphoneos/Koda.app" "$app"
-codesign --force --sign - "$app/PlugIns/KodaShare.appex"
-codesign --force --sign - --entitlements Koda-iOS.entitlements "$app/PlugIns/KodaWidgets.appex"
+app="$work/Payload/Eclat.app"
+cp -R "$work/DerivedData/Build/Products/Release-iphoneos/Eclat.app" "$app"
+codesign --force --sign - "$app/PlugIns/EclatShare.appex"
+codesign --force --sign - --entitlements Koda-iOS.entitlements "$app/PlugIns/EclatWidgets.appex"
 codesign --force --sign - --entitlements Koda-iOS.entitlements "$app"
 codesign --verify --deep --strict "$app"
-test -s "$app/Koda"
+test -s "$app/Eclat"
 test -s "$app/Info.plist"
 (cd "$work" && zip -qry Eclat.ipa Payload && unzip -tq Eclat.ipa)
 mv "$work/Eclat.ipa" build/Eclat.ipa

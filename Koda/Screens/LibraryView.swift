@@ -33,15 +33,15 @@ struct LibraryView: View {
     @Environment(\.dynamicTypeSize) private var textSize
 
     private var isEmpty: Bool {
-        library.liked.isEmpty && library.albums.isEmpty && library.playlists.isEmpty && library.artists.isEmpty
-            && library.recent.isEmpty && library.userPlaylists.isEmpty
+        library.albums.isEmpty && library.playlists.isEmpty && library.artists.isEmpty
+            && library.recent.isEmpty && library.userPlaylists.isEmpty && downloads.songs.isEmpty
     }
 
     var body: some View {
         ScrollView {
-            VStack(alignment: .leading, spacing: 28) {
+            VStack(alignment: .leading, spacing: 22) {
                 libraryDeck
-                if !library.pins.isEmpty { PinnedGrid() }
+                if library.pins.contains(where: { $0 != .liked }) { PinnedGrid() }
 
                 yourPlaylists
 
@@ -71,7 +71,7 @@ struct LibraryView: View {
                 }
                 if isEmpty {
                     ContentUnavailableView("Your Library Is Empty", systemImage: "square.stack",
-                                           description: Text("Like songs, make playlists, and add albums, playlists and artists with the + button on their pages."))
+                                           description: Text("Import music, make playlists, and add albums, playlists and artists with the + button on their pages."))
                         .padding(.top, 20)
                 }
             }
@@ -100,61 +100,68 @@ struct LibraryView: View {
     // MARK: Your playlists
 
     private var libraryDeck: some View {
-        let picks = Array(library.liked.prefix(3))
-        return VStack(spacing: 14) {
-            NavigationLink(value: Route.songs(title: "Liked Songs", source: .liked)) {
-                HStack(spacing: 8) {
-                    VStack(alignment: .leading, spacing: 8) {
-                        Image(systemName: "heart.fill").font(.title2)
-                        Text("Liked Songs").font(.title2.bold())
-                        Text(library.liked.isEmpty ? "Your favorites" : "\(library.liked.count) tracks")
-                            .font(.subheadline.monospacedDigit()).foregroundStyle(.secondary)
+        let columns = Array(repeating: GridItem(.flexible(), spacing: 10), count: textSize.isAccessibilitySize ? 1 : 2)
+        return VStack(spacing: 12) {
+            if let latest = library.recent.first ?? downloads.songs.first {
+                Button {
+                    let queue = library.recent.isEmpty ? downloads.songs : library.recent
+                    app.player.play(queue, startAt: 0)
+                } label: {
+                    HStack(spacing: 16) {
+                        ArtworkView(artwork: latest.artwork, size: 94, cornerRadius: 16)
+                            .rotationEffect(.degrees(-5))
+                            .shadow(color: .black.opacity(0.3), radius: 12, y: 6)
+                        VStack(alignment: .leading, spacing: 5) {
+                            Label("PLAY AGAIN", systemImage: "play.fill").font(.caption.bold()).tracking(1)
+                            Text(latest.title).font(.title2.bold()).lineLimit(2)
+                            Text(latest.artistLine).font(.subheadline).lineLimit(1).opacity(0.85)
+                        }
+                        Spacer(minLength: 0)
                     }
-                    .frame(maxWidth: .infinity, alignment: .leading)
-                    if !picks.isEmpty && !textSize.isAccessibilitySize {
+                    .foregroundStyle(.white)
+                    .multilineTextAlignment(.leading)
+                    .padding(22)
+                    .frame(maxWidth: .infinity, minHeight: 162)
+                    .background {
                         ZStack {
-                            ForEach(Array(picks.indices.reversed()), id: \.self) { i in
-                                ArtworkView(artwork: picks[i].artwork, size: 84, cornerRadius: 18)
-                                    .shadow(color: .black.opacity(0.4), radius: 6, y: 3)
-                                    .rotationEffect(.degrees(Double(i) * 9 - 6))
-                                    .offset(x: CGFloat(i) * 13)
-                            }
+                            Color(red: 0.18, green: 0.32, blue: 0.47)
+                            ArtworkView(artwork: latest.artwork, size: 560, cornerRadius: 0)
+                                .blur(radius: 25).opacity(0.78)
+                            LinearGradient(colors: [.black.opacity(0.08), .black.opacity(0.76)], startPoint: .leading, endPoint: .trailing)
                         }
-                        .padding(.trailing, 26)
                     }
-                }
-                .padding(22)
-                .frame(minHeight: 148)
-                .musicGlass(32, artwork: picks.first?.artwork)
-            }
-            .buttonStyle(MusicPress())
-            .contextMenu { PinMenuItem(pin: .liked) }
-            LazyVGrid(columns: [GridItem(.adaptive(minimum: textSize.isAccessibilitySize ? 260 : 154), spacing: 12)], spacing: 10) {
-                LibraryLink(title: "Downloads", systemImage: "arrow.down", count: downloads.songs.count,
-                            route: .songs(title: "Downloads", source: .downloaded))
-                LibraryLink(title: "Ready Offline", systemImage: "airplane", count: 0,
-                            route: .songs(title: "Ready Offline", source: .offline))
-                LibraryLink(title: "History", systemImage: "clock.arrow.circlepath", count: 0, route: .history)
-                LibraryLink(title: "Recap", systemImage: "waveform", count: 0, route: .recap(nil))
-            }
-            if let latest = library.recent.first {
-                NavigationLink(value: Route.songs(title: "Recently Played", source: .recent)) {
-                    HStack(spacing: 14) {
-                        ArtworkView(artwork: latest.artwork, size: 58, cornerRadius: 16)
-                        VStack(alignment: .leading, spacing: 4) {
-                            Text("Recently Played").font(.caption).foregroundStyle(.secondary)
-                            Text(latest.title).font(.headline).lineLimit(1)
-                        }
-                        Spacer()
-                        Image(systemName: "chevron.right").font(.footnote).padding(.trailing, 10)
-                    }
-                    .padding(10)
-                    .musicGlass(25, artwork: latest.artwork)
+                    .clipShape(.rect(cornerRadius: 26))
                 }
                 .buttonStyle(MusicPress())
             }
+            LazyVGrid(columns: columns, spacing: 10) {
+                LibraryLink(title: "Recently Played", systemImage: "clock.arrow.circlepath", count: library.recent.count,
+                            route: .songs(title: "Recently Played", source: .recent), artwork: library.recent.first?.artwork)
+                LibraryLink(title: "Downloads", systemImage: "arrow.down.circle.fill", count: downloads.songs.count,
+                            route: .songs(title: "Downloads", source: .downloaded), artwork: downloads.songs.first?.artwork)
+            }
+            HStack(spacing: 0) {
+                shortcut("Offline", "airplane", .songs(title: "Ready Offline", source: .offline))
+                shortcut("History", "clock.arrow.circlepath", .history)
+                shortcut("Recap", "waveform", .recap(nil))
+            }
+            .musicGlass(18)
+            ImportMusicButton()
+                .buttonStyle(.bordered)
         }
         .padding(.horizontal, 20)
+    }
+
+    private func shortcut(_ title: String, _ symbol: String, _ route: Route) -> some View {
+        NavigationLink(value: route) {
+            VStack(spacing: 5) {
+                Image(systemName: symbol).font(.headline)
+                Text(title).font(.caption.weight(.medium))
+            }
+            .frame(maxWidth: .infinity)
+            .padding(.vertical, 12)
+        }
+        .buttonStyle(MusicPress())
     }
 
     private var yourPlaylists: some View {
@@ -234,24 +241,20 @@ struct LibraryView: View {
     private func grid(_ title: String, items: [MusicItem]) -> some View {
         VStack(alignment: .leading, spacing: 12) {
             SectionHeader(title: title)
-            LazyVGrid(columns: [GridItem(.adaptive(minimum: 270), spacing: 12)], spacing: 12) {
+            LazyVGrid(columns: [GridItem(.adaptive(minimum: textSize.isAccessibilitySize ? 260 : 138), spacing: 12)], spacing: 12) {
                 ForEach(items) { item in
                     if let route = Route(item) {
                         NavigationLink(value: route) {
-                            HStack(spacing: 14) {
-                                ArtworkView(artwork: item.artwork, size: 70, cornerRadius: 18)
+                            VStack(alignment: .leading, spacing: 7) {
+                                ArtworkView(artwork: item.artwork, size: 200, cornerRadius: 16, fillsFrame: true)
+                                    .aspectRatio(1, contentMode: .fit)
                                     .zoomSource(route)
-                                VStack(alignment: .leading, spacing: 4) {
-                                    Text(item.title).font(.scaled(.headline)).lineLimit(2)
-                                    if let line = subtitle(item), !line.isEmpty {
-                                        Text(line).font(.scaled(.subheadline)).foregroundStyle(.secondary).lineLimit(1)
-                                    }
-                                }
-                                .multilineTextAlignment(.leading)
-                                Spacer(minLength: 0)
+                                Text(item.title).font(.scaled(.subheadline).weight(.semibold))
+                                    .lineLimit(2, reservesSpace: true)
+                                Text(subtitle(item) ?? " ").font(.scaled(.caption)).foregroundStyle(.secondary).lineLimit(1)
                             }
-                            .padding(8).padding(.trailing, 8)
-                            .musicGlass(26)
+                            .multilineTextAlignment(.leading)
+                            .padding(.bottom, 6)
                         }
                         .buttonStyle(MusicPress())
                         .contextMenu { CollectionMenuItems(item: item) } preview: { CollectionPreview(item: item) }
@@ -281,7 +284,7 @@ private struct PinnedGrid: View {
         VStack(alignment: .leading, spacing: 12) {
             SectionHeader(title: "Pinned")
             LazyVGrid(columns: Array(repeating: GridItem(.flexible(), spacing: 12, alignment: .top), count: 3), spacing: 16) {
-                ForEach(library.pins) { pin in
+                ForEach(library.pins.filter { $0 != .liked }) { pin in
                     tile(pin)
                         .contextMenu {
                             PinMenuItem(pin: pin)
@@ -318,10 +321,7 @@ private struct PinnedGrid: View {
             if let playlist = library.userPlaylist(id) {
                 link(.userPlaylist(id), title: playlist.name, subtitle: "Playlist") { PlaylistCover(playlist: playlist, size: $0, cornerRadius: 10) }
             }
-        case .liked:
-            link(.songs(title: "Liked Songs", source: .liked), title: "Liked Songs", subtitle: "Playlist") { side in
-                JumpBackIn.cover(.liked(count: library.liked.count, songs: library.liked), size: side)
-            }
+        case .liked: EmptyView()
         }
     }
 
@@ -405,19 +405,21 @@ private struct LibraryLink: View {
     let count: Int
     let route: Route
 
+    let artwork: Artwork?
+
     var body: some View {
         NavigationLink(value: route) {
-            HStack(spacing: 8) {
-                Image(systemName: systemImage).frame(width: 20)
-                Text(title).font(.subheadline.weight(.medium))
-                Spacer(minLength: 0)
-                if count > 0 {
-                    Text(count.formatted()).font(.caption.monospacedDigit()).foregroundStyle(.secondary)
+            VStack(alignment: .leading, spacing: 8) {
+                HStack {
+                    Image(systemName: systemImage).font(.title2)
+                    Spacer()
+                    Text(count.formatted()).font(.headline.monospacedDigit()).foregroundStyle(.secondary)
                 }
+                Text(title).font(.headline).lineLimit(2).minimumScaleFactor(0.8)
             }
-            .padding(.horizontal, 12)
-            .padding(.vertical, 14)
-            .musicGlass(22)
+            .padding(14)
+            .frame(maxWidth: .infinity, minHeight: 100, alignment: .leading)
+            .musicGlass(20, artwork: artwork)
         }
         .buttonStyle(MusicPress())
     }

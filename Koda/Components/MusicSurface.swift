@@ -76,14 +76,14 @@ struct MusicPress: ButtonStyle {
         configuration.label
             .contentShape(.rect)
             .opacity(configuration.isPressed ? 0.72 : 1)
-            .scaleEffect(configuration.isPressed && !reduceMotion ? 0.94 : 1)
+            .scaleEffect(configuration.isPressed && !reduceMotion ? 0.965 : 1)
             .animation(reduceMotion ? nil : (configuration.isPressed ? MusicMotion.press : MusicMotion.settle), value: configuration.isPressed)
     }
 }
 
 enum MusicMotion {
-    static let settle = Animation.spring(response: 0.48, dampingFraction: 0.81)
-    static let press = Animation.spring(response: 0.2, dampingFraction: 0.78)
+    static let settle = Animation.spring(response: 0.26, dampingFraction: 0.9)
+    static let press = Animation.spring(response: 0.16, dampingFraction: 0.85)
 }
 
 private struct MusicArrival: ViewModifier {
@@ -95,9 +95,9 @@ private struct MusicArrival: ViewModifier {
         let horizontal = axis == .horizontal
         content.scrollTransition(.interactive, axis: axis) { view, phase in
             let amount = quiet ? 0.0 : phase.value
-            return view.scaleEffect(1 - 0.055 * abs(amount))
+            return view.scaleEffect(1 - 0.031 * abs(amount))
                 .offset(x: horizontal ? -amount * 10 : 0, y: horizontal ? 0 : -amount * 12)
-                .opacity(1 - 0.21 * abs(amount))
+                .opacity(1 - 0.14 * abs(amount))
         }
     }
 }

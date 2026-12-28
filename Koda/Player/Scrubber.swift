@@ -15,15 +15,14 @@ struct Scrubber: View {
     @State private var dragStart: Double?
 
     var body: some View {
-        // Four times a second is enough for a song's progress; through an AutoMix transition the
-        // outgoing song's bar fades smoothly, so the timeline runs at frame rate then.
-        TimelineView(.animation(minimumInterval: player.mixing == nil ? 0.25 : 1.0 / 30)) { context in
+        TimelineView(.animation(minimumInterval: player.mixing == nil ? 1.0 / 30 : 1.0 / 60,
+                                paused: !player.wantsToPlay || dragFraction != nil)) { context in
             let duration = max(player.duration, 1)
             let fraction = dragFraction ?? min(1, player.position(at: context.date) / duration)
             let mixing = player.mixing
             VStack(spacing: 6) {
                 GeometryReader { geometry in
-                    let width = geometry.size.width
+                    let width = max(1, geometry.size.width)
                     ZStack(alignment: .leading) {
                         Capsule().fill(.white.opacity(0.25))
                         // The old song's progress lingers and fades as the new one's grows from zero.
@@ -42,7 +41,7 @@ struct Scrubber: View {
                     .frame(maxHeight: .infinity)
                     .contentShape(.rect)
                     .gesture(
-                        DragGesture(minimumDistance: 0)
+                        DragGesture(minimumDistance: Platform.isMac ? 0 : 3)
                             .onChanged { value in
                                 let start = dragStart ?? (Platform.isMac
                                     ? min(1, max(0, value.startLocation.x / width))
@@ -59,7 +58,7 @@ struct Scrubber: View {
                             })
                 }
                 .frame(height: 24)
-                .animation(.spring(response: 0.3, dampingFraction: 0.75), value: dragFraction == nil)
+                .animation(.snappy(duration: 0.16), value: dragFraction == nil)
 
                 HStack {
                     Text(format(fraction * duration))
@@ -115,20 +114,20 @@ struct VolumeSlider: View {
                 .font(.scaled(.caption))
                 .accessibilityHidden(true)
             GeometryReader { geometry in
-                let width = geometry.size.width
+                let width = max(1, geometry.size.width)
                 ZStack(alignment: .leading) {
                     Capsule().fill(.white.opacity(0.25))
                     Capsule().fill(.white.opacity(dragging ? 1 : 0.85))
                         .frame(width: max(0, width * CGFloat(level)))
                         // Changes from the volume buttons ease in with the system's smooth spring;
                         // under the finger the bar follows directly, with no lag.
-                        .animation(dragging ? nil : .smooth, value: level)
+                        .animation(dragging ? nil : .smooth(duration: 0.14), value: level)
                 }
                 .frame(height: dragging ? 12 : 6)
                 .frame(maxHeight: .infinity)
                 .contentShape(.rect)
                 .gesture(
-                    DragGesture(minimumDistance: 0)
+                    DragGesture(minimumDistance: Platform.isMac ? 0 : 3)
                         .onChanged { value in
                             dragging = true
                             let start = dragStart ?? (Platform.isMac ? Float(value.startLocation.x / width) : level)
@@ -141,7 +140,7 @@ struct VolumeSlider: View {
                         })
             }
             .frame(height: 24)
-            .animation(.smooth, value: dragging)
+            .animation(.snappy(duration: 0.16), value: dragging)
             Image(systemName: "speaker.wave.3.fill")
                 .font(.scaled(.caption))
                 .accessibilityHidden(true)
@@ -194,7 +193,10 @@ final class SystemVolume {
     init() {
         level = AVAudioSession.sharedInstance().outputVolume
         observation = Self.observe { [weak self] value in
-            Task { @MainActor in self?.level = value }
+            Task { @MainActor in
+                guard let self, self.settle == nil else { return }
+                self.level = value
+            }
         }
     }
 
@@ -209,8 +211,9 @@ final class SystemVolume {
         // never claims a change the headphones didn't take.
         settle?.cancel()
         settle = Task { [weak self] in
-            try? await Task.sleep(for: .milliseconds(600))
+            try? await Task.sleep(for: .milliseconds(120))
             guard !Task.isCancelled else { return }
+            self?.settle = nil
             self?.level = AVAudioSession.sharedInstance().outputVolume
         }
     }

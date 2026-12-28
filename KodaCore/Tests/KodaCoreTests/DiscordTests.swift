@@ -31,7 +31,7 @@ struct DiscordActivityTests {
         #expect(card.timestamps == bar)
         #expect(card.assets?.largeImage == "https://lh3.googleusercontent.com/abc=w1024-h1024")
         #expect(card.assets?.largeText == "Whenever You Need Somebody")
-        #expect(card.buttons?.map(\.label) == ["Listen on YouTube Music", "Get Koda"])
+        #expect(card.buttons?.map(\.label) == ["Listen on YouTube Music", "Get Éclat"])
     }
 
     @Test func pausedCardHasNoBar() throws {
@@ -55,7 +55,7 @@ struct DiscordActivityTests {
         let card = try #require(DiscordActivity(song(id: "local-file"), now: now))
         #expect(card.detailsURL == nil)
         #expect(card.assets?.largeURL == nil)
-        #expect(card.buttons?.map(\.label) == ["Get Koda"])
+        #expect(card.buttons?.map(\.label) == ["Get Éclat"])
     }
 
     @Test func noTitleNoCard() {

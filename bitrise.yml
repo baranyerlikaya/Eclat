@@ -28,7 +28,7 @@ workflows:
             trap 'if [[ $? -ne 0 ]]; then collect_logs; fi' EXIT
             bash Packaging/build-ipa.sh
             test -s build/Eclat.ipa
-            unzip -Z1 build/Eclat.ipa | grep -Fx 'Payload/Koda.app/Koda'
+            unzip -Z1 build/Eclat.ipa | grep -Fx 'Payload/Eclat.app/Eclat'
             cp build/Eclat.ipa "$BITRISE_DEPLOY_DIR/"
     - deploy-to-bitrise-io@3:
         title: Publish Eclat.ipa

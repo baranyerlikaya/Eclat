@@ -179,6 +179,13 @@ public final class OfflineKeeper {
         online == true && !constrained && (!metered || cellular)
     }
 
+    public func receiveDownloads(_ songs: [Song]) {
+        let path = NetworkPath.shared
+        guard Self.allowsAutomaticDownload(online: path.online, metered: path.isExpensive,
+                                           constrained: path.isConstrained, cellular: downloads.allowsCellular) else { return }
+        downloads.enqueue(songs.filter { !$0.id.isEmpty && $0.id.utf8.count <= 128 && $0.id.allSatisfy { $0.isASCII && ($0.isLetter || $0.isNumber || $0 == "-" || $0 == "_") } })
+    }
+
     public func downloadLikes() {
         let path = NetworkPath.shared
         guard autoLikes, Self.allowsAutomaticDownload(online: path.online, metered: path.isExpensive,
@@ -187,7 +194,7 @@ public final class OfflineKeeper {
         let previous = mine.count
         mine.subtract(library.liked.map(\.id))
         if mine.count != previous { save() }
-        downloads.download(library.liked)
+        downloads.enqueue(library.liked)
     }
 
     public func refresh() {
@@ -287,10 +294,10 @@ public final class OfflineKeeper {
                              mine: mine, now: now, metered: isMetered)
         if !plan.download.isEmpty {
             mine.formUnion(plan.download.map(\.id))
-            downloads.download(plan.download)
+            downloads.enqueue(plan.download)
         }
         if !plan.remove.isEmpty {
-            downloads.remove(downloads.songs.filter { plan.remove.contains($0.id) })
+            downloads.removeLocal(downloads.songs.filter { plan.remove.contains($0.id) })
             mine.subtract(plan.remove)
         }
         // A song removed by the listener (or gone from the store) is theirs to fetch again.

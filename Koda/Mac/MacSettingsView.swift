@@ -12,7 +12,7 @@ enum MacSettingsPane: String, CaseIterable, Identifiable {
     var title: String {
         switch self {
         case .profile: "Profiles"
-        case .cloud: "Devices"
+        case .cloud: "iCloud Drive"
         case .playback: "Playback"
         case .lyrics: "Lyrics"
         case .appearance: "Appearance"
@@ -500,6 +500,9 @@ private struct MacPlaybackPane: View {
             MacSettingsRow(title: "Downloads", detail: "Data Saver downloads are a third of the size and arrive faster.") {
                 qualityPicker("Downloads", selection: $downloads.quality)
             }
+            if downloads.quality == .high {
+                MacSettingsToggle(title: "Prefer Opus with AAC fallback", isOn: $downloads.preferOpus)
+            }
         }
         MacSettingsGroup(title: "Videos", footer: settings.videoModeEnabled
                          ? "Space or K plays and pauses, J and L skip 10 seconds, ← and → skip 5, 0–9 jump to that tenth of the video, , and . step a frame while paused, < and > change the speed, C turns subtitles on or off, F goes full screen and Esc leaves it, M mutes. Double-click a video for full screen."
@@ -618,7 +621,7 @@ private struct MacLyricsPane: View {
             MacSettingsToggle(title: "Backing vocals", detail: "Shown smaller, under their line.", isOn: $settings.showsBackingVocals)
             MacSettingsToggle(title: "Duet sides", detail: "The second singer's lines sit on the right.", isOn: $settings.duetSides)
         }
-        MacSettingsGroup(footer: "Lyrics found earlier are kept until Eclat quits. This forgets them, so the next song asks the sources again.") {
+        MacSettingsGroup(footer: "Lyrics stay available offline until cleared.") {
             MacSettingsRow(title: "Look up lyrics again") {
                 Button("Forget Found Lyrics") { Task { await app.lyrics.clearCache() } }
             }
@@ -814,7 +817,7 @@ private struct MacStoragePane: View {
         @Bindable var player = player
         @Bindable var settings = app.settings
         MacSettingsGroup(title: "Downloads", footer: "Downloaded songs play without a connection and stay until you remove them.") {
-            MacSettingsToggle(title: "Auto-download liked songs", isOn: Binding(
+            MacSettingsToggle(title: "Auto-download YouTube Music likes", isOn: Binding(
                 get: { app.keeper.autoLikes }, set: { app.keeper.setAutoLikes($0) }))
             MacSettingsRow(title: "Downloaded songs", detail: "\(downloads.songs.count) songs · \(downloads.bytes.formatted(.byteCount(style: .file)))") {
                 Button("Remove All…") { confirmsRemoveAll = true }.disabled(downloads.songs.isEmpty)
@@ -877,7 +880,6 @@ private struct MacBackupPane: View {
     @Environment(Library.self) private var library
     @State private var exportDocument: LibraryBackupDocument?
     @State private var importing = false
-    @State private var importingAndroid = false
     @State private var pendingRestore: Data?
     @State private var outcome: String?
 
@@ -892,12 +894,8 @@ private struct MacBackupPane: View {
                 Button("Restore…") { importing = true }
             }
         }
-        MacSettingsGroup(title: "Koda for Android", footer: AndroidImportSummary.explanation) {
-            MacSettingsRow(title: "Import from Koda for Android", detail: "Choose the backup file you made in Koda on your phone.") {
-                Button("Import…") { importingAndroid = true }
-                    // Its own importer, on its own button: two on one view and only one opens.
-                    .androidBackupImporter(isPresented: $importingAndroid, outcome: $outcome)
-            }
+        MacSettingsGroup(title: "Import Music", footer: "Transfer playlists and tracks using the Éclat text template.") {
+            ImportMusicButton()
         }
         .fileExporter(isPresented: Binding(get: { exportDocument != nil }, set: { if !$0 { exportDocument = nil } }),
                       document: exportDocument, contentType: .json,
@@ -951,9 +949,6 @@ private struct MacAboutPane: View {
             }
             MacSettingsRow(title: "Eclat on GitHub") {
                 Link("Open", destination: URL(string: "https://github.com/baranyerlikaya/Eclat")!)
-            }
-            MacSettingsRow(title: "Koda for Android") {
-                Link("Open", destination: URL(string: "https://github.com/Ivorisnoob/Koda")!)
             }
         }
     }

@@ -7,12 +7,12 @@ import WidgetKit
 
 extension Color {
     /// The app's accent, as its asset catalog has it, and its light-mode partner.
-    static let koda = Color(red: 0x3D / 255, green: 0x5A / 255, blue: 0xFE / 255)
-    static let kodaLight = Color(red: 0x86 / 255, green: 0x9C / 255, blue: 0xFF / 255)
-    /// The brand's indigo, ink and lime.
-    static let kodaIndigo = Color(red: 0x3A / 255, green: 0x2E / 255, blue: 0xA6 / 255)
-    static let kodaInk = Color(red: 0x15 / 255, green: 0x12 / 255, blue: 0x3F / 255)
-    static let kodaLime = Color(red: 0x9B / 255, green: 0xE8 / 255, blue: 0x3F / 255)
+    static let koda = Color(red: 76 / 255, green: 118 / 255, blue: 168 / 255)
+    static let kodaLight = Color(red: 204 / 255, green: 231 / 255, blue: 249 / 255)
+    /// The brand's glacier blue, ink and ice.
+    static let kodaIndigo = Color(red: 77 / 255, green: 111 / 255, blue: 157 / 255)
+    static let kodaInk = Color(red: 18 / 255, green: 36 / 255, blue: 56 / 255)
+    static let kodaLime = Color(red: 192 / 255, green: 231 / 255, blue: 251 / 255)
 }
 
 enum WidgetArt {
@@ -57,7 +57,7 @@ struct WidgetCover: View {
 }
 
 /// The cover's own colours as a soft 3×3 mesh, as Now Playing's background is in the app,
-/// deepened toward the foot so white type always reads; Koda's indigo with no cover.
+/// deepened toward the foot so white type always reads; Koda's glacier blue with no cover.
 struct CoverBackground: View {
     let colors: [WidgetColor]?
 
@@ -69,6 +69,7 @@ struct CoverBackground: View {
                     [0, 0.5], [0.5, 0.5], [1, 0.5],
                     [0, 1], [0.5, 1], [1, 1],
                 ], colors: colors.map(\.color))
+                KodaBackground().opacity(0.72)
             } else {
                 KodaBackground()
             }
@@ -77,7 +78,7 @@ struct CoverBackground: View {
     }
 }
 
-/// Koda's own colours: indigo deepening into ink.
+/// Koda's own colours: glacier blue deepening into ink.
 struct KodaBackground: View {
     var body: some View {
         LinearGradient(colors: [.kodaIndigo, .kodaInk], startPoint: .topLeading, endPoint: .bottomTrailing)

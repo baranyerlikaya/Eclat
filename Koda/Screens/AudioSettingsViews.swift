@@ -73,6 +73,7 @@ struct AudioQualitySettingsView: View {
             }
             Section {
                 picker("Downloads", selection: $downloads.quality)
+                if downloads.quality == .high { Toggle("Prefer Opus with AAC fallback", isOn: $downloads.preferOpus) }
             } footer: {
                 Text("Data Saver downloads are about a third of the size and arrive faster. Songs already kept from listening are downloaded as they are.")
             }

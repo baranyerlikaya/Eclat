@@ -199,7 +199,7 @@ public final class Player {
     public private(set) var mixing: Mixing?
 
     /// The fade a skip gets with crossfade on: long enough not to click, short enough to feel instant.
-    public static let skipFade: TimeInterval = 0.6
+    public static let skipFade: TimeInterval = 0.22
     /// Where songs' audio is kept on the phone. A song held whole plays from its file, with
     /// no request to YouTube; nil plays everything from YouTube.
     @ObservationIgnored public var audioStore: AudioStore?
@@ -750,6 +750,19 @@ public final class Player {
         Task {
             guard var stream = try? await audio(for: wanted.song), token == nextGeneration,
                   queue.current?.id == currentId else { return }
+            // Resolve two more URLs through the shared, coalescing stream cache.
+            // Only the immediate next item buffers audio.
+            let later = queue.upcoming.dropFirst().prefix(2).map { $0.song.id }
+            Task(priority: .utility) { [weak self] in
+                for id in later {
+                    guard let self, self.nextGeneration == token, self.queue.current?.id == currentId,
+                          self.wantsToPlay, self.streamQuality != .dataSaver,
+                          NetworkPath.shared.online != false, !NetworkPath.shared.isExpensive else { return }
+                    if self.audioStore?.completeStream(id) == nil {
+                        _ = try? await self.music.stream(for: id, quality: self.streamQuality)
+                    }
+                }
+            }
             // Keep the current track playing while preparing the next one. Never delay
             // a near transition to wait for an alternate file.
             if canAutoOpus, !stream.isOpus, stream.itag != -1, !stream.isDataSaver,

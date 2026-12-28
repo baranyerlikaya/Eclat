@@ -15,6 +15,7 @@ struct KodaWidgets: WidgetBundle {
         RecentlyPlayedWidget()
         ListeningWidget()
         QuickPlayWidget()
+        Highlights().body
         #if os(iOS)
         DownloadActivityWidget()
         LikedSongsControl()
@@ -43,7 +44,7 @@ struct QuickPlayWidget: Widget {
             QuickPlayView()
         }
         .configurationDisplayName("Quick Play")
-        .description("Shuffle your liked songs, or play and pause, without opening Eclat.")
+        .description("Shuffle your personal picks, or play and pause, without opening Eclat.")
         .supportedFamilies(Self.families)
     }
 
@@ -70,14 +71,14 @@ struct QuickPlayView: View {
         }
     }
 
-    /// The whole widget is the button: liked songs, shuffled.
+    /// The whole widget is the button: personal picks, shuffled.
     private var small: some View {
         Button(intent: PlayLikedSongsIntent(shuffle: true)) {
             VStack(alignment: .leading, spacing: 0) {
                 Image(systemName: "heart.fill")
                     .font(.title.weight(.semibold))
                 Spacer(minLength: 0)
-                Text("Liked Songs")
+                Text("Personal Picks")
                     .font(.headline)
                 Label("Shuffle", systemImage: "shuffle")
                     .font(.caption.weight(.semibold))
@@ -92,7 +93,7 @@ struct QuickPlayView: View {
 
     private var medium: some View {
         HStack(spacing: 12) {
-            tile("Shuffle Liked Songs", systemImage: "heart.fill", intent: PlayLikedSongsIntent(shuffle: true))
+            tile("Shuffle Personal Picks", systemImage: "heart.fill", intent: PlayLikedSongsIntent(shuffle: true))
             tile("Play or Pause", systemImage: "playpause.fill", intent: TogglePlaybackIntent())
         }
         .containerBackground(for: .widget) { background }
@@ -124,13 +125,13 @@ struct QuickPlayView: View {
         }
         .buttonStyle(.plain)
         .containerBackground(for: .widget) { AccessoryWidgetBackground() }
-        .accessibilityLabel("Shuffle Liked Songs")
+        .accessibilityLabel("Shuffle Personal Picks")
     }
 
     private var rectangular: some View {
         Button(intent: PlayLikedSongsIntent(shuffle: true)) {
             VStack(alignment: .leading, spacing: 2) {
-                Label("Liked Songs", systemImage: "heart.fill")
+                Label("Personal Picks", systemImage: "heart.fill")
                     .font(.headline)
                     .widgetAccentable()
                 Text("Tap to shuffle")
@@ -155,11 +156,11 @@ struct LikedSongsControl: ControlWidget {
     var body: some ControlWidgetConfiguration {
         StaticControlConfiguration(kind: "LikedSongsControl") {
             ControlWidgetButton(action: PlayLikedSongsIntent(shuffle: true)) {
-                Label("Liked Songs", systemImage: "heart.fill")
+                Label("Personal Picks", systemImage: "heart.fill")
             }
         }
-        .displayName("Shuffle Liked Songs")
-        .description("Shuffles your liked songs in Eclat.")
+        .displayName("Shuffle Personal Picks")
+        .description("Shuffles your personal picks in Eclat.")
     }
 }
 

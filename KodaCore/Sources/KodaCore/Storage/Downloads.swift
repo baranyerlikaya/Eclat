@@ -2,8 +2,8 @@ import Foundation
 import Observation
 
 /// Songs the listener downloaded, and the work of fetching them: four at a time, in the order
-/// asked, picked up again at the next launch when the app closed first. A song already held
-/// whole from listening is downloaded at once, with nothing fetched.
+/// asked, picked up again at the next launch when the app closed first. A complete AAC
+/// cache entry remains available while a preferred Opus copy is being checked.
 @MainActor
 @Observable
 public final class Downloads {
@@ -18,6 +18,8 @@ public final class Downloads {
 
     /// Downloaded songs and those on their way, most recently added first.
     public private(set) var songs: [Song] = []
+    @ObservationIgnored public var onDownloaded: ((Song) -> Void)?
+    @ObservationIgnored public var onManualChange: (([Song], Bool) -> Void)?
     /// Space downloads take, updated as each finishes.
     public private(set) var bytes: Int64 = 0
     private var states: [String: State] = [:]
@@ -79,6 +81,10 @@ public final class Downloads {
         didSet { UserDefaults.standard.set(quality.rawValue, forKey: Keys.quality) }
     }
 
+    public var preferOpus: Bool {
+        didSet { UserDefaults.standard.set(preferOpus, forKey: Keys.opus) }
+    }
+
     @ObservationIgnored public let store: AudioStore
     @ObservationIgnored private let music: YouTubeMusic
     @ObservationIgnored private var session: URLSession
@@ -92,6 +98,7 @@ public final class Downloads {
     nonisolated private static let chunk: Int64 = 1 << 20
     private enum Keys {
         static let cellular = "koda.downloads.cellular"
+        static let opus = "eclat.downloads.preferOpus"
         static let quality = "koda.downloads.quality"
     }
 
@@ -100,6 +107,7 @@ public final class Downloads {
         self.music = music
         let cellular = UserDefaults.standard.object(forKey: Keys.cellular) as? Bool ?? true
         allowsCellular = cellular
+        preferOpus = UserDefaults.standard.object(forKey: Keys.opus) as? Bool ?? true
         quality = UserDefaults.standard.string(forKey: Keys.quality).flatMap(StreamQuality.init(rawValue:)) ?? .high
         session = Self.makeSession(allowsCellular: cellular)
         for entry in store.downloads {
@@ -140,6 +148,11 @@ public final class Downloads {
     // MARK: Changing
 
     public func download(_ songs: [Song]) {
+        onManualChange?(songs, true)
+        enqueue(songs)
+    }
+
+    func enqueue(_ songs: [Song]) {
         var seen = Set<String>()
         let fresh = songs.filter { state(of: $0) == .none && seen.insert($0.id).inserted }
         guard !fresh.isEmpty else { return }
@@ -157,6 +170,11 @@ public final class Downloads {
     }
 
     public func remove(_ songs: [Song]) {
+        onManualChange?(songs, false)
+        removeLocal(songs)
+    }
+
+    func removeLocal(_ songs: [Song]) {
         let ids = Set(songs.map(\.id))
         for id in ids {
             // One still on its way leaves the run's count.
@@ -194,12 +212,27 @@ public final class Downloads {
         let id = song.id
         store.beginUse(id)
         defer { store.endUse(id) }
+        var tryOpus = preferOpus && quality == .high && store.entry(id)?.isOpus != true
         var refreshedURL = false
         var delay: Duration = .seconds(10)
         while !Task.isCancelled {
-            if store.entry(id)?.isComplete == true { break }
+            if !tryOpus, store.entry(id)?.isComplete == true { break }
             do {
+                if tryOpus {
+                    let opus = try? await music.opusSource(for: id)
+                    try Task.checkCancellation()
+                    tryOpus = false
+                    if let opus {
+                        states[id] = .downloading(0)
+                        try? await OpusDownload.fetch(opus, session: session, store: store) { [weak self] share in
+                            guard let self, self.states[id] != nil, !Task.isCancelled else { return }
+                            self.states[id] = .downloading(share)
+                        }
+                    }
+                    continue
+                }
                 let stream = try await music.stream(for: id, quality: quality)
+                try Task.checkCancellation()
                 store.prepare(stream, song: song)
                 // Without its length the file can't be laid out; a later answer may have it.
                 guard stream.contentLength != nil else { throw MusicError.network }
@@ -211,11 +244,13 @@ public final class Downloads {
             } catch is CancellationError {
                 return
             } catch MusicError.unplayable(_) {
+                if store.entry(id)?.isComplete == true { break }
                 // A verdict on the video: it can never be downloaded.
-                remove([song])
+                removeLocal([song])
                 return
             } catch {
                 if Task.isCancelled { return }
+                if store.entry(id)?.isComplete == true { break }
                 if !refreshedURL, (error as? URLError)?.code == .badServerResponse {
                     // googlevideo refused the URL: one fresh one, at once.
                     refreshedURL = true
@@ -230,6 +265,7 @@ public final class Downloads {
         }
         guard !Task.isCancelled, states[id] != nil else { return }
         states[id] = .downloaded
+        onDownloaded?(song)
         batchFinished += 1
         bytes = store.downloadBytes
     }

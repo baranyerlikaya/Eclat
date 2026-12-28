@@ -10,6 +10,8 @@ final class AppModel {
     let player: Player
     let library: Library
     let relay = LibraryRelay()
+    var tasteRevision = 0
+    @ObservationIgnored var tasteCache: (profile: UUID, taste: DiscoveryTaste)?
     let lyrics = LyricsClient()
     /// Animated album covers; the loops live in Caches, which the system may clear.
     let motionArtwork: MotionArtwork
@@ -29,6 +31,7 @@ final class AppModel {
     var recapStory: RecapPeriod?
     let settings = AppSettings()
     let downloads: Downloads
+    let offlineMedia: OfflineMedia
     /// Videos kept to watch without a connection (`VideoDownloads`).
     let videoDownloads: VideoDownloads
     /// A video whose download sheet is open (Download… in its menu or on its page).
@@ -120,6 +123,12 @@ final class AppModel {
     @ObservationIgnored var videoHistory: (session: VideoWatchSession, profile: UUID)?
     /// The widgets (iPhone and Mac), kept in step from here.
     @ObservationIgnored private var widgetBridge: WidgetBridge?
+
+    func refreshWidgets() {
+        if let widgetBridge { widgetBridge.refresh() }
+        else { widgetBridge = WidgetBridge(player: player, library: library) }
+    }
+
     #if os(iOS)
     /// The iPhone's downloads Live Activity.
     @ObservationIgnored private var downloadActivity: DownloadActivityController?
@@ -173,6 +182,7 @@ final class AppModel {
         let audio = AudioStore(directory: audioDirectory, cacheLimit: settings.cacheLimit.rawValue)
         player.audioStore = audio
         downloads = Downloads(store: audio, music: music)
+        offlineMedia = OfflineMedia(downloads: downloads, settings: settings)
         // Videos are hundreds of megabytes each and come back from YouTube, so they stay out of backups too.
         var videoDirectory = directory.appending(path: "Videos")
         try? FileManager.default.createDirectory(at: videoDirectory, withIntermediateDirectories: true)
@@ -257,13 +267,21 @@ final class AppModel {
             guard let self else { return [:] }
             return await LockScreenAnimatedArt.artwork(for: song, app: self)
         }
+        downloads.onManualChange = { [weak self] songs, adding in
+            guard let self else { return }
+            relay.record(songs, adding: adding, profile: roster.activeID)
+        }
         connectAccounts()
         keeper.open(folder: roster.folder(for: roster.activeID))
         Task { [weak self] in
             for await online in NetworkPath.shared.connectivity {
                 guard let self else { return }
                 self.online = online
-                if online { self.keeper.downloadLikes() }
+                if online {
+                    self.keeper.downloadLikes()
+                    self.offlineMedia.refresh(reconnected: true)
+                    self.syncAccount()
+                }
             }
         }
         Task { [weak self, motionArtwork] in
@@ -315,8 +333,9 @@ final class AppModel {
             keeper.open(folder: roster.folder(for: nextID))
         }
         guard deleted else { return }
-        relay.forget(id)
+        relay.removeProfile(id)
         LegacyProfileKeys.delete(id)
+        UserDefaults.standard.removeObject(forKey: "Eclat.discovery.\(id)")
         forgetVideoState()
         Snapshot.remove("home-\(id.uuidString)")
         forgetAccount(of: id)

@@ -38,8 +38,9 @@ final class CachingLoader: NSObject, AVAssetResourceLoaderDelegate, @unchecked S
         self.length = length
         self.store = store
         super.init()
-        store.prepare(stream, song: song)
         store.beginUse(stream.videoId)
+        guard store.entry(stream.videoId)?.isOpus != true else { return nil }
+        store.prepare(stream, song: song)
         let operations = OperationQueue()
         operations.underlyingQueue = queue
         operations.maxConcurrentOperationCount = 1
@@ -51,7 +52,7 @@ final class CachingLoader: NSObject, AVAssetResourceLoaderDelegate, @unchecked S
     }
 
     deinit {
-        session.invalidateAndCancel()
+        session?.invalidateAndCancel()
         store.endUse(stream.videoId)
     }
 

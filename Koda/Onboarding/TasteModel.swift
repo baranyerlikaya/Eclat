@@ -225,7 +225,6 @@ final class TasteModel {
             kept += 1
         case .love:
             library.keepTasteSong(card.song)
-            if !library.isLiked(card.song) { library.setLiked(card.song, true) }
             kept += 1
             loved += 1
         }

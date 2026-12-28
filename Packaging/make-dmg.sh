@@ -1,9 +1,9 @@
 #!/bin/bash
-# Packs Koda.app into the disk image people install from: a window of its own, laid out on
-# dmg-background.tiff (Koda on the left, Applications on the right, an arrow between), no
-# toolbar or status bar, and the disk wearing Koda's icon.
+# Packs Eclat.app into the disk image people install from: a window of its own, laid out on
+# dmg-background.tiff (Eclat on the left, Applications on the right, an arrow between), no
+# toolbar or status bar, and the disk wearing Eclat's icon.
 #
-#   Packaging/make-dmg.sh path/to/Koda.app path/to/Koda.dmg
+#   Packaging/make-dmg.sh path/to/Eclat.app path/to/Eclat.dmg
 #
 # Finder writes the layout into the image's .DS_Store when told to through AppleScript, so this
 # needs a logged-in session with Finder (a Mac, or GitHub's macOS runners).
@@ -24,12 +24,12 @@ work="$(mktemp -d)"
 trap 'rm -rf "$work"' EXIT
 stage="$work/stage"
 mkdir -p "$stage/.background"
-cp -R "$app" "$stage/Koda.app"
+cp -R "$app" "$stage/Eclat.app"
 ln -s /Applications "$stage/Applications"
 cp "$here/dmg-background.tiff" "$stage/.background/background.tiff"
 
 # Built writable first, so Finder can save the window's layout into it.
-hdiutil create -quiet -srcfolder "$stage" -volname Koda -fs HFS+ -format UDRW -ov "$work/rw.dmg"
+hdiutil create -quiet -srcfolder "$stage" -volname Eclat -fs HFS+ -format UDRW -ov "$work/rw.dmg"
 mount="$(hdiutil attach -readwrite -noverify -noautoopen "$work/rw.dmg" | awk -F'\t' '/\/Volumes\// { print $NF }' | tail -n 1)"
 volume="$(basename "$mount")"
 
@@ -51,7 +51,7 @@ tell application "Finder"
         set shows item info of options to false
         set shows icon preview of options to true
         set background picture of options to file ".background:background.tiff"
-        set position of item "Koda.app" of container window to {$app_x, $icons_y}
+        set position of item "Eclat.app" of container window to {$app_x, $icons_y}
         set position of item "Applications" of container window to {$apps_x, $icons_y}
         update without registering applications
         delay 1

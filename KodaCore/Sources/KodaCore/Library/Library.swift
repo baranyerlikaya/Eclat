@@ -50,7 +50,7 @@ public final class Library {
     /// Which of `playlists` the signed-in account owns, rather than keeps of someone else's:
     /// these are the listener's own, to edit, and Library shows them beside the ones made here.
     public private(set) var ownedPlaylists: Set<String> = []
-    /// The newest play taken from a Koda for Android backup, so importing the same backup,
+    /// The newest play taken from an Android backup, so importing the same backup,
     /// or a later one that repeats its history, never counts a play twice.
     private var androidPlaysImportedThrough: Date?
 
@@ -417,137 +417,6 @@ public final class Library {
         }
         mergeAccount(liked: distinct(liked), albums: distinct(albums), playlists: distinct(playlists),
                      artists: distinct(artists))
-    }
-
-    // MARK: Koda Cloud
-
-    /// A like or save another of the listener's devices made, through Koda Cloud. Saved, and
-    /// not told to `onChange`: it was the listener's own change, already made elsewhere.
-    public func applySynced(liked song: Song, _ isLiked: Bool) {
-        let index = liked.firstIndex { $0.id == song.id }
-        switch (isLiked, index) {
-        case (true, nil): liked.insert(song, at: 0)
-        case (true, let index?): liked[index] = song
-        case (false, let index?): liked.remove(at: index)
-        case (false, nil): return
-        }
-        save()
-    }
-
-    public func applySynced(album: AlbumSummary, saved: Bool, at date: Date = Date()) {
-        if setSynced(album, saved, in: &albums) {
-            savedDates[Self.savedKey(album: album.id)] = saved ? date : nil
-        }
-        save()
-    }
-
-    public func applySynced(playlist: PlaylistSummary, saved: Bool, at date: Date = Date()) {
-        if setSynced(playlist, saved, in: &playlists) {
-            savedDates[Self.savedKey(playlist: playlist.id)] = saved ? date : nil
-        }
-        save()
-    }
-
-    public func applySynced(artist: ArtistSummary, saved: Bool) {
-        setSynced(artist, saved, in: &artists)
-        save()
-    }
-
-    /// Returns whether the item came or went (not merely refreshed).
-    @discardableResult
-    private func setSynced<T: Identifiable>(_ item: T, _ saved: Bool, in list: inout [T]) -> Bool {
-        let index = list.firstIndex { $0.id == item.id }
-        switch (saved, index) {
-        case (true, nil): list.insert(item, at: 0); return true
-        case (true, let index?): list[index] = item; return false
-        case (false, let index?): list.remove(at: index); return true
-        case (false, nil): return false
-        }
-    }
-
-    /// A playlist of the listener's own as another device last wrote it; its photo stays as
-    /// this device has it (photos don't travel yet).
-    public func applySynced(userPlaylist id: UUID, name: String, summary: String?, songs: [Song], created: Date) {
-        if let index = userPlaylists.firstIndex(where: { $0.id == id }) {
-            userPlaylists[index].name = name
-            userPlaylists[index].summary = summary
-            userPlaylists[index].songs = Self.unique(songs)
-            userPlaylists[index].modified = Date()
-        } else {
-            var playlist = UserPlaylist(id: id, name: name, songs: Self.unique(songs), created: created)
-            playlist.summary = summary
-            userPlaylists.insert(playlist, at: 0)
-        }
-        save()
-    }
-
-    /// A playlist another device deleted.
-    public func applySyncedDelete(userPlaylist id: UUID) {
-        guard userPlaylist(id) != nil else { return }
-        deletePlaylist(id)
-    }
-
-    /// Plays another of the listener's devices made: into the history in date order (one
-    /// already here, the same song at the same millisecond, is left alone), and into the
-    /// stats and Recently Played as an imported play is.
-    public func applySynced(plays synced: [SyncedPlay], calendar: Calendar = .current) {
-        var known = Set(history.map(\.syncKey))
-        // Older than everything held in memory: only the whole log can say whether it's here
-        // (both devices imported the same Android history, say). Read only then: it's large.
-        if let log = plays, history.count >= Self.historyLimit, let oldest = history.last?.date,
-           synced.contains(where: { $0.date < oldest }) {
-            known.formUnion(log.allNow().map(\.syncKey))
-        }
-        var fresh: [SyncedPlay] = []
-        for play in synced where known.insert(play.syncKey).inserted {
-            fresh.append(play)
-        }
-        guard !fresh.isEmpty else { return }
-        for play in fresh {
-            var stats = songStats[play.song.id] ?? SongStats(song: play.song, firstPlayed: play.date)
-            stats.plays += 1
-            stats.seconds += play.heard
-            stats.firstPlayed = min(stats.firstPlayed, play.date)
-            stats.lastPlayed = max(stats.lastPlayed, play.date)
-            songStats[play.song.id] = stats
-            if play.heard > 0 { dailyListening[Self.dayKey(play.date, calendar: calendar), default: 0] += play.heard }
-        }
-        // Dates as they came, to the millisecond: rounding them as plays here are would change
-        // their key, and this device would then write them to the account again as new plays.
-        let arrived = fresh.map { PlayEvent(song: $0.song, date: $0.date, heard: $0.heard > 0 ? $0.heard : nil) }
-        let events = history + arrived
-        history = Array(events.sorted { $0.date > $1.date }.prefix(Self.historyLimit))
-        plays?.merge(arrived)
-        playsVersion += 1
-
-        // Recently played, newest first: each song where it was last played on any device.
-        var lastPlayed: [String: (Song, Date)] = [:]
-        for song in recent { lastPlayed[song.id] = (song, songStats[song.id]?.lastPlayed ?? .distantPast) }
-        for play in fresh where (lastPlayed[play.song.id]?.1 ?? .distantPast) <= play.date {
-            lastPlayed[play.song.id] = (lastPlayed[play.song.id]?.0 ?? play.song, play.date)
-        }
-        recent = lastPlayed.values.sorted { $0.1 > $1.1 }.prefix(Self.recentLimit).map(\.0)
-        save()
-    }
-
-    /// A clear another device made: the plays from `from` to `to` go, or only `song`'s, from
-    /// the whole log as well as from what History shows, and a song with no play left leaves
-    /// Recently Played, as removing it here would.
-    public func applySyncedClear(from: Date, to: Date, song: String?) {
-        let covered = history.filter { $0.date >= from && $0.date <= to && (song == nil || $0.song.id == song) }
-        if !covered.isEmpty {
-            let gone = Set(covered.map(\.id))
-            history.removeAll { gone.contains($0.id) }
-            let left = Set(history.map(\.song.id))
-            let emptied = Set(covered.map(\.song.id)).subtracting(left)
-            if !emptied.isEmpty {
-                recent.removeAll { emptied.contains($0.id) }
-                save()
-            }
-        }
-        // Plays older than History holds may be in the log, so it is cleared whatever showed.
-        plays?.remove(from: from, to: to, song: song)
-        playsVersion += 1
     }
 
     /// Remove what the account no longer holds, after `mergeAccount`, when the listener chose to
@@ -982,7 +851,7 @@ public final class Library {
     public enum BackupError: LocalizedError {
         case notABackup
 
-        public var errorDescription: String? { "This file isn't a Koda library backup." }
+        public var errorDescription: String? { "This file isn't an Éclat library backup." }
     }
 
     private static let backupFormat = "koda-ios-library"
@@ -1065,23 +934,6 @@ public enum LibraryChange: Codable, Hashable, Sendable {
 public enum HistoryRemoval: Hashable, Sendable {
     case all(through: Date)
     case play(song: String, at: Date)
-}
-
-/// A play another device made, as Koda Cloud brings it.
-public struct SyncedPlay: Hashable, Sendable {
-    public var song: Song
-    public var date: Date
-    /// Seconds it was heard; 0 when the device that played it didn't say.
-    public var heard: TimeInterval
-
-    public init(song: Song, date: Date, heard: TimeInterval) {
-        self.song = song
-        self.date = date
-        self.heard = heard
-    }
-
-    /// The same key a `PlayEvent` of this play has.
-    var syncKey: String { PlayEvent(song: song, date: date).syncKey }
 }
 
 /// One play of a song.
@@ -1170,7 +1022,7 @@ public struct NotInterested: Codable, Hashable, Sendable {
     }
 }
 
-// MARK: - Koda for Android
+// MARK: - Android
 
 /// What an Android import added, to tell the listener.
 public struct AndroidImportSummary: Sendable, Equatable {
@@ -1184,7 +1036,7 @@ public struct AndroidImportSummary: Sendable, Equatable {
 }
 
 extension Library {
-    /// Add a Koda for Android backup to the library. Nothing here is replaced: likes, saved
+    /// Add an Android backup to the library. Nothing here is replaced: likes, saved
     /// albums and playlists join what's already saved, plays add to the stats and history,
     /// and a playlist already here under the same name with the same songs isn't added again.
     @discardableResult
