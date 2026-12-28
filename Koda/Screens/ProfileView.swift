@@ -148,63 +148,66 @@ struct ProfileView: View {
     private func header(_ summary: ListeningSummary) -> some View {
         let profile = app.roster.active
         let layout = textSize.isAccessibilitySize ? AnyLayout(VStackLayout(spacing: 16)) : AnyLayout(HStackLayout(spacing: 10))
-        let identity = textSize.isAccessibilitySize ? AnyLayout(VStackLayout(alignment: .leading, spacing: 16)) : AnyLayout(HStackLayout(spacing: 16))
-        return VStack(spacing: 18) {
-            Button { editing = true } label: {
-                identity {
-                    ProfileAvatar(profile: profile, size: 78)
-                        .shadow(color: .black.opacity(0.24), radius: 10, y: 5)
-                    VStack(alignment: .leading, spacing: 4) {
-                        Text(profile.displayName).font(.scaled(.title).bold()).minimumScaleFactor(0.8)
+        let art = summary.topSongs.first?.song.artwork ?? library.recent.first?.artwork
+        return VStack(spacing: 14) {
+            VStack(spacing: 18) {
+                Button { editing = true } label: {
+                    VStack(spacing: 8) {
+                        ProfileAvatar(profile: profile, size: 88)
+                            .overlay { Circle().strokeBorder(.white.opacity(0.55), lineWidth: 2) }
+                            .shadow(color: .black.opacity(0.32), radius: 14, y: 6)
+                            .overlay(alignment: .bottomTrailing) {
+                                Image(systemName: "pencil").font(.footnote.bold())
+                                    .frame(width: 30, height: 30)
+                                    .glassEffect(.regular.interactive(), in: .circle)
+                            }
+                        Text(profile.displayName).font(.scaled(.title).bold()).lineLimit(2).minimumScaleFactor(0.8)
                         Text(profile.subtitle).font(.scaled(.subheadline))
-                            .foregroundStyle(profile.isExpired ? .red : .secondary)
+                            .foregroundStyle(profile.isExpired ? Color.orange : Color.white.opacity(0.82))
                         if let first = summary.firstPlayed {
                             Text("Listening since \(first.formatted(.dateTime.month(.wide).year()))")
-                                .font(.scaled(.caption)).foregroundStyle(.secondary)
+                                .font(.scaled(.caption)).opacity(0.78)
                         }
                     }
-                    .frame(maxWidth: .infinity, alignment: .leading)
-                    Image(systemName: "pencil")
-                }
-                .multilineTextAlignment(.leading)
-                .padding(.horizontal, 4)
-            }
-            .buttonStyle(MusicPress())
-            .accessibilityHint("Edit Profile")
-            if !managing {
-                if let favorite = summary.topSongs.first {
-                    Button { player.play(summary.topSongs.prefix(25).map(\.song)) } label: {
-                        HStack(spacing: 14) {
-                            ArtworkView(artwork: favorite.song.artwork, size: 82, cornerRadius: 21)
-                            VStack(alignment: .leading, spacing: 4) {
-                                Text("On repeat").font(.scaled(.caption).bold()).textCase(.uppercase)
-                                Text(favorite.song.title).font(.scaled(.headline)).lineLimit(2)
-                                Text(favorite.song.artistLine).font(.scaled(.caption)).foregroundStyle(.secondary).lineLimit(1)
-                            }
-                            .multilineTextAlignment(.leading)
-                            Spacer(minLength: 0)
-                            Image(systemName: "play.fill").padding(.trailing, 8)
-                        }
-                        .padding(10)
-                        .musicGlass(30, artwork: favorite.song.artwork)
-                        .background {
-                            if !opaque {
-                                Color.clear.overlay {
-                                    ArtworkView(artwork: favorite.song.artwork, size: 120, fillsFrame: true)
-                                        .blur(radius: 26).opacity(0.24)
-                                }.clipShape(.rect(cornerRadius: 30))
-                            }
-                        }
-                    }
-                    .buttonStyle(MusicPress())
-                    .accessibilityHint("Play your top songs")
-                }
-                layout {
-                    metric(summary.streak, "Day streak")
-                    NavigationLink(value: Route.history) { metric(summary.totalPlays, "Plays") }
-                    metric(library.userPlaylists.count, "Playlists")
+                    .multilineTextAlignment(.center)
+                    .frame(maxWidth: .infinity)
                 }
                 .buttonStyle(MusicPress())
+                .accessibilityHint("Edit Profile")
+                if !managing {
+                    layout {
+                        metric(summary.streak, "Day streak")
+                        NavigationLink(value: Route.history) { metric(summary.totalPlays, "Plays") }
+                        metric(library.userPlaylists.count, "Playlists")
+                    }
+                    .buttonStyle(MusicPress())
+                    .glassEffect(.regular, in: .rect(cornerRadius: 22))
+                }
+            }
+            .padding(14).padding(.top, 12)
+            .foregroundStyle(.white)
+            .environment(\.colorScheme, .dark)
+            .background { AlbumLight(artwork: art, moving: !opaque && !editing && !showsSettings) }
+            .clipShape(.rect(cornerRadius: 32, style: .continuous))
+            if !managing, let favorite = summary.topSongs.first {
+                Button { player.play(summary.topSongs.prefix(25).map(\.song)) } label: {
+                    HStack(spacing: 14) {
+                        ArtworkView(artwork: favorite.song.artwork, size: 62, cornerRadius: 15)
+                        VStack(alignment: .leading, spacing: 3) {
+                            Text("ON REPEAT").font(.caption2.bold()).tracking(1).foregroundStyle(.secondary)
+                            Text(favorite.song.title).font(.headline).lineLimit(2)
+                            Text(favorite.song.artistLine).font(.caption).foregroundStyle(.secondary).lineLimit(1)
+                        }
+                        .multilineTextAlignment(.leading)
+                        Spacer(minLength: 0)
+                        Image(systemName: "play.fill").frame(width: 42, height: 42)
+                            .glassEffect(.regular.interactive(), in: .circle)
+                    }
+                    .padding(10)
+                    .musicGlass(24, artwork: favorite.song.artwork)
+                }
+                .buttonStyle(MusicPress())
+                .accessibilityHint("Play your top songs")
             }
         }
     }
@@ -217,7 +220,6 @@ struct ProfileView: View {
         }
         .frame(maxWidth: .infinity)
         .padding(.vertical, 12)
-        .musicGlass(20)
         .accessibilityElement(children: .combine)
     }
 

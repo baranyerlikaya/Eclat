@@ -71,17 +71,20 @@ struct MusicSidebar: View {
                     Image(systemName: "chevron.right").font(.caption).foregroundStyle(.secondary)
                 }
                 .padding(18)
-                .background(SidebarColors.canvas(scheme))
+                .background(.thinMaterial)
             }
             .buttonStyle(MusicPress())
         }
         .scrollIndicators(.hidden)
+        // The detail column mirrors its live content under this translucent edge.
         .background {
-            ZStack {
-                SidebarColors.canvas(scheme)
-                RadialGradient(colors: [Color(red: 0.54, green: 0.75, blue: 1).opacity(scheme == .dark ? 0.22 : 0.32), .clear],
-                               center: UnitPoint(x: 0, y: 0.25), startRadius: 0, endRadius: 360)
-            }.ignoresSafeArea()
+            Rectangle().fill(.ultraThinMaterial)
+                .overlay {
+                    SidebarColors.canvas(scheme)
+                        .mask(LinearGradient(colors: [.black, .black.opacity(0.85), .clear],
+                                             startPoint: .leading, endPoint: .trailing))
+                }
+                .ignoresSafeArea()
         }
         .navigationTitle("Eclat")
         .navigationBarTitleDisplayMode(.inline)

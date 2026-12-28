@@ -20,3 +20,7 @@ swiftc -swift-version 6 -default-isolation MainActor -O -whole-module-optimizati
     Koda/Cloud/CoordinatedFile.swift Packaging/CheckCoordinatedFile.swift \
     -o "$work/check-file"
 "$work/check-file"
+
+swiftc -swift-version 6 -default-isolation MainActor -O -whole-module-optimization \
+    Koda/Player/PlayerPull.swift Packaging/CheckPlayerPull.swift -o "$work/check-pull"
+"$work/check-pull"

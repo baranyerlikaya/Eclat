@@ -3,6 +3,15 @@ import SwiftUI
 
 /// The full-screen player.
 struct NowPlayingView: View {
+    enum Presentation { case standard, phone, dock }
+    let presentation: Presentation
+    init(presentation: Presentation = .standard) { self.presentation = presentation }
+    @GestureState(resetTransaction: Transaction(animation: .snappy(duration: 0.2)))
+    private var pull = PlayerPull()
+    @State private var released: CGFloat?
+    private var travel: CGFloat { reduceMotion ? 0 : released ?? pull.distance }
+    private var fraction: CGFloat { min(1, travel / 190) }
+
     enum Panel: Equatable {
         case artwork, lyrics, queue
     }
@@ -60,7 +69,9 @@ struct NowPlayingView: View {
                     .opacity(showsMotionArt ? 1 : 0)
                     .animation(.smooth(duration: 0.6), value: showsMotionArt)
             }
-            if landscape {
+            if presentation == .dock {
+                dockLayout
+            } else if landscape {
                 landscapeLayout
             } else if isWide {
                 wideLayout
@@ -68,6 +79,16 @@ struct NowPlayingView: View {
                 tallLayout
             }
         }
+        .contentShape(.rect)
+        #if os(iOS)
+        .simultaneousGesture(dismissPull, isEnabled: presentation == .phone)
+        .mask {
+            RoundedRectangle(cornerRadius: 38 * fraction, style: .continuous).ignoresSafeArea()
+        }
+        .scaleEffect(1 - fraction * 0.075, anchor: .top)
+        .offset(y: travel)
+        .accessibilityAction(.escape) { close() }
+        #endif
         // Escape closes the player, in either layout, as it closes a full view anywhere on the Mac.
         .background {
             Button("Close") { close() }
@@ -125,6 +146,55 @@ struct NowPlayingView: View {
         .padding(.vertical, 6)
     }
 
+    /// The inspector keeps its controls anchored, including when the queue opens.
+    private var dockLayout: some View {
+        VStack(spacing: compact ? 4 : 12) {
+            topBar
+            switch panel {
+            case .artwork:
+                bigArtwork
+                    .frame(maxHeight: .infinity)
+                titleRow
+                if size.height >= 850, let next = player.upcoming.first {
+                    Button { setPanel(.queue) } label: {
+                        HStack(spacing: 10) {
+                            ArtworkView(artwork: next.song.artwork, size: 42, cornerRadius: 10)
+                            VStack(alignment: .leading, spacing: 2) {
+                                Text("Up Next").font(.caption).opacity(0.75)
+                                Text(next.song.title).font(.subheadline.bold()).lineLimit(1)
+                            }
+                            Spacer()
+                            Image(systemName: "list.bullet")
+                        }
+                        .padding(10)
+                        .glassEffect(.regular.interactive(), in: .rect(cornerRadius: 18))
+                    }
+                    .buttonStyle(MusicPress())
+                }
+            case .lyrics:
+                compactHeader
+                LyricsPanel()
+            case .queue:
+                compactHeader
+                QueuePanel()
+            }
+            if case .failed(let message) = player.phase {
+                FailureBanner(message: message) { player.resume() }
+            }
+            VStack(spacing: compact ? 4 : 10) {
+                Scrubber()
+                TransportControls()
+                if size.height >= 600 { VolumeSlider().frame(height: 34) }
+                bottomBar
+            }
+            .padding(14)
+            .glassEffect(.regular, in: .rect(cornerRadius: 26))
+        }
+        .padding(.horizontal, 16)
+        .padding(.bottom, 16)
+        .overlay { if player.current != nil { floatingArtwork } }
+    }
+
     /// The phone's player: one column, the cover giving way to lyrics or the queue.
     private var tallLayout: some View {
             VStack(spacing: 0) {
@@ -155,6 +225,8 @@ struct NowPlayingView: View {
                     VolumeSlider().frame(height: 34)
                 }
                 bottomBar
+                    .padding(.vertical, compact ? 1 : 5)
+                    .glassEffect(.regular, in: .capsule)
                     .padding(.top, compact ? 2 : 12)
             }
             .padding(.horizontal, 24)
@@ -215,10 +287,33 @@ struct NowPlayingView: View {
     }
 
     #if os(iOS)
+    private func canPull(from start: CGPoint) -> Bool {
+        if panel != .artwork { return start.y < 104 }
+        if landscape { return start.x < size.width * 0.48 || start.y < 80 }
+        return start.y < max(100, size.height - 275)
+    }
+
+    private var dismissPull: some Gesture {
+        DragGesture(minimumDistance: 4, coordinateSpace: .global)
+            .updating($pull) { value, state, transaction in
+                guard canPull(from: value.startLocation) else { return }
+                transaction.animation = nil
+                state.update(x: value.translation.width, y: value.translation.height)
+            }
+            .onEnded { value in
+                guard canPull(from: value.startLocation) else { return }
+                var final = pull
+                final.update(x: value.translation.width, y: value.translation.height)
+                guard final.shouldClose(height: size.height, projected: value.predictedEndTranslation.height) else { return }
+                released = final.distance
+                close()
+            }
+    }
+
     private var skipDrag: some Gesture {
         DragGesture(minimumDistance: 24).onEnded { value in
             let delta = value.translation
-            guard panel == .artwork, abs(delta.width) > 68,
+            guard pull.axis != .down, panel == .artwork, abs(delta.width) > 68,
                   abs(delta.width) > abs(delta.height) * 1.5 else { return }
             if delta.width < 0 { player.next() } else { player.previous() }
         }
@@ -240,9 +335,10 @@ struct NowPlayingView: View {
                 Color.clear.frame(width: 44, height: 44)
             } else {
                 Button { close() } label: {
-                    Image(systemName: "chevron.down")
+                    Image(systemName: presentation == .dock ? "sidebar.right" : "chevron.down")
                         .font(.scaled(.title3).weight(.semibold))
                         .frame(width: 44, height: 44)
+                        .glassEffect(.regular.interactive(), in: .circle)
                 }
                 .buttonStyle(MusicPress())
                 .accessibilityLabel("Close")
@@ -253,8 +349,10 @@ struct NowPlayingView: View {
                     .transition(.scale(scale: 0.8).combined(with: .opacity))
             } else {
                 // The phone's grab handle; on the Mac the player closes with its button or Esc.
-                if !Platform.isMac && closeNowPlaying == nil {
-                    Capsule().fill(.white.opacity(0.4)).frame(width: 36, height: 5)
+                if presentation == .dock {
+                    Text("Now Playing").font(.headline)
+                } else if !Platform.isMac {
+                    Capsule().fill(.white.opacity(0.68)).frame(width: 38 + fraction * 18, height: 5)
                 }
             }
             Spacer()
@@ -269,6 +367,7 @@ struct NowPlayingView: View {
                     Image(systemName: "ellipsis")
                         .font(.scaled(.title3).weight(.semibold))
                         .frame(width: 44, height: 44)
+                        .glassEffect(.regular.interactive(), in: .circle)
                 }
                 .buttonStyle(MusicPress())
                 .menuIndicator(.hidden)
@@ -315,7 +414,7 @@ struct NowPlayingView: View {
                 cover.scaleEffect(big && !reduceMotion && player.wantsToPlay ? scale : 1)
             } keyframes: { _ in
                 CubicKeyframe(0.958, duration: 0.2)
-                CubicKeyframe(1, duration: 0.62)
+                CubicKeyframe(1, duration: 0.32)
             }
             .matchedGeometryEffect(id: "artwork", in: artworkSpace, isSource: false)
             // The full-screen loop takes the square cover's place.
@@ -472,7 +571,7 @@ private struct AmbientLight: View {
 }
 
 /// The cover supplies all nine colours. Only the sampling positions and shade move.
-private struct MeshBackground: View {
+struct MeshBackground: View {
     let palette: Palette
     let subdued: Bool
     let reading: Bool

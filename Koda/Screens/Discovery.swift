@@ -37,12 +37,29 @@ extension AppModel {
     }
 }
 
+/// Use the same sampled album colours and motion as the full player.
+struct AlbumLight: View {
+    let artwork: Artwork?
+    var moving = true
+    @Environment(\.scenePhase) private var phase
+    @Environment(\.accessibilityReduceMotion) private var reduced
+    @State private var model = PaletteModel()
+    @State private var clock = LightClock()
+
+    var body: some View {
+        MeshBackground(palette: model.palette, subdued: false, reading: false, sideVideo: false)
+            .environment(\.lightClock, clock)
+            .onChange(of: moving && phase == .active && !reduced && !ProcessInfo.processInfo.isLowPowerModeEnabled,
+                      initial: true) { _, active in clock.run(active, at: .now) }
+            .task(id: artwork) { await model.load(artwork) }
+    }
+}
+
 struct DiscoveryCard: View {
     let content: HomeModel.Content
     let model: HomeModel
     @Environment(AppModel.self) private var app
     @Environment(\.accessibilityReduceMotion) private var reduced
-    @Environment(\.scenePhase) private var phase
     private struct Session: Identifiable {
         let id = UUID()
         let songs: [Song]
@@ -50,6 +67,10 @@ struct DiscoveryCard: View {
     }
     @State private var visible = false
     @State private var selection: Session?
+    @Environment(\.dynamicTypeSize) private var type
+    private var artwork: Artwork? {
+        content.quickPicks.first?.artwork ?? model.mix?.songs.first?.artwork ?? app.library.recent.first?.artwork
+    }
 
     var body: some View {
         Button {
@@ -59,41 +80,38 @@ struct DiscoveryCard: View {
             let ranked = app.discoveryTaste.ranked(songs.filter { !app.library.notInterested.hides($0) })
             selection = Session(songs: ranked, profile: app.roster.activeID)
         } label: {
-            HStack(spacing: 12) {
-                VStack(alignment: .leading, spacing: 6) {
-                    Label("ÉCLAT", systemImage: "waveform").font(.caption.bold()).tracking(1.4)
-                    Text("Tune your algorithm").font(.title.bold())
-                    Text("10s intro · 5s preview\nLike, dislike or stay undecided.").font(.subheadline)
-                        .foregroundStyle(.white.opacity(0.88))
+            let layout = type.isAccessibilitySize ? AnyLayout(VStackLayout(spacing: 14)) : AnyLayout(HStackLayout(spacing: 14))
+            layout {
+                VStack(alignment: .leading, spacing: 10) {
+                    Label("DISCOVER", systemImage: "waveform").font(.caption.bold()).tracking(1.3)
+                        .foregroundStyle(.white.opacity(0.8))
+                    Text("Tune your algorithm").font(.title2.bold()).fixedSize(horizontal: false, vertical: true)
+                    Label("Start listening", systemImage: "play.fill")
+                        .font(.footnote.bold())
+                        .padding(.horizontal, 14).padding(.vertical, 11)
+                        .glassEffect(.regular.interactive(), in: .capsule)
                 }
                 .multilineTextAlignment(.leading)
-                Spacer(minLength: 0)
-                Image(systemName: "play.fill").font(.title3)
-                    .frame(width: 46, height: 46).background(.white.opacity(0.22), in: .circle)
-            }
-            .foregroundStyle(.white)
-            .padding(20)
-            .frame(maxWidth: .infinity, minHeight: 180)
-            .background {
-                TimelineView(.animation(minimumInterval: 1.0 / 60, paused: reduced || !visible || selection != nil || phase != .active)) { time in
-                    let t = reduced ? 0 : time.date.timeIntervalSinceReferenceDate
-                    ZStack {
-                        LinearGradient(colors: [Color(red: 0.04, green: 0.09, blue: 0.2), Color(red: 0.23, green: 0.45, blue: 0.64)], startPoint: .leading, endPoint: .trailing)
-                        ForEach(0..<5, id: \.self) { layer in
-                            let angle = t * 0.55 + Double(layer) * 0.65
-                            Ellipse().stroke(.cyan.opacity(0.5 - Double(layer) * 0.06), lineWidth: 2)
-                                .frame(width: 185, height: 64 + 32 * CGFloat(sin(angle)))
-                                .rotationEffect(.degrees(35 * cos(angle)))
-                                .offset(x: 35 + 12 * CGFloat(sin(angle)))
-                        }
-                        .frame(maxWidth: .infinity, alignment: .trailing)
-                        LinearGradient(colors: [.black.opacity(0.4), .clear], startPoint: .leading, endPoint: .trailing)
-                    }
+                .frame(maxWidth: .infinity, alignment: .leading)
+                if let artwork {
+                    ArtworkView(artwork: artwork, size: 100, cornerRadius: 19)
+                        .overlay { RoundedRectangle(cornerRadius: 19).strokeBorder(.white.opacity(0.22)) }
+                        .shadow(color: .black.opacity(0.35), radius: 14, y: 10)
+                        .rotationEffect(.degrees(reduced ? 0 : 6))
+                        .accessibilityHidden(true)
                 }
             }
-            .clipShape(.rect(cornerRadius: 24, style: .continuous))
+            .padding(20)
+            .frame(maxWidth: .infinity, minHeight: 188)
+            .foregroundStyle(.white)
+            .background {
+                AlbumLight(artwork: artwork, moving: visible && selection == nil)
+                LinearGradient(colors: [.black.opacity(0.34), .clear], startPoint: .leading, endPoint: .trailing)
+            }
+            .clipShape(.rect(cornerRadius: 28, style: .continuous))
+            .overlay { RoundedRectangle(cornerRadius: 28).strokeBorder(.white.opacity(0.14)) }
         }
-        .accessibilityHint("Start a guided music discovery session")
+        .accessibilityHint("Preview songs and rate them to tune your recommendations")
         .buttonStyle(MusicPress())
         .onScrollVisibilityChange { visible = $0 }
         .sheet(item: $selection) { session in
@@ -113,7 +131,7 @@ private struct DiscoverySession: View {
     @State private var current: Song?
     @State private var remaining: [Song] = []
     @State private var audio = AVPlayer()
-    @State private var voice = AVSpeechSynthesizer()
+    @State private var section = 0
     @State private var message = ""
     @State private var failed = false
     @State private var started = false
@@ -127,21 +145,32 @@ private struct DiscoverySession: View {
         NavigationStack {
             ScrollView {
                 if let song = current {
-                    VStack(spacing: 16) {
+                    VStack(spacing: 14) {
                         ArtworkView(artwork: song.artwork, size: 320, cornerRadius: 25, fillsFrame: true)
                             .aspectRatio(1, contentMode: .fit)
-                            .frame(maxWidth: 320)
+                            .frame(maxWidth: 300)
+                            .shadow(color: .black.opacity(0.36), radius: 20, y: 12)
+                            .padding(.bottom, 12)
                             .id(song.id)
                             .transition(reduced ? .opacity : .scale(scale: 0.94).combined(with: .opacity))
                         Text(song.title).font(.title2.bold())
                         Text(song.artistLine).foregroundStyle(.secondary)
-                        Text(message).font(.subheadline).frame(minHeight: 52)
+                        HStack(spacing: 5) {
+                            ForEach(0..<3, id: \.self) { index in
+                                Capsule().fill(.white.opacity(index == section ? 1 : 0.24))
+                                    .frame(width: index == section ? 34 : 14, height: 4)
+                            }
+                        }
+                        .animation(reduced ? nil : .snappy(duration: 0.2), value: section)
+                        .accessibilityHidden(true)
+                        Text(paused && !failed ? "Paused" : message)
+                            .font(.subheadline).foregroundStyle(.secondary)
                         Button(failed ? "Retry" : paused ? "Resume" : "Pause") {
                             stop()
                             paused = failed ? false : !paused
                             revision += 1
                         }
-                        .buttonStyle(.bordered)
+                        .buttonStyle(.glass)
                         HStack {
                             vote(.dislike, "Dislike", "hand.thumbsdown.fill")
                             vote(.unsure, "Unsure", "questionmark")
@@ -149,7 +178,8 @@ private struct DiscoverySession: View {
                         }
                     }
                     .multilineTextAlignment(.center)
-                    .padding(22)
+                    .padding(18)
+                    .frame(maxWidth: 460)
                     .frame(maxWidth: .infinity)
                 } else if loadingRadio {
                     ProgressView().padding()
@@ -158,12 +188,14 @@ private struct DiscoverySession: View {
                                            systemImage: "waveform", description: Text("Refresh Home to find more music."))
                 }
             }
+            .background { AlbumLight(artwork: current?.artwork, moving: !paused && !failed) }
             .navigationTitle("Tune your algorithm")
             .toolbar { Button("Done") { stop(); dismiss() } }
             #if os(iOS)
             .navigationBarTitleDisplayMode(.inline)
             #endif
         }
+        .environment(\.colorScheme, .dark)
         .onAppear {
             guard !started else { return }
             started = true
@@ -209,7 +241,7 @@ private struct DiscoverySession: View {
                 Text(label).font(.caption.bold())
             }
             .frame(maxWidth: .infinity, minHeight: 72)
-            .musicGlass(18)
+            .glassEffect(.regular.interactive(), in: .rect(cornerRadius: 20))
         }
         .buttonStyle(MusicPress())
     }
@@ -218,6 +250,7 @@ private struct DiscoverySession: View {
         stop()
         paused = false
         failed = false
+        section = 0
         remaining = app.discoveryTaste.ranked(remaining)
         let next = remaining.isEmpty ? nil : remaining.removeFirst()
         if let next { viewed.insert(next.id) }
@@ -226,7 +259,6 @@ private struct DiscoverySession: View {
     }
 
     private func stop() {
-        voice.stopSpeaking(at: .immediate)
         audio.pause()
         audio.replaceCurrentItem(with: nil)
     }
@@ -252,25 +284,11 @@ private struct DiscoverySession: View {
                 let start = CMTime(seconds: range.lowerBound, preferredTimescale: 600)
                 item.forwardPlaybackEndTime = CMTime(seconds: range.upperBound, preferredTimescale: 600)
                 let part = ["opening", "middle", "final section"][round % 3]
-                let turkish = Locale.preferredLanguages.first?.hasPrefix("tr") == true
-                let stamp = String(format: "%d:%02d", Int(range.lowerBound) / 60, Int(range.lowerBound) % 60)
-                let album = song.album.map { turkish ? " \($0.title) albümünden." : " From \($0.title)." } ?? ""
-                let section = turkish ? ["giriş", "orta", "son"][round % 3] : part
-                if turkish {
-                    message = "\(song.artistLine), \(song.title).\(album) Şimdi parçanın \(section) bölümünü, \(stamp) noktasından itibaren beş saniye dinleyelim."
-                } else {
-                    message = "\(song.title) by \(song.artistLine).\(album) Listen to five seconds of the \(part) starting at \(stamp)."
-                }
-                let intro = AVSpeechUtterance(string: message)
-                intro.voice = AVSpeechSynthesisVoice(language: turkish ? "tr-TR" : "en-US")
-                intro.rate = 0.46
-                voice.speak(intro)
-                let deadline = ContinuousClock.now.advanced(by: .seconds(10))
                 guard await audio.seek(to: start, toleranceBefore: .zero, toleranceAfter: .zero) else { throw MusicError.network }
-                try await Task.sleep(until: deadline, clock: .continuous)
                 try Task.checkCancellation()
-                voice.stopSpeaking(at: .immediate)
-                message = "Listening · \(part)"
+                guard audio.currentItem === item else { return }
+                section = round % 3
+                message = part.capitalized
                 audio.play()
                 for _ in 0..<200 {
                     try await Task.sleep(for: .milliseconds(100))

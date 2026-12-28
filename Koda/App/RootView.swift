@@ -192,6 +192,7 @@ struct RootView: View {
         model.selectedTab = tab
     }
 
+    @Environment(\.accessibilityReduceMotion) private var reduced
     @State private var windowWidth: CGFloat = 0
     @State private var sidebarVisibility: NavigationSplitViewVisibility = .automatic
     @State private var previousVisibility: NavigationSplitViewVisibility?
@@ -214,6 +215,7 @@ struct RootView: View {
                 default: homePage
                 }
             }
+            .backgroundExtensionEffect()
             .safeAreaInset(edge: .bottom) {
                 if hasAccessory && !(dockPlayer && showsNowPlaying) {
                     accessory
@@ -238,10 +240,12 @@ struct RootView: View {
         .inspector(isPresented: Binding(get: { dockPlayer && showsNowPlaying }, set: {
             if dockPlayer { showsNowPlaying = $0 }
         })) {
-            NowPlayingView()
+            NowPlayingView(presentation: .dock)
                 .appEnvironment(model)
                 .environment(\.closeNowPlaying, { showsNowPlaying = false })
-                .inspectorColumnWidth(min: 320, ideal: 368, max: 440)
+                .clipShape(.rect(cornerRadius: 30, style: .continuous))
+                .padding(8)
+                .inspectorColumnWidth(min: 320, ideal: min(456, max(328, windowWidth * 0.34)), max: 480)
         }
     }
 
@@ -266,14 +270,20 @@ struct RootView: View {
             if model.selectedTab.mode != mode { model.selectedTab = available(mode == .music ? .home : .videos) }
         }
         .onGeometryChange(for: CGFloat.self) { $0.size.width } action: { windowWidth = $0 }
-        .sheet(isPresented: Binding(get: { !dockPlayer && showsNowPlaying }, set: {
-            if !dockPlayer { showsNowPlaying = $0 }
-        })) {
-            NowPlayingView()
-                .appEnvironment(model)
-                .presentationSizing(.page)
-                .presentationContentInteraction(.resizes)
-                .presentationDragIndicator(.hidden)
+        .accessibilityHidden(!dockPlayer && showsNowPlaying)
+        .allowsHitTesting(dockPlayer || !showsNowPlaying)
+        .overlay {
+            ZStack {
+                if !dockPlayer && showsNowPlaying {
+                    NowPlayingView(presentation: .phone)
+                        .appEnvironment(model)
+                        .environment(\.closeNowPlaying, { showsNowPlaying = false })
+                        .accessibilityAddTraits(.isModal)
+                        .transition(reduced ? .opacity : .move(edge: .bottom))
+                }
+            }
+            .frame(maxWidth: .infinity, maxHeight: .infinity)
+            .animation(reduced ? .linear(duration: 0.12) : .snappy(duration: 0.25, extraBounce: 0), value: showsNowPlaying)
         }
         .onChange(of: model.isNowPlayingPresented) { _, shown in showsNowPlaying = shown }
         .onChange(of: showsNowPlaying) { _, shown in model.isNowPlayingPresented = shown }
