@@ -1,5 +1,8 @@
 import KodaCore
 import SwiftUI
+#if os(iOS)
+import UIKit
+#endif
 
 struct RootView: View {
     @Environment(AppModel.self) private var model
@@ -76,7 +79,10 @@ struct RootView: View {
                 if let video = model.videos.current { model.open(.video(video)) }
             }
         } else {
-            MiniPlayer { showsNowPlaying = true }
+            MiniPlayer {
+                if canDock { dockCollapsed = false }
+                else { showsNowPlaying = true }
+            }
         }
     }
 
@@ -196,8 +202,17 @@ struct RootView: View {
     @State private var windowWidth: CGFloat = 0
     @State private var sidebarVisibility: NavigationSplitViewVisibility = .automatic
     @State private var previousVisibility: NavigationSplitViewVisibility?
-    private var dockPlayer: Bool {
-        widthClass == .regular && windowWidth >= 740 && model.settings.mode == .music
+    @State private var fillsScreen = false
+    @State private var dockCollapsed = false
+    @State private var playerPanel: NowPlayingView.Panel = .artwork
+
+    private var canDock: Bool {
+        fillsScreen && widthClass == .regular && model.settings.mode == .music &&
+            player.current != nil && !showsVideoBar
+    }
+
+    private var placement: PlayerPlacement {
+        .resolve(canDock: canDock, collapsed: dockCollapsed, expanded: showsNowPlaying)
     }
 
     private var wideMusic: some View {
@@ -216,7 +231,7 @@ struct RootView: View {
                 }
             }
             .safeAreaInset(edge: .bottom) {
-                if hasAccessory && !(dockPlayer && showsNowPlaying) {
+                if hasAccessory && placement == .bottom {
                     accessory
                         .padding(.horizontal, 10)
                         .frame(maxWidth: 660, minHeight: 58)
@@ -227,7 +242,7 @@ struct RootView: View {
             }
         }
         .navigationSplitViewStyle(.balanced)
-        .onChange(of: dockPlayer && showsNowPlaying && windowWidth < 1060, initial: true) { _, needsSpace in
+        .onChange(of: placement == .dock && windowWidth < 1060, initial: true) { _, needsSpace in
             if needsSpace {
                 if previousVisibility == nil { previousVisibility = sidebarVisibility }
                 sidebarVisibility = .detailOnly
@@ -236,12 +251,12 @@ struct RootView: View {
                 self.previousVisibility = nil
             }
         }
-        .inspector(isPresented: Binding(get: { dockPlayer && showsNowPlaying }, set: {
-            if dockPlayer { showsNowPlaying = $0 }
+        .inspector(isPresented: Binding(get: { placement == .dock }, set: { shown in
+            if !shown && placement == .dock { dockCollapsed = true }
         })) {
-            NowPlayingView(presentation: .dock)
+            NowPlayingView(presentation: .dock, sharedPanel: $playerPanel, expand: { showsNowPlaying = true })
                 .appEnvironment(model)
-                .environment(\.closeNowPlaying, { showsNowPlaying = false })
+                .environment(\.closeNowPlaying, { dockCollapsed = true })
                 .frame(maxWidth: .infinity, maxHeight: .infinity)
                 .inspectorColumnWidth(min: 320, ideal: min(456, max(328, windowWidth * 0.34)), max: 480)
         }
@@ -268,12 +283,23 @@ struct RootView: View {
             if model.selectedTab.mode != mode { model.selectedTab = available(mode == .music ? .home : .videos) }
         }
         .onGeometryChange(for: CGFloat.self) { $0.size.width } action: { windowWidth = $0 }
-        .accessibilityHidden(!dockPlayer && showsNowPlaying)
-        .allowsHitTesting(dockPlayer || !showsNowPlaying)
+        .background { PlayerWindowProbe(fillsScreen: $fillsScreen).allowsHitTesting(false) }
+        .onChange(of: fillsScreen) { _, full in
+            dockCollapsed = false
+            if !full { showsNowPlaying = false }
+        }
+        .onChange(of: player.current == nil) { _, empty in
+            if empty { dockCollapsed = false }
+        }
+        .onChange(of: placement) { _, next in
+            if next == .bottom { playerPanel = .artwork }
+        }
+        .accessibilityHidden(showsNowPlaying)
+        .allowsHitTesting(!showsNowPlaying)
         .overlay {
             ZStack {
-                if !dockPlayer && showsNowPlaying {
-                    NowPlayingView(presentation: .phone)
+                if placement == .expanded {
+                    NowPlayingView(presentation: .phone, sharedPanel: $playerPanel)
                         .appEnvironment(model)
                         .environment(\.closeNowPlaying, { showsNowPlaying = false })
                         .accessibilityAddTraits(.isModal)
@@ -285,10 +311,10 @@ struct RootView: View {
         }
         .onChange(of: model.isNowPlayingPresented) { _, shown in showsNowPlaying = shown }
         .onChange(of: showsNowPlaying) { _, shown in model.isNowPlayingPresented = shown }
-        .playlistPicker(whenOnTop: !showsNowPlaying)
-        .songSharer(whenOnTop: !showsNowPlaying)
+        .playlistPicker(whenOnTop: placement == .bottom)
+        .songSharer(whenOnTop: placement == .bottom)
         .videoDownloader(whenOnTop: !showsNowPlaying)
-        .spotifyImporter(whenOnTop: !showsNowPlaying)
+        .spotifyImporter(whenOnTop: placement == .bottom)
         .sheet(isPresented: $model.isProfilePresented) { ProfileView().appEnvironment(model) }
         // A new release found by the daily check; never over the welcome or Settings, which
         // shows it itself when asked from there.
@@ -419,5 +445,49 @@ private struct CompactProfile: ViewModifier {
 
 private extension View {
     func compactProfile() -> some View { modifier(CompactProfile()) }
+}
+#endif
+
+#if os(iOS)
+/// Read the window hosting this root, including when multiple scenes use different displays.
+private struct PlayerWindowProbe: UIViewRepresentable {
+    @Binding var fillsScreen: Bool
+
+    func makeUIView(context: Context) -> Probe {
+        let binding = $fillsScreen
+        let probe = Probe()
+        probe.report = { if binding.wrappedValue != $0 { binding.wrappedValue = $0 } }
+        return probe
+    }
+
+    func updateUIView(_ view: Probe, context: Context) { view.measure() }
+
+    final class Probe: UIView {
+        var report: ((Bool) -> Void)?
+        private var pending = false
+
+        override func didMoveToWindow() {
+            super.didMoveToWindow()
+            measure()
+        }
+
+        override func layoutSubviews() {
+            super.layoutSubviews()
+            measure()
+        }
+
+        func measure() {
+            guard !pending, traitCollection.userInterfaceIdiom == .pad else { return }
+            pending = true
+            Task { @MainActor [weak self] in
+                guard let self else { return }
+                pending = false
+                guard let window, let screen = window.windowScene?.screen else { return }
+                let space = screen.coordinateSpace
+                report?(PlayerPlacement.fillsDisplay(window: window.convert(window.bounds, to: space),
+                                                    screen: space.bounds, scale: screen.scale))
+            }
+        }
+    }
 }
 #endif

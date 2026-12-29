@@ -5,7 +5,14 @@ import SwiftUI
 struct NowPlayingView: View {
     enum Presentation { case standard, phone, dock }
     let presentation: Presentation
-    init(presentation: Presentation = .standard) { self.presentation = presentation }
+    private let sharedPanel: Binding<Panel>?
+    private let expand: (() -> Void)?
+
+    init(presentation: Presentation = .standard, sharedPanel: Binding<Panel>? = nil, expand: (() -> Void)? = nil) {
+        self.presentation = presentation
+        self.sharedPanel = sharedPanel
+        self.expand = expand
+    }
     @GestureState(resetTransaction: Transaction(animation: .snappy(duration: 0.2)))
     private var pull = PlayerPull()
     @State private var released: CGFloat?
@@ -21,7 +28,14 @@ struct NowPlayingView: View {
     @Environment(Library.self) private var library
     @Environment(\.dismiss) private var dismiss
     @Environment(\.closeNowPlaying) private var closeNowPlaying
-    @State private var panel: Panel = .artwork
+    @State private var localPanel: Panel = .artwork
+    private var panel: Panel {
+        get { sharedPanel?.wrappedValue ?? localPanel }
+        nonmutating set {
+            if let sharedPanel { sharedPanel.wrappedValue = newValue }
+            else { localPanel = newValue }
+        }
+    }
     @Namespace private var artworkSpace
     @Environment(\.accessibilityReduceMotion) private var reduceMotion
     /// Room for the cover and the lyrics or queue side by side: a Mac window, an iPad in landscape.
@@ -360,12 +374,17 @@ struct NowPlayingView: View {
             } else {
                 // The phone's grab handle; on the Mac the player closes with its button or Esc.
                 if presentation == .dock {
-                    Text("Now Playing").font(.headline)
+                    Text("Now Playing").font(.headline).lineLimit(1).minimumScaleFactor(0.8)
                 } else if !Platform.isMac {
                     Capsule().fill(.white.opacity(0.68)).frame(width: 38 + fraction * 18, height: 5)
                 }
             }
             Spacer()
+            if let expand {
+                Button(action: expand) { headerIcon("arrow.up.left.and.arrow.down.right") }
+                    .buttonStyle(MusicPress())
+                    .accessibilityLabel("Full Screen")
+            }
             if let song = player.current {
                 Menu {
                     SongMenuItems(song: song)

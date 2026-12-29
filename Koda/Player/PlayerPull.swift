@@ -16,3 +16,21 @@ nonisolated struct PlayerPull {
         return distance >= min(108, height * 0.14) || projected > 180
     }
 }
+
+nonisolated enum PlayerPlacement {
+    case bottom, dock, expanded
+
+    static func fillsDisplay(window: CGRect, screen: CGRect, scale: CGFloat) -> Bool {
+        guard !window.isEmpty, !screen.isEmpty else { return false }
+        let tolerance = 1 / max(1, scale)
+        return abs(window.minX - screen.minX) <= tolerance &&
+            abs(window.minY - screen.minY) <= tolerance &&
+            abs(window.maxX - screen.maxX) <= tolerance &&
+            abs(window.maxY - screen.maxY) <= tolerance
+    }
+
+    static func resolve(canDock: Bool, collapsed: Bool, expanded: Bool) -> Self {
+        if expanded { return .expanded }
+        return canDock && !collapsed ? .dock : .bottom
+    }
+}
