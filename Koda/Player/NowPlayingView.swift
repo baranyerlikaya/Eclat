@@ -329,6 +329,18 @@ struct NowPlayingView: View {
     /// The song was asked for and no sound has come yet.
     private var isLoadingSong: Bool { player.isBuffering && player.phase == .loading }
 
+    @ViewBuilder
+    private func headerIcon(_ symbol: String) -> some View {
+        let icon = Image(systemName: symbol)
+            .font(.scaled(.title3).weight(.semibold))
+            .frame(width: 44, height: 44)
+        if presentation == .dock {
+            icon.background(.white.opacity(0.08), in: .circle)
+        } else {
+            icon.glassEffect(.regular.interactive(), in: .circle)
+        }
+    }
+
     private var topBar: some View {
         HStack {
             if Platform.isMac {
@@ -336,10 +348,7 @@ struct NowPlayingView: View {
                 Color.clear.frame(width: 44, height: 44)
             } else {
                 Button { close() } label: {
-                    Image(systemName: presentation == .dock ? "sidebar.right" : "chevron.down")
-                        .font(.scaled(.title3).weight(.semibold))
-                        .frame(width: 44, height: 44)
-                        .glassEffect(.regular.interactive(), in: .circle)
+                    headerIcon(presentation == .dock ? "sidebar.right" : "chevron.down")
                 }
                 .buttonStyle(MusicPress())
                 .accessibilityLabel("Close")
@@ -365,10 +374,7 @@ struct NowPlayingView: View {
                         if panel == .lyrics { LyricsTimingMenu(songId: song.id) }
                     }
                 } label: {
-                    Image(systemName: "ellipsis")
-                        .font(.scaled(.title3).weight(.semibold))
-                        .frame(width: 44, height: 44)
-                        .glassEffect(.regular.interactive(), in: .circle)
+                    headerIcon("ellipsis")
                 }
                 .buttonStyle(MusicPress())
                 .menuIndicator(.hidden)
@@ -446,7 +452,15 @@ struct NowPlayingView: View {
         HStack(alignment: .center, spacing: 12) {
             VStack(alignment: .leading, spacing: 2) {
                 ZStack(alignment: .leading) {
-                    MarqueeText(text: player.current?.title ?? "", font: title)
+                    Group {
+                        if presentation == .dock && panel == .artwork {
+                            Text(player.current?.title ?? "")
+                                .font(title).lineLimit(2).minimumScaleFactor(0.9)
+                                .multilineTextAlignment(.leading)
+                        } else {
+                            MarqueeText(text: player.current?.title ?? "", font: title)
+                        }
+                    }
                         .id(player.current?.title)
                         .transition(.asymmetric(insertion: .opacity.combined(with: .offset(y: 9)),
                                                 removal: .opacity.combined(with: .offset(y: -7))))

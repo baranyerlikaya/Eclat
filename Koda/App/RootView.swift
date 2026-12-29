@@ -215,7 +215,6 @@ struct RootView: View {
                 default: homePage
                 }
             }
-            .backgroundExtensionEffect()
             .safeAreaInset(edge: .bottom) {
                 if hasAccessory && !(dockPlayer && showsNowPlaying) {
                     accessory
@@ -393,7 +392,17 @@ private struct CompactProfile: ViewModifier {
     @Environment(\.horizontalSizeClass) private var width
 
     func body(content: Content) -> some View {
-        content.toolbar {
+        Group {
+            if width == .regular && model.settings.mode == .music {
+                content
+                    .navigationBarTitleDisplayMode(.inline)
+                    .toolbarBackground(Color(uiColor: .systemBackground), for: .navigationBar)
+                    .toolbarBackground(.visible, for: .navigationBar)
+            } else {
+                content
+            }
+        }
+        .toolbar {
             if !model.online && model.settings.videoModeEnabled {
                 ToolbarItem(placement: .topBarLeading) { ModeToggle() }
                     .sharedBackgroundVisibility(.hidden)

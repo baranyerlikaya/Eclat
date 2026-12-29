@@ -39,17 +39,25 @@ public struct DiscoveryTaste: Codable, Equatable, Sendable {
             .sorted { score($0) > score($1) }
     }
 
-    /// Listen to five seconds, skip ten. Shift subsequent passes to cover the gaps.
+    public static let previewSeconds = 5.0
+    public static let skipSeconds = 20.0
+
+    public static func fadeDuration(for excerpt: Range<Double>) -> Double {
+        min(0.38, (excerpt.upperBound - excerpt.lowerBound) / 3)
+    }
+
+    /// Listen to five seconds, skip twenty. Shift subsequent passes to cover the gaps.
     /// Each position belongs to exactly one excerpt before the cycle repeats.
     public static func excerpts(duration: Double) -> [Range<Double>] {
         guard duration.isFinite, duration > 0, duration < 86400 else { return [] }
-        var passes = Array(repeating: [Range<Double>](), count: 3)
+        let passCount = 1 + Int(skipSeconds / previewSeconds)
+        var passes = Array(repeating: [Range<Double>](), count: passCount)
         var start = 0.0
         var index = 0
         while start < duration {
             // Absorb a subsecond tail instead of playing it as an isolated click.
-            let end = duration - start < 6 ? duration : start + 5
-            passes[index % 3].append(start..<end)
+            let end = duration - start < previewSeconds + 1 ? duration : start + previewSeconds
+            passes[index % passCount].append(start..<end)
             start = end
             index += 1
         }

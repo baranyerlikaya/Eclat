@@ -81,6 +81,7 @@ struct ItemShelf: View {
 
 /// Songs in columns of four rows that page sideways, the way Quick picks are laid out.
 struct SongColumnsShelf: View {
+    @State private var spacious = false
     let title: String
     var strapline: String?
     var seeAll: Route?
@@ -88,16 +89,16 @@ struct SongColumnsShelf: View {
     var onPlay: (Int) -> Void
 
     var body: some View {
-        VStack(alignment: .leading, spacing: 10) {
+        VStack(alignment: .leading, spacing: spacious ? 16 : 10) {
             SectionHeader(title: title, strapline: strapline, seeAll: seeAll)
                 .padding(.horizontal, 20)
             ScrollView(.horizontal) {
-                LazyHGrid(rows: Array(repeating: GridItem(.fixed(60), spacing: 0), count: min(4, max(1, songs.count))), spacing: 20) {
+                LazyHGrid(rows: Array(repeating: GridItem(.fixed(spacious ? 68 : 60), spacing: 0), count: min(4, max(1, songs.count))), spacing: 20) {
                     ForEach(Array(songs.enumerated()), id: \.offset) { index, song in
                         SongRow(song: song) { onPlay(index) }
                             .containerRelativeFrame(.horizontal) { width, _ in
                                 let columns = max(1, Int((width + 20) / 310))
-                                return columns == 1 ? max(1, width - 64) : floor((width + 20) / CGFloat(columns)) - 20
+                                return columns == 1 ? max(1, width - (width >= 440 ? 0 : 64)) : floor((width + 20) / CGFloat(columns)) - 20
                             }
                     }
                 }
@@ -107,5 +108,6 @@ struct SongColumnsShelf: View {
             .scrollTargetBehavior(.viewAligned)
             .contentMargins(.horizontal, 20, for: .scrollContent)
         }
+        .onGeometryChange(for: Bool.self) { $0.size.width >= 480 } action: { spacious = $0 }
     }
 }

@@ -162,7 +162,7 @@ private struct PreviewPosition: View {
     }
 }
 
-/// A separate, single-item player keeps excerpts out of the listening queue and history.
+/// Two preview players share an asset and stay outside the listening queue and history.
 private struct DiscoverySession: View {
     let songs: [Song]
     let profile: UUID
@@ -173,6 +173,7 @@ private struct DiscoverySession: View {
     @State private var current: Song?
     @State private var remaining: [Song] = []
     @State private var audio = AVPlayer()
+    @State private var standby = AVPlayer()
     @State private var excerptIndex = 0
     @State private var duration = 0.0
     @State private var jump = 0
@@ -206,7 +207,7 @@ private struct DiscoverySession: View {
                             Text(message).font(.subheadline).foregroundStyle(.secondary)
                         }
                         Button(failed ? "Retry" : paused ? "Resume" : "Pause") {
-                            if failed { stop() } else { audio.pause() }
+                            if failed { stop() } else { pausePreview() }
                             paused = failed ? false : !paused
                             revision += 1
                         }
@@ -258,11 +259,11 @@ private struct DiscoverySession: View {
             await preview(song)
         }
         .onChange(of: phase) { _, value in
-            if value != .active { paused = true; audio.pause(); revision += 1 }
+            if value != .active { paused = true; pausePreview(); revision += 1 }
             else if current == nil, !remaining.isEmpty { advance() }
         }
         .onChange(of: app.player.wantsToPlay) { _, playing in
-            if playing { paused = true; audio.pause(); revision += 1 }
+            if playing { paused = true; pausePreview(); revision += 1 }
         }
         .onChange(of: app.roster.activeID) { _, _ in stop(); dismiss() }
         .onDisappear { stop() }
@@ -299,9 +300,18 @@ private struct DiscoverySession: View {
         revision += 1
     }
 
+    private func pausePreview() {
+        for player in [audio, standby] {
+            player.pause()
+            player.cancelPendingPrerolls()
+            player.currentItem?.cancelPendingSeeks()
+        }
+    }
+
     private func stop() {
-        audio.pause()
+        pausePreview()
         audio.replaceCurrentItem(with: nil)
+        standby.replaceCurrentItem(with: nil)
     }
 
     private func prepare(_ song: Song) async throws {
@@ -316,64 +326,102 @@ private struct DiscoverySession: View {
         try Task.checkCancellation()
         let ranges = DiscoveryTaste.excerpts(duration: length)
         guard !ranges.isEmpty else { throw MusicError.network }
-        let item = AVPlayerItem(asset: asset)
+        let items = [AVPlayerItem(asset: asset), AVPlayerItem(asset: asset)]
         if let track = try await asset.loadTracks(withMediaType: .audio).first {
             // AVFoundation applies the ramps on the audio clock, independent of render rate.
             let mix = AVMutableAudioMix()
             let params = AVMutableAudioMixInputParameters(track: track)
             for range in ranges.sorted(by: { $0.lowerBound < $1.lowerBound }) {
-                let fade = min(0.12, (range.upperBound - range.lowerBound) / 3)
+                let fade = DiscoveryTaste.fadeDuration(for: range)
                 let start = CMTime(seconds: range.lowerBound, preferredTimescale: 600)
                 let end = CMTime(seconds: range.upperBound, preferredTimescale: 600)
-                let ramp = CMTime(seconds: fade, preferredTimescale: 600)
-                params.setVolumeRamp(fromStartVolume: 0, toEndVolume: 1, timeRange: CMTimeRange(start: start, duration: ramp))
-                params.setVolumeRamp(fromStartVolume: 1, toEndVolume: 0, timeRange: CMTimeRange(start: CMTimeSubtract(end, ramp), duration: ramp))
+                // Two linear segments approximate an equal-power fade on the media clock.
+                let half = CMTime(seconds: fade / 2, preferredTimescale: 600)
+                let outMid = CMTimeSubtract(end, half)
+                func ramp(_ from: Float, _ to: Float, at time: CMTime) {
+                    params.setVolumeRamp(fromStartVolume: from, toEndVolume: to,
+                                         timeRange: CMTimeRange(start: time, duration: half))
+                }
+                ramp(0, 0.707, at: start)
+                ramp(0.707, 1, at: CMTimeAdd(start, half))
+                ramp(1, 0.707, at: CMTimeSubtract(outMid, half))
+                ramp(0.707, 0, at: outMid)
             }
             mix.inputParameters = [params]
-            item.audioMix = mix
+            for item in items { item.audioMix = mix }
         }
         try Task.checkCancellation()
         duration = length
-        audio.replaceCurrentItem(with: item)
+        for item in items { item.preferredForwardBufferDuration = 3 }
+        audio.replaceCurrentItem(with: items[0])
+        standby.replaceCurrentItem(with: items[1])
+    }
+
+    private func cue(_ player: AVPlayer, range: Range<Double>) async throws {
+        guard let item = player.currentItem else { throw MusicError.network }
+        player.pause()
+        item.forwardPlaybackEndTime = CMTime(seconds: range.upperBound, preferredTimescale: 600)
+        let start = CMTime(seconds: range.lowerBound, preferredTimescale: 600)
+        let ready = await player.seek(to: start, toleranceBefore: .zero, toleranceAfter: .zero)
+        try Task.checkCancellation()
+        guard player.currentItem === item, ready, item.status != .failed else { throw MusicError.network }
     }
 
     private func preview(_ song: Song) async {
+        let token = revision
         do {
             failed = false
-            var resume = audio.currentItem != nil
+            let resume = audio.currentItem != nil
             if !resume { try await prepare(song) }
             try Task.checkCancellation()
-            guard let item = audio.currentItem else { return }
             let ranges = DiscoveryTaste.excerpts(duration: duration)
             guard !ranges.isEmpty else { throw MusicError.network }
+            let first = ranges[excerptIndex % ranges.count]
+            if !resume || !first.contains(audio.currentTime().seconds) {
+                try await cue(audio, range: first)
+                jump += 1
+            }
+            guard revision == token, !paused else { return }
+            message = ""
+            audio.playImmediately(atRate: 1)
             while !Task.isCancelled {
+                let outgoing = audio
+                let incoming = standby
                 let range = ranges[excerptIndex % ranges.count]
-                let start = CMTime(seconds: range.lowerBound, preferredTimescale: 600)
-                item.forwardPlaybackEndTime = CMTime(seconds: range.upperBound, preferredTimescale: 600)
-                if !resume || !range.contains(audio.currentTime().seconds) {
-                    guard await audio.seek(to: start, toleranceBefore: .zero, toleranceAfter: .zero) else { throw MusicError.network }
-                    try Task.checkCancellation()
-                    guard audio.currentItem === item else { return }
-                    jump += 1
+                let next = (excerptIndex + 1) % ranges.count
+                let overlap = min(DiscoveryTaste.fadeDuration(for: range), DiscoveryTaste.fadeDuration(for: ranges[next]))
+                let handoff = range.upperBound - overlap
+                // Let the previous fade finish before reusing that player.
+                if incoming.rate != 0 {
+                    try await Task.sleep(for: .milliseconds(400))
                 }
-                resume = false
-                message = ""
-                audio.playImmediately(atRate: 1)
-                for tick in 0..<800 {
-                    try await Task.sleep(for: .milliseconds(25))
-                    guard audio.currentItem === item else { return }
-                    if tick == 12 && audio.rate == 0 && audio.currentTime().seconds < range.upperBound - 0.1 {
-                        audio.play()
+                try Task.checkCancellation()
+                guard revision == token, !paused else { return }
+                try await cue(incoming, range: ranges[next])
+                if incoming.status == .readyToPlay, incoming.rate == 0, outgoing.currentTime().seconds < handoff - 0.2 {
+                    incoming.preroll(atRate: 1) { _ in }
+                }
+                let deadline = ContinuousClock.now.advanced(by: .seconds(20))
+                while outgoing.currentTime().seconds < handoff {
+                    guard outgoing.currentItem?.status != .failed, ContinuousClock.now < deadline else {
+                        throw MusicError.network
                     }
-                    guard item.status != .failed else { throw MusicError.network }
-                    if audio.currentTime().seconds >= range.upperBound - 0.008 { break }
+                    if outgoing.rate == 0 { outgoing.play() }
+                    let remaining = handoff - outgoing.currentTime().seconds
+                    try await Task.sleep(for: .milliseconds(remaining > 0.15 ? 50 : 10))
                 }
-                audio.pause()
-                guard audio.currentTime().seconds >= range.upperBound - 0.2 else { throw MusicError.network }
-                excerptIndex = (excerptIndex + 1) % ranges.count
+                try Task.checkCancellation()
+                guard revision == token, !paused, phase == .active, current?.id == song.id,
+                      incoming.currentItem != nil, outgoing.currentItem != nil else { return }
+                incoming.cancelPendingPrerolls()
+                incoming.playImmediately(atRate: 1)
+                audio = incoming
+                standby = outgoing
+                excerptIndex = next
+                jump += 1
             }
         } catch {
-            guard !Task.isCancelled else { return }
+            guard !Task.isCancelled, revision == token, !paused else { return }
             stop()
             failed = true
             message = "Preview unavailable. Retry or choose a response."

@@ -324,12 +324,13 @@ struct HomeView: View {
     @Environment(Library.self) private var library
     @State private var recapStory: RecapPeriod?
     @State private var roomy = false
+    @State private var spacious = false
     @State private var artistWidth: CGFloat = 108
     private var model: HomeModel { app.home }
 
     var body: some View {
         ScrollView {
-            let layout = roomy ? AnyLayout(HStackLayout(alignment: .center, spacing: 20)) : AnyLayout(VStackLayout(spacing: 18))
+            let layout = roomy ? AnyLayout(HStackLayout(alignment: .center, spacing: 24)) : AnyLayout(VStackLayout(spacing: spacious ? 26 : 18))
             layout {
                 DiscoveryCard(content: model.state.value ?? HomeModel.Content(), model: model)
                     .frame(maxWidth: .infinity)
@@ -343,13 +344,14 @@ struct HomeView: View {
                     }
                 }
             }
-            .padding(.horizontal, 20)
-            .padding(.bottom, 14)
+            .padding(.horizontal, spacious ? 28 : 20)
+            .padding(.top, spacious ? 20 : 0)
+            .padding(.bottom, spacious ? 28 : 14)
             Group {
                 switch model.state {
                 case .loading:
                     // Home's own sections from stand-in content, so loading has the page's shape.
-                    LazyVStack(alignment: .leading, spacing: 22) {
+                    LazyVStack(alignment: .leading, spacing: spacious ? 34 : 22) {
                         sections(.placeholder)
                     }
                     .padding(.top, 4)
@@ -367,7 +369,7 @@ struct HomeView: View {
                     .frame(minHeight: 400)
                 case .loaded(let content):
                     // Moods and genres live on Search, as tiles; Home leads with what is yours.
-                    LazyVStack(alignment: .leading, spacing: 22) {
+                    LazyVStack(alignment: .leading, spacing: spacious ? 34 : 22) {
                         sections(content)
                     }
                     .padding(.top, 4)
@@ -375,15 +377,17 @@ struct HomeView: View {
                     .transition(.opacity)
                 }
             }
+            .padding(.horizontal, spacious ? 8 : 0)
             .animation(.smooth, value: model.state.value == nil)
         }
         .musicCanvas()
         .onGeometryChange(for: CGFloat.self) { proxy in
-            let available = max(1, proxy.size.width - 40)
+            let available = max(1, proxy.size.width - (proxy.size.width >= 500 ? 56 : 40))
             let count = max(2, Int((available + 14) / (available >= 660 ? 150 : 114)))
             return floor((available - CGFloat(count - 1) * 14) / CGFloat(count))
         } action: { artistWidth = $0 }
-        .onGeometryChange(for: Bool.self) { $0.size.width >= 720 } action: { roomy = $0 }
+        .onGeometryChange(for: Bool.self) { $0.size.width >= 500 } action: { spacious = $0 }
+        .onGeometryChange(for: Bool.self) { $0.size.width >= 780 } action: { roomy = $0 }
         .navigationTitle("Home")
         #if os(iOS)
         .toolbar {
@@ -581,7 +585,7 @@ struct MixHero: View {
     @State private var isPressed = false
     @Environment(\.accessibilityReduceMotion) private var reduceMotion
     @Environment(\.dynamicTypeSize) private var typeSize
-    @State private var wide = false
+    @State private var cardWidth: CGFloat = 0
 
     private static let cornerRadius: CGFloat = 26
     private static let padding: CGFloat = 16
@@ -613,11 +617,11 @@ struct MixHero: View {
         let shape = RoundedRectangle(cornerRadius: Self.cornerRadius, style: .continuous)
         NavigationLink(value: Route.songList(title: title, subtitle: caption, songs: mix.songs)) {
             let art = covers
-            let beside = (wide || art.count == 1) && !typeSize.isAccessibilitySize
+            let beside = (cardWidth >= 480 || art.count == 1) && !typeSize.isAccessibilitySize
             let layout = beside ? AnyLayout(HStackLayout(spacing: 18)) : AnyLayout(VStackLayout(spacing: 14))
             layout {
                 coverRow(art)
-                    .frame(maxWidth: beside ? (art.count == 1 ? 88 : 270) : .infinity)
+                    .frame(maxWidth: beside ? (art.count == 1 ? 88 : min(270, cardWidth * 0.41)) : .infinity)
                 HStack(spacing: 10) {
                     VStack(alignment: .leading, spacing: 3) {
                         Text(mix.isPersonal ? "Made for You" : "New Music")
@@ -640,8 +644,9 @@ struct MixHero: View {
                         .anchorPreference(key: MixPlayAnchor.self, value: .bounds) { $0 }
                 }
             }
-            .onGeometryChange(for: Bool.self) { $0.size.width >= 540 } action: { wide = $0 }
-            .padding(Self.padding)
+            .padding(cardWidth >= 480 ? 22 : Self.padding)
+            .frame(minHeight: beside && cardWidth >= 480 ? 152 : nil)
+            .onGeometryChange(for: CGFloat.self) { $0.size.width } action: { cardWidth = $0 }
             .frame(maxWidth: .infinity, alignment: .leading)
             .musicGlass(Self.cornerRadius, artwork: mix.songs.first?.artwork)
             .contentShape(shape)

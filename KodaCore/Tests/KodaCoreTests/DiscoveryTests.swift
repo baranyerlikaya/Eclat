@@ -40,10 +40,12 @@ struct DiscoveryTests {
     @Test func previewTraversesEveryPart() {
         let ranges = DiscoveryTaste.excerpts(duration: 180)
         #expect(ranges.count == 36)
-        #expect(Array(ranges.prefix(4)) == [0..<5, 15..<20, 30..<35, 45..<50])
-        #expect(ranges[12] == 5..<10)
-        #expect(ranges[24] == 10..<15)
-        #expect(ranges.last == 175..<180)
+        #expect(Array(ranges.prefix(4)) == [0..<5, 25..<30, 50..<55, 75..<80])
+        #expect(ranges[7] == 175..<180)
+        #expect(ranges[8] == 5..<10)
+        #expect(ranges[15] == 10..<15)
+        #expect(ranges[22] == 15..<20)
+        #expect(ranges[29] == 20..<25)
         for length in [0.5, 2, 5, 5.3, 11, 16.2, 61, 229, 241.7] {
             let ordered = DiscoveryTaste.excerpts(duration: length).sorted { $0.lowerBound < $1.lowerBound }
             #expect(ordered.first?.lowerBound == 0)
@@ -51,6 +53,20 @@ struct DiscoveryTests {
             for (left, right) in zip(ordered, ordered.dropFirst()) {
                 #expect(left.upperBound == right.lowerBound)
                 #expect(left.upperBound - left.lowerBound == 5)
+            }
+        }
+    }
+
+    @Test func previewTiming() {
+        for length in [0.12, 1.5, 4.9, 5.5, 15, 20, 24.9, 25, 26, 48, 125, 309.2, 3670] {
+            let excerpts = DiscoveryTaste.excerpts(duration: length)
+            for part in excerpts {
+                let overlap = DiscoveryTaste.fadeDuration(for: part)
+                #expect(overlap > 0 && overlap <= 0.38)
+                #expect(overlap * 2 < part.upperBound - part.lowerBound)
+            }
+            for (left, right) in zip(excerpts, excerpts.dropFirst()) where right.lowerBound > left.lowerBound && right.lowerBound >= 25 {
+                #expect(right.lowerBound - left.upperBound == 20)
             }
         }
     }
