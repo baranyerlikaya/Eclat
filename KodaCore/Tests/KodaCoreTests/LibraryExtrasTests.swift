@@ -9,6 +9,20 @@ import Testing
         Song(id: id, title: title, artistLine: artist, album: album.map { AlbumRef(id: "MPRE\(id)", title: $0) })
     }
 
+    @Test func backgroundSearchKeepsItsOriginalLibraryAndDeduplicatesDownloads() async {
+        let library = Library(directory: nil)
+        let liked = song("a", "First Track", "Artist")
+        let downloaded = song("b", "Second Track", "Artist")
+        library.toggleLike(liked)
+        let search = library.searchSnapshot()
+        library.toggleLike(liked)
+        let result = await Task.detached {
+            search("artist", [downloaded, liked])
+        }.value
+        #expect(result.songs.map(\.id) == ["a", "b"])
+        #expect(library.search("artist").isEmpty)
+    }
+
     @Test func matchesEveryWordAcrossFieldsIgnoringCaseAndAccents() {
         let library = Library(directory: nil)
         library.toggleLike(song("a", "Blinding Lights", "The Weeknd", album: "After Hours"))

@@ -395,14 +395,10 @@ struct MacSearchSuggestions: View {
     let query: String
     let suggestions: [String]
     let submit: (String) -> Void
-    @Environment(Library.self) private var library
-    @Environment(Downloads.self) private var downloads
     @Environment(Player.self) private var player
 
     var body: some View {
         let text = query.trimmingCharacters(in: .whitespaces)
-        let mine = library.search(text, extra: downloads.store.completeSongs)
-        let songs = Array(mine.songs.prefix(5))
         MacPage(spacing: 24) {
             VStack(alignment: .leading, spacing: 2) {
                 if let title = YouTubeLink(text: query)?.openTitle ?? SpotifyLink(text: query)?.openTitle {
@@ -415,16 +411,19 @@ struct MacSearchSuggestions: View {
                 }
             }
             .padding(.horizontal, MacMetrics.gutter - 10)
-            if !songs.isEmpty {
-                VStack(alignment: .leading, spacing: 10) {
-                    MacSectionTitle(title: "In Your Library")
-                        .padding(.horizontal, MacMetrics.gutter)
-                    VStack(spacing: 2) {
-                        ForEach(Array(songs.enumerated()), id: \.element.id) { index, song in
-                            MacSongTile(song: song) { player.play(mine.songs, startAt: index) }
+            LiveLibrarySearch(query: text) { mine in
+                let songs = Array(mine.songs.prefix(5))
+                if !songs.isEmpty {
+                    VStack(alignment: .leading, spacing: 10) {
+                        MacSectionTitle(title: "In Your Library")
+                            .padding(.horizontal, MacMetrics.gutter)
+                        VStack(spacing: 2) {
+                            ForEach(Array(songs.enumerated()), id: \.element.id) { index, song in
+                                MacSongTile(song: song) { player.play(mine.songs, startAt: index) }
+                            }
                         }
+                        .padding(.horizontal, MacMetrics.gutter - 6)
                     }
-                    .padding(.horizontal, MacMetrics.gutter - 6)
                 }
             }
         }

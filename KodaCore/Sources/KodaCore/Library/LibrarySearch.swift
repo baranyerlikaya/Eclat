@@ -62,20 +62,27 @@ extension Library {
     /// playlists, `extra` (downloads, kept songs) and everything they have played, each once,
     /// in that order of preference within a rank.
     public func search(_ text: String, extra: [Song] = []) -> LibraryMatches {
-        let words = LibrarySearch.words(text)
-        guard !words.isEmpty else { return LibraryMatches() }
-        var seen = Set<String>()
-        var pool: [Song] = []
-        let played = songStats.values.sorted { $0.lastPlayed > $1.lastPlayed }.map(\.song)
-        for song in liked + userPlaylists.flatMap(\.songs) + extra + recent + played where seen.insert(song.id).inserted {
-            pool.append(song)
+        searchSnapshot()(text, extra)
+    }
+
+    /// Copy-on-write collections let ranking run without blocking playback or typing.
+    public func searchSnapshot() -> @Sendable (String, [Song]) -> LibraryMatches {
+        { [liked, userPlaylists, recent, songStats, albums, playlists, artists] text, extra in
+            let words = LibrarySearch.words(text)
+            guard !words.isEmpty else { return LibraryMatches() }
+            var seen = Set<String>()
+            var pool: [Song] = []
+            let played = songStats.values.sorted { $0.lastPlayed > $1.lastPlayed }.map(\.song)
+            for song in liked + userPlaylists.flatMap(\.songs) + extra + recent + played where seen.insert(song.id).inserted {
+                pool.append(song)
+            }
+            var matches = LibraryMatches()
+            matches.songs = LibrarySearch.filter(pool, words: words) { ($0.title, [$0.artistLine, $0.album?.title ?? ""]) }
+            matches.userPlaylists = LibrarySearch.filter(userPlaylists, words: words) { ($0.name, []) }
+            matches.albums = LibrarySearch.filter(albums, words: words) { ($0.title, [$0.artistLine]) }
+            matches.playlists = LibrarySearch.filter(playlists, words: words) { ($0.title, [$0.subtitle ?? ""]) }
+            matches.artists = LibrarySearch.filter(artists, words: words) { ($0.name, []) }
+            return matches
         }
-        var matches = LibraryMatches()
-        matches.songs = LibrarySearch.filter(pool, words: words) { ($0.title, [$0.artistLine, $0.album?.title ?? ""]) }
-        matches.userPlaylists = LibrarySearch.filter(userPlaylists, words: words) { ($0.name, []) }
-        matches.albums = LibrarySearch.filter(albums, words: words) { ($0.title, [$0.artistLine]) }
-        matches.playlists = LibrarySearch.filter(playlists, words: words) { ($0.title, [$0.subtitle ?? ""]) }
-        matches.artists = LibrarySearch.filter(artists, words: words) { ($0.name, []) }
-        return matches
     }
 }

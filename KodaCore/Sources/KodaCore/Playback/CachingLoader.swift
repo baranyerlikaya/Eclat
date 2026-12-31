@@ -23,6 +23,7 @@ final class CachingLoader: NSObject, AVAssetResourceLoaderDelegate, @unchecked S
     private var taskOffset: Int64 = 0
     private var taskEnd: Int64 = 0
     private var taskAccepted = false
+    private var wholeFile = false
     private var failure: Error?
 
     /// A waiting request this close ahead of the running one is left to it rather than
@@ -98,9 +99,18 @@ final class CachingLoader: NSObject, AVAssetResourceLoaderDelegate, @unchecked S
         }
         let end = data.requestsAllDataToEndOfResource ? length : min(length, data.requestedOffset + Int64(data.requestedLength))
         while data.currentOffset < end {
+            let before = data.currentOffset
             let count = min(store.contiguousLength(stream.videoId, from: data.currentOffset), end - data.currentOffset, Self.slice)
-            guard count > 0, let bytes = store.read(stream.videoId, at: data.currentOffset, count: count) else { break }
+            guard count > 0 else { break }
+            guard let bytes = store.read(stream.videoId, at: before, count: count), !bytes.isEmpty else {
+                request.finishLoading(with: URLError(.cannotOpenFile))
+                return true
+            }
             data.respond(with: bytes)
+            guard data.currentOffset > before else {
+                request.finishLoading(with: URLError(.cannotDecodeContentData))
+                return true
+            }
         }
         if data.currentOffset >= end {
             request.finishLoading()
@@ -122,6 +132,9 @@ final class CachingLoader: NSObject, AVAssetResourceLoaderDelegate, @unchecked S
             if task == nil, let gap = store.firstGap(stream.videoId) { start(gap) }
             return
         }
+        // A server ignoring Range always starts at zero. Restarting on every
+        // packet for a distant seek would never reach the requested offset.
+        if task != nil, wholeFile { return }
         if task != nil, needed >= taskOffset, needed < min(taskEnd, taskOffset + Self.reachAhead) { return }
         guard let gap = store.firstGap(stream.videoId, from: needed) else { return }
         task?.cancel()
@@ -134,8 +147,10 @@ final class CachingLoader: NSObject, AVAssetResourceLoaderDelegate, @unchecked S
         request.setValue(stream.userAgent, forHTTPHeaderField: "User-Agent")
         taskOffset = range.lowerBound
         taskEnd = range.upperBound
+        wholeFile = false
         taskAccepted = false
         let task = session.dataTask(with: request)
+        task.priority = URLSessionTask.highPriority
         self.task = task
         task.resume()
     }
@@ -147,6 +162,7 @@ final class CachingLoader: NSObject, AVAssetResourceLoaderDelegate, @unchecked S
             return true
         case 200:
             // The range was ignored and the whole file is coming.
+            wholeFile = true
             taskOffset = 0
             taskEnd = length
             return true
@@ -184,7 +200,7 @@ final class CachingLoader: NSObject, AVAssetResourceLoaderDelegate, @unchecked S
         }
         // A refusal can come with no body, and so without any bytes to check it on; retrying
         // it would loop.
-        if error == nil, !taskAccepted, !accepts(task.response) {
+        if !taskAccepted {
             fail(URLError(.badServerResponse))
             return
         }

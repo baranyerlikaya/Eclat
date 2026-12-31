@@ -12,6 +12,10 @@ A YouTube Music client in SwiftUI: an iPhone app plus a native Mac app (SwiftUI 
 - The app target defaults to **MainActor isolation**: value types used off the main actor (Codable snapshots, anything sent to `Task.detached`) need `nonisolated struct/enum`.
 - Comments explain *why*, in plain sentences, matching the existing style.
 
+## Playback responsiveness
+
+- `LiveLibrarySearch` in LibrarySearchView debounces queries and ranks a Library.searchSnapshot off the main actor. CachingLoader lets a full-file response finish when a server ignores Range.
+
 ## Layout
 
 ```

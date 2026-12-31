@@ -5,12 +5,15 @@ import SwiftUI
 /// artists that match, updated as they type, as Music's Library scope is.
 struct LibrarySearchResults: View {
     let query: String
-    @Environment(Library.self) private var library
-    @Environment(Downloads.self) private var downloads
+    var body: some View {
+        LiveLibrarySearch(query: query) { found in
+            results(found)
+        }
+    }
+
     @Environment(Player.self) private var player
 
-    var body: some View {
-        let found = library.search(query, extra: downloads.store.completeSongs)
+    @ViewBuilder private func results(_ found: LibraryMatches) -> some View {
         List {
             if !found.songs.isEmpty {
                 Section("Songs") {
@@ -94,12 +97,15 @@ struct LibrarySearchResults: View {
 /// The Mac's search results page in the Your Library scope.
 struct MacLibrarySearchResults: View {
     let query: String
-    @Environment(Library.self) private var library
-    @Environment(Downloads.self) private var downloads
+    var body: some View {
+        LiveLibrarySearch(query: query) { found in
+            results(found)
+        }
+    }
+
     @Environment(Player.self) private var player
 
-    var body: some View {
-        let found = library.search(query, extra: downloads.store.completeSongs)
+    @ViewBuilder private func results(_ found: LibraryMatches) -> some View {
         if found.isEmpty {
             ContentUnavailableView {
                 Label("Not in Your Library", systemImage: "magnifyingglass")
@@ -141,4 +147,41 @@ struct MacLibrarySearchResults: View {
 
 private func songCount(_ count: Int) -> String {
     count == 1 ? "1 song" : "\(count) songs"
+}
+
+struct LiveLibrarySearch<Content: View>: View {
+    let query: String
+    @ViewBuilder let content: (LibraryMatches) -> Content
+    @Environment(AppModel.self) private var app
+    @Environment(Library.self) private var library
+    @Environment(Downloads.self) private var downloads
+    @State private var matches: LibraryMatches?
+    @State private var completed: Key?
+
+    private struct Key: Equatable {
+        let profile: UUID
+        let query: String
+    }
+
+    var body: some View {
+        let key = Key(profile: app.roster.activeID, query: query)
+        Group {
+            if completed == key, let matches {
+                content(matches)
+            } else {
+                ProgressView()
+            }
+        }
+        .task(id: key) {
+            do { try await Task.sleep(for: .milliseconds(140)) } catch { return }
+            let search = library.searchSnapshot()
+            let store = downloads.store
+            let result = await Task.detached(priority: .userInitiated) {
+                search(key.query, store.completeSongs)
+            }.value
+            guard !Task.isCancelled else { return }
+            matches = result
+            completed = key
+        }
+    }
 }
